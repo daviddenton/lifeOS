@@ -1,0 +1,4 @@
+.wayfinder/
+.agents/
+__pycache__/
+.pytest_cache/

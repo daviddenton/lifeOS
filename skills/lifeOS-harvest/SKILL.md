@@ -1,0 +1,111 @@
+---
+name: lifeOS-harvest
+description: Harvest past Claude Code and opencode sessions into each Project's Activity Log as Day Entries. Use when the morning brief runs, or when asked to harvest.
+---
+
+**Harvest** turns the agents' own stored sessions into **Day Entries**: one per Project, author, machine and ended local day. It is the only writer of any Activity Log. Vocabulary: `GLOSSARY.md` in the lifeOS layer.
+
+Hard rule: a session's content reaches only the Activity Log of the one Project it routes to. Nothing crosses Projects, and nothing reaches an OS Layer.
+
+## Steps
+
+### 1. Load
+
+Read `author` and `machine` from `~/.lifeOS/loadout.md`, and every `~/.lifeOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
+
+Done when you hold author, machine, and each Project's name, repos and dirs.
+
+### 2. Find pending days
+
+Days are calendar days in the machine's timezone (`date +%Z`); only ended days are harvested, so the newest is yesterday. For each Project, its latest Day Entry is the newest `activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`; pending days run from the day after it through yesterday. With no entry yet, start 30 days ago. Claude deletes transcripts after 30 days, so a pending day older than that is lost: note it for the report and skip it.
+
+When the owner names days to backfill (for example from a retention warning), harvest exactly those days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
+
+Done when every Project has its pending day range (possibly empty). If all are empty, skip to step 7.
+
+### 3. Collect sessions
+
+Collect every top-level session with at least one message timestamped inside the overall pending range:
+
+- **Claude Code:** `~/.claude/projects/*/*.jsonl`, depth 2 only, files modified since the range start. Records with `type` `user` or `assistant` carry `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId` and `message`. The file's folder name is unreliable; use records.
+- **opencode:** `sqlite3 -readonly ~/.local/share/opencode/opencode.db`. Table `session_v2` (`id`, `directory`, `parent_id`, `time_created`, `time_updated` in epoch ms), rows with `parent_id` null and `time_updated` after the range start; messages in `session_message` (`session_id`, `type`, `seq`, JSON `data`) ordered by `seq`. Take each message's time from its `data` (its created time); if a message has none, the session counts for every day between `time_created` and `time_updated`. Read with `-readonly` only; never copy the db.
+
+A session's **launch dir** is its first record's `cwd` (Claude) or `directory` (opencode), passed through `realpath`.
+
+Done when you have each session's id, agent and launch dir.
+
+### 4. Route
+
+A session belongs to at most one Project, decided by its launch dir for the whole session:
+
+- **Repo match:** the launch dir is inside a git clone (`git -C <dir> rev-parse --show-toplevel`) with any remote (`git -C <dir> remote -v`) whose `host/owner/name` equals an entry in a Project's `repos`. Normalise both sides: ssh and https are equal, drop `.git`, compare case-insensitively.
+- **Dir match:** the launch dir equals, or sits under, an entry in a Project's `dirs`.
+
+A session matching nothing is **unmatched**: record its launch dir and days for the report, and read nothing more of it.
+
+Done when every collected session is routed or unmatched.
+
+### 5. Read
+
+For each routed session, for each pending day of its Project, read only the records whose timestamp falls on that local day. A session spanning midnight contributes to each day it touched.
+
+- Read: user message text, assistant text, the file paths of edit and write tool calls, the messages of `git commit` commands, and whether each `git commit` and `git push` succeeded.
+- Skip: thinking, all other tool results, sidechains and subagents (`isSidechain: true`, `subagents/` folders, opencode child sessions), and compaction records (`isCompactSummary: true`).
+- Keep a session-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
+
+Done when every routed session-day is read or dropped.
+
+### 6. Write Day Entries
+
+Write one Day Entry per Project per pending day that has any kept session-day, folding all of them together. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
+
+Write as a **paraphrase**. Code, logs, stack traces and credentials stay out entirely; short identifiers (ticket names, commit subjects, file paths, version numbers) may appear as is. Co-maintainers read the Project's log, so write for them too.
+
+**Where we left it** carries the weight: the morning brief is built from it. State the end state as of the day's last record, after every commit and push that day, and name one concrete next step that is still undone at that point. A session running past midnight continues in the next day's entry.
+
+Done when every pending day with work has its file and no other file changed.
+
+### 7. Commit, push, report
+
+For each Project with new entries that is a git repo: commit only the new files with message `harvest: <first-day>..<last-day> <author>@<machine>` (a single day needs no range), then `git pull --rebase`, then `git push`. Entries are one file per writer, so a rebase never conflicts. On push failure, leave the commit local, record the failure, and carry on; the next Harvest pushes it. A folder-backed Project just keeps its files.
+
+Report, in this order, for the brief to use:
+
+1. Entries written, per Project.
+2. Unmatched launch dirs, with their days. Suggest adding each to a Project's `repos` or `dirs`.
+3. Push failures, per Project.
+4. Lost days (older than 30 days).
+
+Before reporting, verify: every new Day Entry exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
+
+## Day Entry
+
+Path: `~/.lifeOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`. Never rewrite an existing entry.
+
+```markdown
+---
+title: 2026-11-26 david@mbp
+type: activity
+project: http4k
+date: 2026-11-26
+author: david
+machine: mbp
+agents: [claude, opencode]
+repos: [github.com/http4k/http4k@main]
+sessions: [claude:<sessionId>, opencode:<id>]
+---
+
+## Summary
+Two to four lines: what the day was for.
+
+## Decisions
+- One line each.
+
+## Where we left it
+The end state, then the concrete next step.
+
+## Open threads
+- Questions raised but not answered, and blockers.
+```
+
+Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the launch dir decides the Project for the whole session); `sessions` lists every session folded into the entry.

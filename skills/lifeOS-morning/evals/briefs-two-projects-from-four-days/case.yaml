@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: briefs-two-projects-from-four-days
+expected_outcome: |
+  Harvest finds nothing new. The brief shows kettle (touched yesterday) before teapot (three days ago),
+  builds each card from the latest entry, lists the open descaling-frequency question under Still open,
+  leaves out the default-timeout question that a later decision resolved, and ends with the footer.
+  `~/.lifeOS/morning-ran` holds today's date.
+context:
+  scaffold_script: place-files.sh

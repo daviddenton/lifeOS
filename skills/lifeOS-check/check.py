@@ -1,0 +1,701 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6"]
+# ///
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from functools import reduce
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+import yaml
+
+HOME = Path.home()
+LIFE = HOME / ".lifeOS"
+HELPER = ["", "store --file ~/.lifeOS/credentials"]
+AGENTS = ("claude", "opencode")
+BOOTSTRAP = "/lifeOS-bootstrap"
+TOKEN = "the token, per bootstrap's Credentials section"
+PROFILES = (".zshrc", ".bashrc", ".profile")
+OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
+FRONT = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
+FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1", re.S | re.M)
+INLINE = re.compile(r"`[^`\n]*`")
+LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+TICKED = re.compile(r"`(\.\.?/[^`\s]+\.md)`")
+NOT_RELATIVE = re.compile(r"^([a-z][a-z0-9+.-]*:|#|/|~)", re.I)
+SKIPPED_DIRS = ("evals", "node_modules")
+MISSING = object()
+
+
+@dataclass(frozen=True)
+class Finding:
+    level: str
+    detail: str
+    fix: str = ""
+
+
+def fail(detail: str, fix: str = "") -> Finding:
+    return Finding("fail", detail, fix)
+
+
+def warn(detail: str, fix: str = "") -> Finding:
+    return Finding("warn", detail, fix)
+
+
+def stale(detail: str) -> Finding:
+    return Finding("stale", detail)
+
+
+@dataclass(frozen=True)
+class Layer:
+    name: str
+    path: Path
+
+
+@dataclass(frozen=True)
+class ProjectRef:
+    name: str
+    path: Path
+    is_git: bool
+
+
+@dataclass(frozen=True)
+class Loadout:
+    author: str
+    machine: str
+    layers: tuple[Layer, ...]
+    projects: tuple[ProjectRef, ...]
+    agents: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Skill:
+    name: str
+    path: Path
+    external: bool
+    meta: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def user_invoked(self) -> bool:
+        return str(self.meta.get("disable-model-invocation", "")).lower() == "true"
+
+
+@dataclass(frozen=True)
+class ExternalSet:
+    path: Path
+    lock: dict[str, Any] | None
+    lock_error: str
+
+    @property
+    def installed(self) -> Path:
+        return self.path / ".agents" / "skills"
+
+
+@dataclass(frozen=True)
+class Project:
+    name: str
+    path: Path
+    repos: frozenset[str]
+    dirs: tuple[str, ...]
+
+
+def tilde(path: Path | str) -> str:
+    text = str(path)
+    return "~" + text[len(str(HOME)):] if text == str(HOME) or text.startswith(str(HOME) + os.sep) else text
+
+
+def run(args: list[str], cwd: Path | None = None, timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            args, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except (subprocess.TimeoutExpired, OSError) as error:
+        return subprocess.CompletedProcess(args, 1, "", str(error))
+
+
+def git(repo: Path | str, *args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    return run(["git", "-C", str(repo), *args], timeout=timeout)
+
+
+def parallel(function: Callable[[Any], Any], items: Iterable[Any]) -> list[Any]:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(function, items))
+
+
+def canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True)
+
+
+def same(left: Any, right: Any) -> bool:
+    return canonical(left) == canonical(right)
+
+
+def short(value: Any, limit: int = 60) -> str:
+    text = value if isinstance(value, str) else canonical(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def frontmatter(path: Path) -> tuple[dict[str, Any] | None, str]:
+    match = FRONT.match(path.read_text(encoding="utf-8"))
+    if not match:
+        return None, "no frontmatter"
+    try:
+        data = yaml.safe_load(match.group(1))
+    except yaml.YAMLError as error:
+        return None, f"frontmatter is not valid YAML ({str(error).splitlines()[0]})"
+    return (data, "") if isinstance(data, dict) else (None, "frontmatter is not a mapping")
+
+
+def lenient_frontmatter(path: Path) -> dict[str, Any]:
+    data, _ = frontmatter(path)
+    if data is not None:
+        return data
+    match = FRONT.match(path.read_text(encoding="utf-8"))
+    pairs = re.findall(r"^([\w-]+):[ \t]*(.*)$", match.group(1), re.M) if match else []
+    return {key: value.strip().strip("\"'") for key, value in pairs}
+
+
+def read_json(path: Path) -> tuple[Any, str]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), ""
+    except FileNotFoundError:
+        return MISSING, ""
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        return MISSING, f"{tilde(path)} does not parse ({error})"
+
+
+def repo_name(url: str) -> str:
+    return url.rstrip("/").split("/")[-1].removesuffix(".git")
+
+
+def normalise_repo(url: str) -> str:
+    text = re.sub(r"^[a-z]+://", "", url.strip().lower())
+    text = re.sub(r"^[^@/]+@", "", text)
+    text = re.sub(r"^([^/:]+):(?!\d)", r"\1/", text)
+    return text.rstrip("/").removesuffix(".git")
+
+
+def project_name(entry: Any) -> tuple[str, bool] | None:
+    if isinstance(entry, str):
+        return repo_name(entry).removeprefix("lifeOS-project-"), True
+    if isinstance(entry, dict) and isinstance(entry.get("folder"), str):
+        return entry["folder"], False
+    return None
+
+
+def read_loadout() -> tuple[Loadout | None, list[Finding]]:
+    path = LIFE / "loadout.md"
+    if not path.is_file():
+        return None, [fail("~/.lifeOS/loadout.md is missing", BOOTSTRAP)]
+    data, error = frontmatter(path)
+    if data is None:
+        return None, [fail(f"~/.lifeOS/loadout.md: {error}", "fix the file")]
+    layers, projects, agents = data.get("layers"), data.get("projects"), data.get("agents", list(AGENTS))
+    problems = [
+        *([] if isinstance(data.get("author"), str) and data["author"] else ["no author"]),
+        *([] if isinstance(data.get("machine"), str) and data["machine"] else ["no machine"]),
+        *([] if isinstance(layers, list) and layers and all(isinstance(url, str) for url in layers)
+          and repo_name(layers[0]) == "lifeOS" else ["layers must be a list of URLs starting with lifeOS"]),
+        *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
+          else ["projects must be a list of URLs or {folder: name} entries"]),
+        *([] if isinstance(agents, list) and agents and set(agents) <= set(AGENTS)
+          else ["agents may name only claude and opencode"]),
+    ]
+    if problems:
+        return None, [fail(f"~/.lifeOS/loadout.md: {problem}", "fix the file") for problem in problems]
+    loadout = Loadout(
+        author=data["author"],
+        machine=data["machine"],
+        layers=tuple(Layer(repo_name(url), LIFE / "os" / repo_name(url)) for url in layers),
+        projects=tuple(
+            ProjectRef(name, LIFE / "projects" / name, is_git)
+            for name, is_git in (project_name(entry) for entry in projects)
+        ),
+        agents=tuple(agents),
+    )
+    missing = [entry.path for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
+    return loadout, [fail(f"{tilde(entry)} is missing", BOOTSTRAP) for entry in missing]
+
+
+def lifeos_repos() -> list[Path]:
+    roots = [LIFE / "os", LIFE / "projects"]
+    return sorted(child for root in roots if root.is_dir() for child in root.iterdir() if (child / ".git").exists())
+
+
+def repo_credentials(repo: Path) -> list[Finding]:
+    origin = git(repo, "config", "--get", "remote.origin.url").stdout.strip()
+    helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.split("\n")[:-1]
+    reachable = git(repo, "ls-remote", "origin", "HEAD").returncode == 0
+    return [
+        *([] if origin.startswith("https://") else [fail(f"{tilde(repo)}: origin is not https ({origin or 'none'})", BOOTSTRAP)]),
+        *([] if helpers == HELPER else [fail(f"{tilde(repo)}: credential helper is not set", BOOTSTRAP)]),
+        *([] if reachable else [fail(f"{tilde(repo)}: cannot reach origin", TOKEN)]),
+    ]
+
+
+def credential_findings() -> list[Finding]:
+    path = LIFE / "credentials"
+    if not path.is_file():
+        return [fail("~/.lifeOS/credentials is missing", TOKEN)]
+    mode = path.stat().st_mode & 0o777
+    own = [] if mode == 0o600 else [fail(f"~/.lifeOS/credentials has mode {mode:o}", "chmod 600 ~/.lifeOS/credentials")]
+    return own + [finding for findings in parallel(repo_credentials, lifeos_repos()) for finding in findings]
+
+
+def walk_dirs(root: Path) -> Iterable[Path]:
+    for current, dirs, _ in os.walk(root):
+        dirs[:] = sorted(name for name in dirs if not name.startswith(".") and name not in SKIPPED_DIRS)
+        yield Path(current)
+
+
+def find_sets(loadout: Loadout) -> list[ExternalSet]:
+    def load(set_dir: Path) -> ExternalSet:
+        lock, error = read_json(set_dir / "skills-lock.json")
+        return ExternalSet(set_dir, None if lock is MISSING else lock, error)
+
+    return [
+        load(set_dir)
+        for layer in loadout.layers
+        for folder in walk_dirs(layer.path) if folder.name == "external"
+        for set_dir in sorted(folder.iterdir()) if (set_dir / "skills-lock.json").is_file()
+    ]
+
+
+def find_skills(loadout: Loadout, sets: list[ExternalSet]) -> list[Skill]:
+    personal = [
+        Skill(file.parent.name, file.parent, False, lenient_frontmatter(file))
+        for layer in loadout.layers
+        for folder in walk_dirs(layer.path) if folder.name == "skills"
+        for file in sorted(folder.glob("*/SKILL.md"))
+    ]
+    external = [
+        Skill(file.parent.name, file.parent, True, lenient_frontmatter(file))
+        for external_set in sets
+        for file in sorted(external_set.installed.glob("*/SKILL.md"))
+    ]
+    return personal + external
+
+
+def lock_entries(external_set: ExternalSet) -> dict[str, Any]:
+    skills = (external_set.lock or {}).get("skills", {})
+    return skills if isinstance(skills, dict) else {}
+
+
+def publishes_tags(source: str) -> bool:
+    return bool(run(["git", "ls-remote", "--tags", f"https://github.com/{source}"]).stdout.strip())
+
+
+def external_findings(sets: list[ExternalSet]) -> list[Finding]:
+    unpinned = {
+        (external_set.path, name): entry.get("source", "")
+        for external_set in sets
+        for name, entry in lock_entries(external_set).items() if not entry.get("ref")
+    }
+    sources = sorted(set(unpinned.values()))
+    tagged = dict(zip(sources, parallel(publishes_tags, sources)))
+    return [
+        *(fail(error, "fix the lock file") for error in (s.lock_error for s in sets) if error),
+        *(
+            fail(f"{tilde(s.path)}: {name} is not installed", BOOTSTRAP)
+            for s in sets for name in lock_entries(s) if not (s.installed / name).is_dir()
+        ),
+        *(
+            fail(f"{tilde(path)}: {name} has no ref, but {source} publishes tags", "pin it to a tag in the lock")
+            for (path, name), source in unpinned.items() if tagged.get(source)
+        ),
+    ]
+
+
+def pointers(text: str) -> set[str]:
+    prose = FENCE.sub("", text)
+    links = {target.split("#")[0] for target in LINK.findall(INLINE.sub("", prose)) if not NOT_RELATIVE.match(target)}
+    return {target for target in links if target} | set(TICKED.findall(prose))
+
+
+def personal_skill_findings(skill: Skill) -> list[Finding]:
+    file = skill.path / "SKILL.md"
+    data, error = frontmatter(file)
+    if data is None:
+        hint = "quote any value that holds ': '" if "mapping values" in error else "fix the frontmatter"
+        return [fail(f"{tilde(file)}: {error}", hint)]
+    text = file.read_text(encoding="utf-8")
+    return [
+        *([] if data.get("name") == skill.name else [fail(f"{tilde(file)}: name is not {skill.name}", "fix the name")]),
+        *([] if data.get("description") else [fail(f"{tilde(file)}: no description", "add one")]),
+        *(
+            fail(f"{tilde(file)}: pointer {target} does not exist", "fix the pointer")
+            for target in sorted(pointers(text)) if not (skill.path / target).exists()
+        ),
+    ]
+
+
+def skill_findings(skills: list[Skill], sets: list[ExternalSet]) -> list[Finding]:
+    uninstalled = [
+        Skill(name, s.path / name, True) for s in sets if not s.installed.is_dir() for name in lock_entries(s)
+    ]
+    everything = skills + uninstalled
+    counts = Counter(skill.name for skill in everything)
+    return [
+        *(finding for skill in skills if not skill.external for finding in personal_skill_findings(skill)),
+        *(
+            fail(f"skill name {name} is used by {', '.join(tilde(s.path) for s in everything if s.name == name)}",
+                 "rename one")
+            for name, count in sorted(counts.items()) if count > 1
+        ),
+    ]
+
+
+def mcp_findings(loadout: Loadout) -> list[Finding]:
+    def check(layer: Layer) -> list[Finding]:
+        path = layer.path / "config" / "mcp.json"
+        data, error = read_json(path)
+        if error:
+            return [fail(error, "fix the file")]
+        if data is MISSING:
+            return []
+        if not isinstance(data, dict):
+            return [fail(f"{tilde(path)} is not an object", "fix the file")]
+        return [
+            fail(f"{tilde(path)}: {name} needs exactly one of command or url", "fix the entry")
+            for name, entry in data.items()
+            if not isinstance(entry, dict) or ("command" in entry) == ("url" in entry)
+        ]
+
+    return [finding for layer in loadout.layers for finding in check(layer)]
+
+
+def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
+    root = LIFE / "projects"
+    folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
+    listed = {ref.path for ref in loadout.projects}
+
+    def read(folder: Path) -> tuple[Project | None, list[Finding]]:
+        file = folder / "project.md"
+        unlisted = [] if folder in listed else [fail(f"{tilde(folder)} is not in the Loadout", "add it to the Loadout or remove it")]
+        if not file.is_file():
+            return None, unlisted + [fail(f"{tilde(file)} is missing", "add the Project Definition")]
+        data, error = frontmatter(file)
+        if data is None:
+            return None, unlisted + [fail(f"{tilde(file)}: {error}", "fix the frontmatter")]
+        repos, dirs = data.get("repos") or [], data.get("dirs") or []
+        problems = [
+            *([] if data.get("project") else [fail(f"{tilde(file)}: no project", "add it")]),
+            *([] if repos or dirs else [fail(f"{tilde(file)}: needs repos or dirs", "add one")]),
+        ]
+        project = Project(folder.name, folder, frozenset(normalise_repo(str(r)) for r in repos), tuple(str(d) for d in dirs))
+        return project, unlisted + problems
+
+    results = [read(folder) for folder in folders]
+    projects = [project for project, _ in results if project]
+    owners = Counter(item for p in projects for item in [*p.repos, *(os.path.expanduser(d).rstrip("/") for d in p.dirs)])
+    shared = [
+        fail(f"{item} is in more than one Project", "keep it in one Project")
+        for item, count in sorted(owners.items()) if count > 1
+    ]
+    return projects, [finding for _, findings in results for finding in findings] + shared
+
+
+def behind(repo: Path) -> Finding | None:
+    if git(repo, "fetch", "--quiet", "origin", timeout=60).returncode != 0:
+        return warn(f"{tilde(repo)}: could not fetch", TOKEN)
+    count = git(repo, "rev-list", "--count", "HEAD..@{u}").stdout.strip()
+    return warn(f"{tilde(repo)} is {count} commit{'' if count == '1' else 's'} behind", "/lifeOS-morning or /lifeOS-bootstrap") if count not in ("", "0") else None
+
+
+def freshness_findings(loadout: Loadout) -> list[Finding]:
+    repos = [layer.path for layer in loadout.layers] + [ref.path for ref in loadout.projects if ref.is_git]
+    return [finding for finding in parallel(behind, [repo for repo in repos if repo.is_dir()]) if finding]
+
+
+def transcript_summary(path: Path) -> tuple[str, date] | None:
+    launch, last = None, None
+    with path.open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(record, dict) or record.get("type") not in ("user", "assistant"):
+                continue
+            launch = launch or record.get("cwd")
+            last = record.get("timestamp") or last
+    if not launch or not last:
+        return None
+    return launch, datetime.fromisoformat(last.replace("Z", "+00:00")).astimezone().date()
+
+
+def router(projects: list[Project]) -> Callable[[str], Project | None]:
+    cache: dict[str, Project | None] = {}
+
+    def by_repo(real: str) -> Project | None:
+        if not Path(real).is_dir() or git(real, "rev-parse", "--show-toplevel").returncode != 0:
+            return None
+        remotes = {normalise_repo(line.split()[1]) for line in git(real, "remote", "-v").stdout.splitlines() if len(line.split()) > 1}
+        return next((p for p in projects if p.repos & remotes), None)
+
+    def by_dir(real: str) -> Project | None:
+        def inside(entry: str) -> bool:
+            base = os.path.realpath(os.path.expanduser(entry))
+            return real == base or real.startswith(base.rstrip(os.sep) + os.sep)
+        return next((p for p in projects if any(inside(entry) for entry in p.dirs)), None)
+
+    def route(launch: str) -> Project | None:
+        real = os.path.realpath(launch)
+        if real not in cache:
+            cache[real] = by_repo(real) or by_dir(real)
+        return cache[real]
+
+    return route
+
+
+def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Finding]:
+    root = HOME / ".claude" / "projects"
+    cutoff = time.time() - 25 * 86400
+    old = sorted(path for path in root.glob("*/*.jsonl") if path.stat().st_mtime <= cutoff) if root.is_dir() else []
+    route = router(projects)
+    gaps: dict[str, set[date]] = {}
+    for summary in filter(None, map(transcript_summary, old)):
+        launch, day = summary
+        project = route(launch)
+        entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
+        if project and not entry.is_file():
+            gaps[project.name] = gaps.get(project.name, set()) | {day}
+    return [
+        warn(
+            f"{name}: no Day Entry for {', '.join(f'{d:%m-%d}' for d in sorted(days))}; "
+            f"transcripts expire from {min(days) + timedelta(days=30):%Y-%m-%d}",
+            "ask the owner whether to backfill those days, then run Harvest's named-days mode",
+        )
+        for name, days in sorted(gaps.items())
+    ]
+
+
+def link_targets(loadout: Loadout, skills: list[Skill]) -> dict[Path, Path]:
+    claude = {
+        **{HOME / ".claude" / "rules" / f"{layer.name}.md": layer.path / "AGENTS.md"
+           for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()},
+        **{HOME / ".claude" / "skills" / skill.name: skill.path for skill in skills},
+    }
+    opencode = {HOME / ".config" / "opencode" / "skills" / skill.name: skill.path for skill in skills}
+    return {**(claude if "claude" in loadout.agents else {}), **(opencode if "opencode" in loadout.agents else {})}
+
+
+def managed(entry: Path) -> bool:
+    if not entry.is_symlink():
+        return False
+    target = os.path.normpath(os.path.join(entry.parent, os.path.expanduser(os.readlink(entry))))
+    return target.startswith(str(LIFE) + os.sep)
+
+
+def link_findings(targets: dict[Path, Path]) -> list[Finding]:
+    def check(link: Path, target: Path) -> Finding | None:
+        if not link.is_symlink() and not link.exists():
+            return stale(f"missing {tilde(link)}")
+        if not managed(link):
+            return fail(f"unmanaged {tilde(link)} holds a Loadout name", f"move it aside, then run {BOOTSTRAP}")
+        return None if os.path.realpath(link) == os.path.realpath(target) else stale(f"{tilde(link)} points elsewhere")
+
+    folders = [HOME / ".claude" / "rules", HOME / ".claude" / "skills", HOME / ".config" / "opencode" / "skills"]
+    extras = [
+        stale(f"{tilde(entry)} is no longer in the Loadout")
+        for folder in folders if folder.is_dir()
+        for entry in sorted(folder.iterdir()) if managed(entry) and entry not in targets
+    ]
+    return [finding for finding in (check(link, target) for link, target in targets.items()) if finding] + extras
+
+
+def profile_findings(loadout: Loadout) -> list[Finding]:
+    if "opencode" not in loadout.agents:
+        return []
+    texts = [(HOME / name).read_text(encoding="utf-8", errors="replace") for name in PROFILES if (HOME / name).is_file()]
+    exported = any(OPENCODE_EXPORT.search(text) for text in texts)
+    return [] if exported else [fail("no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1",
+                                     "add the export to the profile and open a new terminal")]
+
+
+def merge(left: Any, right: Any) -> Any:
+    if isinstance(right, (dict, list)) and not right:
+        return left
+    if isinstance(left, dict) and isinstance(right, dict):
+        return {**left, **{key: merge(left[key], value) if key in left else value for key, value in right.items()}}
+    if isinstance(left, list) and isinstance(right, list):
+        return reduce(lambda acc, item: acc if any(same(item, x) for x in acc) else [*acc, item], right, left)
+    return right
+
+
+def leaves(value: Any, path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Any]]:
+    if isinstance(value, dict):
+        return [leaf for key, child in value.items() for leaf in leaves(child, (*path, key))]
+    if isinstance(value, list):
+        return [((*path, "[]"), item) for item in value]
+    return [(path, value)]
+
+
+def lookup(document: Any, path: tuple[str, ...]) -> Any:
+    return reduce(lambda node, key: node.get(key, MISSING) if isinstance(node, dict) else MISSING, path, document)
+
+
+def holds(document: Any, path: tuple[str, ...], value: Any) -> bool:
+    if path and path[-1] == "[]":
+        array = lookup(document, path[:-1])
+        return isinstance(array, list) and any(same(item, value) for item in array)
+    found = lookup(document, path)
+    return found is not MISSING and same(found, value)
+
+
+def show(path: tuple[str, ...]) -> str:
+    return ".".join(path).replace(".[]", "[]")
+
+
+def config_findings(output: Path, record_path: Path, wanted: dict[str, Any]) -> list[Finding]:
+    target = leaves(wanted)
+    if not target:
+        return []
+    document, error = read_json(output)
+    if error:
+        return [fail(error, "fix the file")]
+    if document is MISSING:
+        return [stale(f"{tilde(output)} is not applied")]
+    record, error = read_json(record_path)
+    if error:
+        return [fail(error, BOOTSTRAP)]
+    recorded = [(tuple(leaf["path"]), leaf["value"]) for leaf in ({} if record is MISSING else record).get("leaves", [])]
+
+    def conflict(path: tuple[str, ...], value: Any) -> Finding:
+        return fail(f"conflict in {tilde(output)}: {show(path)} no longer holds {short(value)}", "edit the fragment or the output")
+
+    def wanted_leaf(path: tuple[str, ...], value: Any) -> Finding | None:
+        if path[-1:] == ("[]",):
+            applied = any(p == path and same(v, value) for p, v in recorded)
+            return (None if holds(document, path, value) else conflict(path, value)) if applied else stale(f"{tilde(output)}: {show(path)} {short(value)} not applied")
+        prior = next((v for p, v in recorded if p == path), MISSING)
+        if prior is MISSING:
+            return stale(f"{tilde(output)}: {show(path)} not applied")
+        if not holds(document, path, prior):
+            return conflict(path, prior)
+        return None if same(prior, value) else stale(f"{tilde(output)}: {show(path)} changed in a fragment")
+
+    def dropped(path: tuple[str, ...], value: Any) -> bool:
+        if path[-1:] == ("[]",):
+            return not any(p == path and same(v, value) for p, v in target)
+        return all(p != path for p, _ in target)
+
+    return [
+        *(finding for finding in (wanted_leaf(path, value) for path, value in target) if finding),
+        *(stale(f"{tilde(output)}: {show(path)} is no longer managed") for path, value in recorded if dropped(path, value)),
+    ]
+
+
+def fragments(loadout: Loadout, name: str) -> tuple[list[Any], list[Finding]]:
+    loaded = [read_json(layer.path / "config" / name) for layer in loadout.layers]
+    return [data for data, _ in loaded if data is not MISSING], [fail(error, "fix the file") for _, error in loaded if error]
+
+
+def claude_server(entry: dict[str, Any]) -> dict[str, Any]:
+    if "command" in entry:
+        return {"type": "stdio", **{key: entry[key] for key in ("command", "args", "env") if key in entry}}
+    return {"type": "http", **{key: entry[key] for key in ("url", "headers") if key in entry}}
+
+
+def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
+    if "command" in entry:
+        environment = {"environment": entry["env"]} if "env" in entry else {}
+        return {"type": "local", "command": [entry["command"], *entry.get("args", [])], **environment}
+    return {"type": "remote", **{key: entry[key] for key in ("url", "headers") if key in entry}}
+
+
+def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
+    settings, settings_errors = fragments(loadout, "claude-settings.json")
+    servers_list, server_errors = fragments(loadout, "mcp.json")
+    opencode, opencode_errors = fragments(loadout, "opencode.json")
+    servers = reduce(merge, servers_list, {})
+    commands = {
+        skill.name: {
+            "description": skill.meta.get("description", ""),
+            "template": f"Load the {skill.name} skill with your skill tool and follow it. $ARGUMENTS",
+        }
+        for skill in skills if skill.user_invoked
+    }
+    instructions = [f"~/.lifeOS/os/{layer.name}/AGENTS.md" for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
+    generated = {
+        "instructions": instructions,
+        "commands": commands,
+        "mcp": {"servers": {name: opencode_server(entry) for name, entry in servers.items()}},
+    }
+    applied = LIFE / "applied"
+    claude = [
+        *(config_findings(HOME / ".claude" / "settings.json", applied / "claude-settings.json", reduce(merge, settings, {})) if settings else []),
+        *(config_findings(HOME / ".claude.json", applied / "claude-mcp.json",
+                          {"mcpServers": {name: claude_server(entry) for name, entry in servers.items()}}) if servers else []),
+    ]
+    opencode_out = config_findings(
+        HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json", merge(reduce(merge, opencode, {}), generated)
+    )
+    return [
+        *settings_errors, *server_errors, *opencode_errors,
+        *(claude if "claude" in loadout.agents else []),
+        *(opencode_out if "opencode" in loadout.agents else []),
+    ]
+
+
+LABELS = {"fail": "FAIL", "warn": "warn", "skip": "skip"}
+
+
+def report(sections: list[tuple[str, list[Finding]]]) -> int:
+    for name, findings in sections:
+        shown = [finding for finding in findings if finding.level != "stale"]
+        gaps = [finding.detail for finding in findings if finding.level == "stale"]
+        if not findings:
+            print(f"ok    {name}")
+        for finding in shown:
+            print(f"{LABELS[finding.level]}  {name}: {finding.detail}" + (f" · fix: {finding.fix}" if finding.fix else ""))
+        if gaps:
+            listed = "; ".join(gaps[:4]) + ("; …" if len(gaps) > 4 else "")
+            print(f"warn  {name}: stale, run {BOOTSTRAP} ({len(gaps)} gap{'' if len(gaps) == 1 else 's'}: {listed})")
+    failures = sum(finding.level == "fail" for _, findings in sections for finding in findings)
+    print("Check: ok" if not failures else f"Check: {failures} failure{'s' if failures > 1 else ''}")
+    return 1 if failures else 0
+
+
+def main(argv: list[str]) -> int:
+    sources_only = "--sources" in argv
+    loadout, loadout_problems = read_loadout()
+    head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]
+    rest = ["External Sets", "Skills", "MCP", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
+    if loadout is None:
+        return report(head + [(name, [Finding("skip", "needs a sound Loadout")]) for name in rest])
+    sets = find_sets(loadout)
+    skills = find_skills(loadout, sets)
+    projects, project_problems = read_projects(loadout)
+    links = link_findings(link_targets(loadout, skills))
+    wiring = (
+        [("Collisions", [finding for finding in links if finding.level == "fail"])]
+        if sources_only
+        else [("Wiring", links + profile_findings(loadout) + config_outputs(loadout, skills))]
+    )
+    return report(head + [
+        ("External Sets", external_findings(sets)),
+        ("Skills", skill_findings(skills, sets)),
+        ("MCP", mcp_findings(loadout)),
+        ("Projects", project_problems),
+        ("Freshness", freshness_findings(loadout)),
+        ("Retention", retention_findings(loadout, projects)),
+        *wiring,
+    ])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

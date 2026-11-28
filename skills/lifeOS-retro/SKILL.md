@@ -1,0 +1,70 @@
+---
+name: lifeOS-retro
+description: Review recent sessions for friction and propose approved changes to the OS Layers.
+disable-model-invocation: true
+---
+
+The **Retro** reads recent sessions for **friction** and turns it into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories. Vocabulary: `GLOSSARY.md` in the lifeOS layer.
+
+Layers hold nothing private. Every proposal, diff and commit message is written so that no Project, client, person or repo could be identified from it. Transcripts are read locally and stay there.
+
+## Steps
+
+### 1. Window
+
+The window runs from the date in `~/.lifeOS/retro-since` to now. If the file is absent, start 7 days ago. Claude deletes transcripts after 30 days, so nothing older than that can be read.
+
+Done when you hold the window's start and end.
+
+### 2. Collect
+
+Find every top-level session in the window from both agents, using step 3 of `../lifeOS-harvest/SKILL.md`. Include sessions that route to no Project. Exclude this session.
+
+Done when you hold every session's id, agent and launch dir.
+
+### 3. Read for friction
+
+Read user messages, assistant text, and tool errors. Skip thinking and all other tool output. Look for these signals:
+
+- **Correction:** the owner says "no", "don't", "I said", undoes something, or redirects.
+- **Repetition:** the owner gives the same instruction in more than one session.
+- **Misfire:** a skill that should have triggered and didn't, or one that triggered and shouldn't have.
+- **Bad rule:** a layer rule that the agent ignored, or that steered it wrong.
+- **Detour:** a long search for something a context pointer would have found at once.
+
+Note each signal with its sessions and a one-line paraphrase.
+
+Done when every collected session has been read, and every signal seen in two or more sessions, or once with clear cost, is on the list.
+
+### 4. Draft proposals
+
+Load `retro` for what counts as an improvement (including "a mechanical check beats a written rule") and `writing-for-agents` for how to write any rule.
+
+Turn signals into **proposals**. Each proposal has:
+
+- **Target layer:** lifeOS for domain-agnostic ways of working; otherwise the Loadout layer (or one of its Rulesets) whose `AGENTS.md` covers the friction's domain, such as a layer for building software or one for personal life. Choose the most specific layer the friction belongs to.
+- **Kind**, exactly one of:
+  - **Rule:** an edit to the layer's `AGENTS.md`.
+  - **Skill edit:** a change to a Personal Skill in the layer.
+  - **New skill:** a new Personal Skill in the layer.
+- **Diff**, against `~/.lifeOS/os/<layer>`. Draft every Skill edit and New skill with `skill-creator`, including its evals and description tuning.
+- **Reason:** one line naming the friction in generic terms.
+- **Severity:** how often it recurred and what it cost.
+
+When friction comes from an External Skill, never edit its files. Propose instead a wrapper Personal Skill under a different name, or an upstream note the owner can send. A friction whose fix belongs in a development Repository (a lint rule, a CI job, a repo doc) goes on a separate **For you** list with no diff.
+
+Done when every signal from step 3 has become a proposal, gone on the For you list, or been set aside with a one-line reason.
+
+### 5. Approve
+
+Show proposals ranked by severity, one at a time: layer, kind, reason, diff. The owner answers **yes**, **no** or **edit**. On edit, revise and ask again. Then show the For you list.
+
+Done when every proposal has a yes or a no.
+
+### 6. Apply
+
+For each yes, in its layer's checkout `~/.lifeOS/os/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again.
+
+Write the window's end date to `~/.lifeOS/retro-since`.
+
+Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end date. If any New skill landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.

@@ -1,0 +1,329 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "check.py"
+GITHUB = "https://github.com/daviddenton/"
+
+LOADOUT = f"""---
+author: ann
+machine: box
+layers:
+  - {GITHUB}lifeOS
+  - {GITHUB}workOS
+projects:
+  - {GITHUB}lifeOS-project-demo
+agents: [claude, opencode]
+---
+"""
+
+SETTINGS_FRAGMENT = {"statusLine": {"type": "command", "command": "bash status.sh"}, "permissions": {"allow": ["Bash(ls:*)"]}}
+MCP_FRAGMENT = {"playwright": {"command": "npx", "args": ["@playwright/mcp@latest"]}}
+COMMAND_TEMPLATE = "Load the morning skill with your skill tool and follow it. $ARGUMENTS"
+
+
+@dataclass(frozen=True)
+class Machine:
+    root: Path
+
+    @property
+    def home(self) -> Path:
+        return self.root / "home"
+
+    @property
+    def life(self) -> Path:
+        return self.home / ".lifeOS"
+
+    def env(self) -> dict[str, str]:
+        return {
+            **os.environ,
+            "HOME": str(self.home),
+            "GIT_CONFIG_GLOBAL": str(self.root / "gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+
+    def git(self, repo: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(repo), *args], env=self.env(), check=True, capture_output=True, text=True).stdout
+
+    def write(self, relative: str, text: str) -> Path:
+        path = self.home / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def write_json(self, relative: str, value: object) -> Path:
+        return self.write(relative, json.dumps(value, indent=2))
+
+    def link(self, relative: str, target: Path) -> None:
+        path = self.home / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(target)
+
+    def publish(self, repo: Path, name: str) -> None:
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.root / "remotes" / f"{name}.git")], check=True)
+        self.git(repo, "init", "-q", "-b", "main")
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", "start")
+        self.git(repo, "remote", "add", "origin", f"{GITHUB}{name}")
+        self.git(repo, "push", "-q", "-u", "origin", "main")
+        self.git(repo, "config", "--replace-all", "credential.helper", "")
+        self.git(repo, "config", "--add", "credential.helper", "store --file ~/.lifeOS/credentials")
+
+    def run(self, *args: str) -> tuple[int, list[str]]:
+        result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env=self.env(), capture_output=True, text=True, timeout=120)
+        assert not result.stderr.strip(), result.stderr
+        return result.returncode, result.stdout.splitlines()
+
+
+def skill(name: str, extra: str = "", body: str = "") -> str:
+    return f"---\nname: {name}\ndescription: The {name} skill.\n{extra}---\n\n{body}\n"
+
+
+def sound_machine(root: Path) -> Machine:
+    machine = Machine(root)
+    (root / "gitconfig").write_text(
+        f'[user]\n\tname = Ann\n\temail = ann@example.com\n[url "file://{root}/remotes/"]\n\tinsteadOf = {GITHUB}\n'
+    )
+    machine.write(".lifeOS/loadout.md", LOADOUT)
+    machine.write(".lifeOS/credentials", "")
+    (machine.life / "credentials").chmod(0o600)
+
+    machine.write(".lifeOS/os/lifeOS/AGENTS.md", "# lifeOS\n")
+    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
+    machine.write(".lifeOS/os/lifeOS/skills/alpha/guide.md", "# Guide\n")
+    machine.write(".lifeOS/os/lifeOS/skills/morning/SKILL.md", skill("morning", "disable-model-invocation: true\n"))
+    machine.write_json(".lifeOS/os/lifeOS/config/claude-settings.json", SETTINGS_FRAGMENT)
+
+    machine.write(".lifeOS/os/workOS/AGENTS.md", "# workOS\n")
+    machine.write_json(".lifeOS/os/workOS/config/mcp.json", MCP_FRAGMENT)
+    machine.write_json(".lifeOS/os/workOS/external/acme/skills-lock.json", {"version": 2, "skills": {"ext": {"source": "acme/skills", "ref": "v1"}}})
+    machine.write(".lifeOS/os/workOS/external/acme/.gitignore", ".agents/\n")
+    machine.write(".lifeOS/os/workOS/external/acme/.agents/skills/ext/SKILL.md", skill("ext"))
+
+    machine.write(".lifeOS/projects/demo/project.md", "---\nproject: demo\nrepos:\n  - github.com/acme/app\ndirs:\n  - ~/work/demo\n---\n")
+    machine.write(".lifeOS/projects/demo/activity/.keep", "")
+
+    for layer in ("lifeOS", "workOS"):
+        machine.publish(machine.life / "os" / layer, layer)
+    machine.publish(machine.life / "projects" / "demo", "lifeOS-project-demo")
+
+    lifeos, workos = machine.life / "os" / "lifeOS", machine.life / "os" / "workOS"
+    skills = {"alpha": lifeos / "skills" / "alpha", "morning": lifeos / "skills" / "morning", "ext": workos / "external" / "acme" / ".agents" / "skills" / "ext"}
+    machine.link(".claude/rules/lifeOS.md", lifeos / "AGENTS.md")
+    machine.link(".claude/rules/workOS.md", workos / "AGENTS.md")
+    for name, target in skills.items():
+        machine.link(f".claude/skills/{name}", target)
+        machine.link(f".config/opencode/skills/{name}", target)
+    (machine.home / ".claude" / "skills" / "mine").mkdir()
+
+    machine.write_json(".claude/settings.json", {"theme": "dark", **SETTINGS_FRAGMENT})
+    machine.write_json(".lifeOS/applied/claude-settings.json", {"leaves": [
+        {"path": ["statusLine", "type"], "value": "command", "prior": {"absent": True}},
+        {"path": ["statusLine", "command"], "value": "bash status.sh", "prior": {"absent": True}},
+        {"path": ["permissions", "allow", "[]"], "value": "Bash(ls:*)", "prior": {"absent": True}},
+    ], "created": []})
+    machine.write_json(".claude.json", {"numStartups": 3, "mcpServers": {"playwright": {"type": "stdio", "command": "npx", "args": ["@playwright/mcp@latest"]}}})
+    machine.write_json(".lifeOS/applied/claude-mcp.json", {"leaves": [
+        {"path": ["mcpServers", "playwright", "type"], "value": "stdio", "prior": {"absent": True}},
+        {"path": ["mcpServers", "playwright", "command"], "value": "npx", "prior": {"absent": True}},
+        {"path": ["mcpServers", "playwright", "args", "[]"], "value": "@playwright/mcp@latest", "prior": {"absent": True}},
+    ], "created": []})
+    machine.write_json(".config/opencode/opencode.json", {
+        "$schema": "https://opencode.ai/config.json",
+        "instructions": ["~/.lifeOS/os/lifeOS/AGENTS.md", "~/.lifeOS/os/workOS/AGENTS.md"],
+        "commands": {"morning": {"description": "The morning skill.", "template": COMMAND_TEMPLATE}},
+        "mcp": {"servers": {"playwright": {"type": "local", "command": ["npx", "@playwright/mcp@latest"]}}},
+    })
+    machine.write_json(".lifeOS/applied/opencode.json", {"leaves": [
+        {"path": ["instructions", "[]"], "value": "~/.lifeOS/os/lifeOS/AGENTS.md", "prior": {"absent": True}},
+        {"path": ["instructions", "[]"], "value": "~/.lifeOS/os/workOS/AGENTS.md", "prior": {"absent": True}},
+        {"path": ["commands", "morning", "description"], "value": "The morning skill.", "prior": {"absent": True}},
+        {"path": ["commands", "morning", "template"], "value": COMMAND_TEMPLATE, "prior": {"absent": True}},
+        {"path": ["mcp", "servers", "playwright", "type"], "value": "local", "prior": {"absent": True}},
+        {"path": ["mcp", "servers", "playwright", "command", "[]"], "value": "npx", "prior": {"absent": True}},
+        {"path": ["mcp", "servers", "playwright", "command", "[]"], "value": "@playwright/mcp@latest", "prior": {"absent": True}},
+    ], "created": ["commands", "mcp"]})
+    machine.write(".zshrc", "export OPENCODE_DISABLE_CLAUDE_CODE=1\n")
+    return machine
+
+
+@pytest.fixture
+def machine(tmp_path: Path) -> Machine:
+    return sound_machine(tmp_path)
+
+
+def problems(lines: list[str]) -> list[str]:
+    return [line for line in lines if not line.startswith("ok ")]
+
+
+def test_a_sound_machine_passes_every_check(machine: Machine) -> None:
+    code, lines = machine.run()
+    assert (code, lines) == (0, [
+        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP",
+        "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
+    ])
+
+
+def test_sources_only_swaps_wiring_for_the_collision_check(machine: Machine) -> None:
+    code, lines = machine.run("--sources")
+    assert code == 0
+    assert lines[-2:] == ["ok    Collisions", "Check: ok"]
+    assert "ok    Wiring" not in lines
+
+
+def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace(f"{GITHUB}lifeOS\n", f"{GITHUB}notlife\n"))
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: ~/.lifeOS/loadout.md: layers must be a list of URLs starting with lifeOS · fix: fix the file" in lines
+    assert [line for line in lines if line.startswith("skip")] == [
+        f"skip  {name}: needs a sound Loadout"
+        for name in ("External Sets", "Skills", "MCP", "Projects", "Freshness", "Retention", "Wiring")
+    ]
+
+
+def loosen_credentials(machine: Machine) -> None:
+    (machine.life / "credentials").chmod(0o644)
+
+
+def drop_helper(machine: Machine) -> None:
+    machine.git(machine.life / "os" / "workOS", "config", "--unset-all", "credential.helper")
+
+
+def break_frontmatter(machine: Machine) -> None:
+    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Acme: the alpha skill.\n---\n")
+
+
+def rename_skill(machine: Machine) -> None:
+    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", skill("beta"))
+
+
+def drop_pointer_target(machine: Machine) -> None:
+    (machine.life / "os" / "lifeOS" / "skills" / "alpha" / "guide.md").unlink()
+
+
+def duplicate_skill(machine: Machine) -> None:
+    machine.write(".lifeOS/os/workOS/skills/alpha/SKILL.md", skill("alpha"))
+
+
+def uninstall_external(machine: Machine) -> None:
+    (machine.life / "os" / "workOS" / "external" / "acme" / ".agents" / "skills" / "ext" / "SKILL.md").unlink()
+    (machine.life / "os" / "workOS" / "external" / "acme" / ".agents" / "skills" / "ext").rmdir()
+
+
+def ambiguous_server(machine: Machine) -> None:
+    machine.write_json(".lifeOS/os/workOS/config/mcp.json", {**MCP_FRAGMENT, "both": {"command": "x", "url": "https://x"}})
+
+
+def unlisted_project(machine: Machine) -> None:
+    machine.write(".lifeOS/projects/other/project.md", "---\nproject: other\nrepos:\n  - git@github.com:ACME/app.git\n---\n")
+
+
+def owner_edits_setting(machine: Machine) -> None:
+    machine.write_json(".claude/settings.json", {"theme": "dark", **SETTINGS_FRAGMENT, "statusLine": {"type": "command", "command": "bash mine.sh"}})
+
+
+def unmanaged_collision(machine: Machine) -> None:
+    (machine.home / ".config" / "opencode" / "skills" / "alpha").unlink()
+    (machine.home / ".config" / "opencode" / "skills" / "alpha").mkdir()
+
+
+def drop_profile_export(machine: Machine) -> None:
+    machine.write(".zshrc", "")
+
+
+FAILURES: list[tuple[Callable[[Machine], None], str]] = [
+    (loosen_credentials, "FAIL  Credentials: ~/.lifeOS/credentials has mode 644 · fix: chmod 600 ~/.lifeOS/credentials"),
+    (drop_helper, "FAIL  Credentials: ~/.lifeOS/os/workOS: credential helper is not set · fix: /lifeOS-bootstrap"),
+    (break_frontmatter, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),
+    (rename_skill, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
+    (drop_pointer_target, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: pointer ./guide.md does not exist · fix: fix the pointer"),
+    (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.lifeOS/os/lifeOS/skills/alpha, ~/.lifeOS/os/workOS/skills/alpha · fix: rename one"),
+    (uninstall_external, "FAIL  External Sets: ~/.lifeOS/os/workOS/external/acme: ext is not installed · fix: /lifeOS-bootstrap"),
+    (ambiguous_server, "FAIL  MCP: ~/.lifeOS/os/workOS/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
+    (unlisted_project, "FAIL  Projects: ~/.lifeOS/projects/other is not in the Loadout · fix: add it to the Loadout or remove it"),
+    (unlisted_project, "FAIL  Projects: github.com/acme/app is in more than one Project · fix: keep it in one Project"),
+    (owner_edits_setting, "FAIL  Wiring: conflict in ~/.claude/settings.json: statusLine.command no longer holds bash status.sh · fix: edit the fragment or the output"),
+    (unmanaged_collision, "FAIL  Wiring: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /lifeOS-bootstrap"),
+    (drop_profile_export, "FAIL  Wiring: no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1 · fix: add the export to the profile and open a new terminal"),
+]
+
+
+@pytest.mark.parametrize("fault, expected", FAILURES, ids=[fault.__name__ for fault, _ in FAILURES])
+def test_each_fault_fails_with_its_fix(machine: Machine, fault: Callable[[Machine], None], expected: str) -> None:
+    fault(machine)
+    code, lines = machine.run()
+    assert code == 1
+    assert expected in lines
+    assert lines[-1].startswith("Check: ") and lines[-1] != "Check: ok"
+
+
+def test_a_collision_stops_a_sources_only_run(machine: Machine) -> None:
+    unmanaged_collision(machine)
+    code, lines = machine.run("--sources")
+    assert code == 1
+    assert "FAIL  Collisions: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /lifeOS-bootstrap" in lines
+
+
+def test_gaps_that_bootstrap_closes_are_one_stale_warning(machine: Machine) -> None:
+    (machine.home / ".claude" / "skills" / "alpha").unlink()
+    machine.write(".lifeOS/os/workOS/skills/fresh/SKILL.md", skill("fresh"))
+    code, lines = machine.run()
+    assert code == 0
+    assert problems(lines) == [
+        "warn  Wiring: stale, run /lifeOS-bootstrap (3 gaps: missing ~/.claude/skills/alpha; "
+        "missing ~/.claude/skills/fresh; missing ~/.config/opencode/skills/fresh)",
+        "Check: ok",
+    ]
+
+
+def test_a_new_managed_setting_is_stale_until_bootstrap_applies_it(machine: Machine) -> None:
+    machine.write_json(".lifeOS/os/lifeOS/config/claude-settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        "warn  Wiring: stale, run /lifeOS-bootstrap (1 gap: ~/.claude/settings.json: tui not applied)", "Check: ok",
+    ])
+
+
+def test_a_layer_behind_its_remote_warns(machine: Machine) -> None:
+    clone = machine.root / "elsewhere"
+    subprocess.run(["git", "clone", "-q", f"{GITHUB}workOS", str(clone)], env=machine.env(), check=True)
+    (clone / "NEWS.md").write_text("news\n")
+    machine.git(clone, "add", "NEWS.md")
+    machine.git(clone, "commit", "-q", "-m", "news")
+    machine.git(clone, "push", "-q")
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        "warn  Freshness: ~/.lifeOS/os/workOS is 1 commit behind · fix: /lifeOS-morning or /lifeOS-bootstrap", "Check: ok",
+    ])
+
+
+def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    records = [
+        {"type": "user", "cwd": str(launch), "timestamp": "2026-10-01T12:00:00Z"},
+        {"type": "assistant", "cwd": str(launch), "timestamp": "2026-10-02T12:00:00Z"},
+    ]
+    transcript = machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    old = time.time() - 26 * 86400
+    os.utime(transcript, (old, old))
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        "warn  Retention: demo: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode",
+        "Check: ok",
+    ])
+    machine.write(".lifeOS/projects/demo/activity/2026/2026-10-02--ann--box.md", "---\ntitle: x\n---\n")
+    assert machine.run() == (0, [
+        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP",
+        "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
+    ])

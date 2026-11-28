@@ -1,0 +1,168 @@
+# lifeOS
+
+lifeOS is a portable agent setup for Claude Code and opencode. It stacks layers of rules and skills, wires them into each agent the same way, and runs a daily loop: every morning it records yesterday's work and tells you where you left each piece of work. It is skills, a little config and one checking script, all in git.
+
+lifeOS alone is a complete setup. You add your own layers and Projects when you need them. Vocabulary: [GLOSSARY.md](GLOSSARY.md).
+
+## How it fits together
+
+### OS Layers
+
+An **OS Layer** is a git repo of agent instructions and skills. Every layer is optional except lifeOS, which is always first. Later layers stack on top of it:
+
+```
+lifeOS            ways of working for every domain, and the machinery
+  <yourOS>        your own layer, for example how you build software
+    <areaOS>      a layer for one area, installed only where you list it
+```
+
+A layer can hold any of these:
+
+| Path | What it is |
+|---|---|
+| `AGENTS.md` | The layer's rules. Every agent reads them in every session. |
+| `skills/<name>/SKILL.md` | **Personal Skills**: skills you write and change yourself. |
+| `external/<set>/skills-lock.json` | An **External Set**: skills from one upstream, pinned to a tag. |
+| `<ruleset>/skills/`, `<ruleset>/external/` | A **Ruleset**: one technology's skills, in a folder of its own. |
+| `config/claude-settings.json` | Settings merged into Claude Code's `~/.claude/settings.json`. |
+| `config/opencode.json` | Settings merged into opencode's config. |
+| `config/mcp.json` | MCP servers, written once and installed into each agent in its own form. |
+
+Skill names must be unique across all layers, because each agent sees every skill by name.
+
+### The Loadout
+
+A **Loadout** is what one machine carries: its layers, its Projects and the agents to wire. It is one file, `~/.lifeOS/loadout.md`. Everything lifeOS owns lives under `~/.lifeOS/`, which holds no absolute paths, so you can zip it and unpack it on another machine:
+
+```
+~/.lifeOS/
+  loadout.md              the Loadout (private to this machine, never committed)
+  credentials             the token that reaches your lifeOS repos
+  os/<layer>/             one checkout per layer, the only working copy
+  projects/<name>/        one folder per Project
+  applied/                what bootstrap wrote into each agent's config
+```
+
+Your development repos stay where you keep them. lifeOS never clones, moves or edits them.
+
+### Projects
+
+A **Project** is a stream of work, such as one product or one client. It is a folder with two parts:
+
+- `project.md`, its **Project Definition**: the repos and dirs its work happens in.
+- `activity/`, its **Activity Log**: one **Day Entry** per author, machine and day.
+
+A Project is usually its own git repo, `lifeOS-project-<name>`, so that its members can share the log. It can also be a plain folder.
+
+A session belongs to the Project whose repos or dirs contain the dir you started the agent in. **Harvest** reads the agents' own stored sessions and writes the Day Entries. It is the only thing that writes to an Activity Log. A session's content reaches only its own Project's log: nothing crosses Projects, and nothing reaches a layer. Sessions that match no Project are not recorded.
+
+### Wiring
+
+`/lifeOS-bootstrap` builds the Loadout and connects each agent to it:
+
+- **Claude Code:** a link per layer in `~/.claude/rules/` to its `AGENTS.md`, and a link per skill in `~/.claude/skills/`.
+- **opencode:** each `AGENTS.md` in the `instructions` of `~/.config/opencode/opencode.json`, a link per skill in `~/.config/opencode/skills/`, and a command for each skill you invoke yourself.
+- **Config:** each layer's fragments, merged into the agent's own files. Bootstrap changes only the entries it owns and records them in `~/.lifeOS/applied/`. It never overwrites an entry you changed: it reports it as a conflict.
+
+Content is linked, not copied. When you edit a skill in its layer, every agent sees the change at once.
+
+### The skills lifeOS gives you
+
+| Skill | What it does |
+|---|---|
+| `/lifeOS-bootstrap` | Builds or refreshes the Loadout. Safe to run again at any time. |
+| `/lifeOS-morning` | Pulls every layer, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. |
+| `lifeOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
+| `/lifeOS-retro` | Finds friction in recent sessions and proposes changes to your layers. Each change lands only when you approve it. |
+| `/lifeOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
+| `lifeOS-check` | Proves the Loadout is sound, in about two seconds, and gives the fix for each failure. |
+| `update-plugin` | Updates an installed Claude Code plugin to its marketplace's latest version. |
+
+lifeOS also brings External Sets that these skills use: `skill-creator` from Anthropic, and `retro`, `writing-for-agents` and `grilling` among others from Matt Pocock's skills.
+
+## Start with lifeOS alone
+
+You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew install uv`), and Claude Code, opencode or both.
+
+1. **Host lifeOS.** Put lifeOS in a GitHub repo you can push to, for example your own copy named `lifeOS`. The Retro and your own edits push to it.
+2. **Make a token.** Create a GitHub fine-grained token: owner is the account that holds your lifeOS repos, access to those repos only (`lifeOS`, your other layers and your `lifeOS-project-*` repos), permission Contents read and write. Add each new lifeOS repo to the token when you create it.
+3. **Clone lifeOS.** Git asks for a username (anything) and a password (the token), and keeps the token in `~/.lifeOS/credentials`:
+   ```
+   git -c credential.helper= -c credential.helper='store --file ~/.lifeOS/credentials' \
+     clone https://github.com/<owner>/lifeOS ~/.lifeOS/os/lifeOS
+   ```
+4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode reads only what lifeOS wires and ignores `~/.claude`.
+5. **Bootstrap.** Run `cd ~/.lifeOS/os/lifeOS` and start your agent. In Claude Code, type `/lifeOS-bootstrap`. In opencode, send `Load the lifeOS-bootstrap skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and bootstrap is what creates them). Bootstrap asks for your name, a name for this machine, your layers (just lifeOS for now), your Projects (none yet) and the agents to wire. It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
+6. **Start each day** with `/lifeOS-morning`. Claude Code reminds you when the brief has not run today.
+
+If something seems wrong at any time, ask your agent to check lifeOS: that runs `lifeOS-check`.
+
+## Grow from there
+
+Each step below ends the same way: change the Loadout or a layer, then run `/lifeOS-bootstrap`.
+
+### Add a Project
+
+1. Create a private repo named `lifeOS-project-<name>`, and add it to your token.
+2. Add its URL under `projects:` in `~/.lifeOS/loadout.md`. For a Project without git, add `- folder: <name>` instead.
+3. Run `/lifeOS-bootstrap`. It clones the repo to `~/.lifeOS/projects/<name>/`.
+4. Write `project.md` there, then commit and push it:
+   ```markdown
+   ---
+   project: <name>
+   repos:
+     - github.com/<owner>/<repo>
+   dirs:
+     - ~/notes/<name>
+   ---
+
+   # <name>
+
+   One line on what the work is.
+   ```
+   `repos` match any clone of that repo, over https or ssh. `dirs` match that dir and everything under it. Give each repo and dir to one Project only.
+
+From the next morning, Harvest records the Project's sessions, and the brief shows it. Start the agent inside one of the Project's repos or dirs, or its sessions are not recorded.
+
+### Add your own layer
+
+1. Create a repo named `<area>OS`, for example `workOS`, and add it to your token.
+2. Give it an `AGENTS.md`, `skills/`, `config/` fragments or External Sets, as in the table above. Put only what that area needs in it.
+3. Add its URL under `layers:` in the Loadout, after lifeOS. Order matters: when two layers set the same config value, the later layer wins.
+4. Run `/lifeOS-bootstrap`.
+
+lifeOS holds nothing private, so that every Loadout can carry it. Keep personal and client matters in your own layers, and keep work records in Projects.
+
+### Add a Ruleset
+
+A Ruleset is a folder inside a layer, for example `workOS/rulesets/kotlin/`, with its own `skills/` and `external/`. Bootstrap finds its skills like any other.
+
+### Add External Skills
+
+Create `external/<set>/` in the layer (or Ruleset) that should own the skills, and follow "Adding a set" in [the upgrade skill](skills/lifeOS-upgrade-skills/SKILL.md). Commit only `skills-lock.json`. Bootstrap installs the skills from it on every machine. To use your own version of an External Skill, write a Personal Skill that wraps it.
+
+### Add MCP servers
+
+Add an entry to the layer's `config/mcp.json`: `command`, `args` and `env` for a local server, or `url` and `headers` for a remote one. Bootstrap writes it into each agent. Never put a secret in a layer.
+
+## Change lifeOS
+
+Edit a layer in its checkout, `~/.lifeOS/os/<layer>`. This is the only working copy, so link to it from elsewhere if you want. Then commit and push. Every machine picks the change up at its next `/lifeOS-morning`, which pulls every layer:
+
+- A content edit is live at once, because every link points into the checkout.
+- A change of shape (a skill or an `AGENTS.md` added or removed, a config fragment, an External Set) shows in the brief's footer as `run /lifeOS-bootstrap`.
+
+The Retro does the same from your sessions: it proposes edits, and it commits and pushes each one you approve.
+
+If you change `skills/lifeOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/lifeOS-check/tests`.
+
+## Naming standard
+
+| Thing | Repo name | Hosted on | Example |
+|---|---|---|---|
+| Base OS Layer | `lifeOS` | your GitHub | `lifeOS` |
+| Shared OS Layer | `<area>OS` | your GitHub | `workOS` |
+| Area OS Layer (installed only where a Loadout lists it) | `<area>OS` | wherever that area's people are | `homeOS`, `acmeOS` |
+| Project | `lifeOS-project-<name>` | wherever that Project's members are | `lifeOS-project-http4k` |
+
+`<name>` is the Project's lowercase slug, and its folder is `~/.lifeOS/projects/<name>/`.

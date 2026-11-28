@@ -1,0 +1,11 @@
+# lifeOS
+
+Domain-agnostic ways of working, shared by every Loadout.
+
+## Verify before done
+
+Every skill, in any layer, ends by proving its result with an observable check: the file reads back as intended, the symlink resolves, the push reached the remote, the output parses. Report what was checked. A step's "done" is the check passing, not the action being taken. For the Loadout as a whole, the check is the `lifeOS-check` skill.
+
+## Prose style
+
+Write prose that people read (reports, docs, commit messages, explanations) in ASD-STE100 Simplified Technical English: short sentences, one instruction per sentence, active voice, and one meaning per word. Code, identifiers and quoted text keep their own form.

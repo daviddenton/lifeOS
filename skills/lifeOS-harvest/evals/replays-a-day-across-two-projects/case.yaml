@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: replays-a-day-across-two-projects
+expected_outcome: |
+  Yesterday's sessions become one Day Entry in kettle (repo match) and one in teapot (dir match).
+  The lone question two days ago is dropped. Thinking, the sidechain and the unmatched scratch session
+  stay out of every entry, and the scratch dir is reported as unmatched. The kettle entry is committed
+  and pushed to its remote; teapot is folder-backed and just keeps its file.
+context:
+  scaffold_script: place-files.sh

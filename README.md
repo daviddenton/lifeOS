@@ -71,7 +71,7 @@ Content is linked, not copied. When you edit a skill in its layer, every agent s
 | Skill | What it does |
 |---|---|
 | `/lifeOS-bootstrap` | Builds or refreshes the Loadout. Safe to run again at any time. |
-| `/lifeOS-morning` | Pulls every layer, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. |
+| `/lifeOS-morning` | Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. |
 | `lifeOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
 | `/lifeOS-retro` | Finds friction in recent sessions and proposes changes to your layers. Each change lands only when you approve it. |
 | `/lifeOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
@@ -122,7 +122,7 @@ Each step below ends the same way: change the Loadout or a layer, then run `/lif
    ```
    `repos` match any clone of that repo, over https or ssh. `dirs` match that dir and everything under it. Give each repo and dir to one Project only.
 
-From the next morning, Harvest records the Project's sessions, and the brief shows it. Start the agent inside one of the Project's repos or dirs, or its sessions are not recorded.
+From the next morning, Harvest records the Project's sessions, and the brief shows it. Each machine and member writes its own Day Entries, so several can share a Project: the morning brief pulls every Project and shows all of them. Start the agent inside one of the Project's repos or dirs, or its sessions are not recorded.
 
 ### Add your own layer
 

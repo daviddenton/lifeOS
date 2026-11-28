@@ -12,7 +12,7 @@ Layers hold nothing private. Every proposal, diff and commit message is written 
 
 ### 1. Window
 
-The window runs from the date in `~/.lifeOS/retro-since` to now. If the file is absent, start 7 days ago. Claude deletes transcripts after 30 days, so nothing older than that can be read.
+The window runs from the time in `~/.lifeOS/retro-since` (an ISO 8601 local time, such as `2026-11-28T22:45`; a bare date means its midnight) to now. If the file is absent, start 7 days ago. Claude deletes transcripts after 30 days, so nothing older than that can be read.
 
 Done when you hold the window's start and end.
 
@@ -65,6 +65,6 @@ Done when every proposal has a yes or a no.
 
 For each yes, in its layer's checkout `~/.lifeOS/os/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again.
 
-Write the window's end date to `~/.lifeOS/retro-since`.
+Write the window's end, the time the Retro started reading, to `~/.lifeOS/retro-since` as an ISO 8601 local time.
 
-Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end date. If any New skill landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.
+Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end time. If any New skill landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.

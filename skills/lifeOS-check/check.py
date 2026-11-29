@@ -849,8 +849,12 @@ Step = tuple[str, Callable[[Any], Any]]
 
 
 def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], None]]]:
-    document, _ = read_json(target.output)
-    record, _ = read_json(target.record)
+    document, output_error = read_json(target.output)
+    record, record_error = read_json(target.record)
+    broken = [error for error in (output_error, record_error) if error]
+    if broken:
+        return [Change(f"collision  {error} · fix: fix the file, then plan again", (9, error), None, fail(error, "fix the file"), collision=True)
+                for error in broken], []
     document = {} if document is MISSING else document
     record = {"leaves": [], "created": []} if record is MISSING else record
     wanted = leaves(target.wanted)

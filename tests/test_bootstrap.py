@@ -1,6 +1,9 @@
 """bootstrap.sh run as a process: a sandboxed HOME, fake tools first on PATH, and a local bare repo in place of GitHub."""
+import os
+import select
 import stat
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,18 +57,33 @@ class Machine:
         path.write_text(LOGGING_TOOL.replace("NAME", name))
         path.chmod(0o755)
 
-    def run(self, answers: str = "", args: tuple[str, ...] = (OWNER,)) -> subprocess.CompletedProcess[str]:
-        env = {
+    def env(self) -> dict[str, str]:
+        return {
             "HOME": str(self.home),
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": f"url.{self.github.as_uri()}/.insteadOf",
             "GIT_CONFIG_VALUE_0": "https://github.com/",
         }
+
+    def run(self, answers: str = "", args: tuple[str, ...] = (OWNER,)) -> subprocess.CompletedProcess[str]:
         # No controlling terminal, so the script reads the answers from stdin.
-        return subprocess.run(["bash", str(SCRIPT), *args], env=env, input=answers, start_new_session=True,
+        return subprocess.run(["bash", str(SCRIPT), *args], env=self.env(), input=answers, start_new_session=True,
                               capture_output=True, text=True, timeout=60)
 
+
+    def run_in_terminal(self, answers: str) -> str:
+        """As curl | bash runs it: stdin is a pipe, stdout and stderr are a terminal, and the answers are typed there."""
+        pid, terminal = os.forkpty()
+        if pid == 0:
+            os.environ.update(self.env())
+            os.execvp("bash", ["bash", "-c", f'true | bash "{SCRIPT}" {OWNER}'])
+        os.write(terminal, answers.encode())
+        output, deadline = b"", time.time() + 30
+        while time.time() < deadline and not os.waitpid(pid, os.WNOHANG)[0]:
+            if select.select([terminal], [], [], 0.2)[0]:
+                output += os.read(terminal, 4096)
+        return output.decode(errors="replace")
 
 # The token, then the defaults: the owner as author, no other layers, no Projects.
 FIRST_ANSWERS = "secret\n\n\n\n"
@@ -115,6 +133,17 @@ def test_with_no_owner_given_it_asks_for_one(machine: Machine) -> None:
     assert machine.credentials.read_text() == f"https://{OWNER}:secret@github.com\n"
     assert (machine.clone / "README.md").read_text() == "tackOS\n"
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
+
+
+def test_piped_through_curl_claude_gets_the_terminal_device_not_dev_tty(machine: Machine) -> None:
+    # Bun, which Claude Code runs on, fails with EINVAL on /dev/tty on macOS.
+    machine.fake("claude", 'tty >> "$HOME/claude.log"')
+
+    machine.run_in_terminal(FIRST_ANSWERS)
+
+    assert (machine.tackOS / "loadout.md").exists()
+    assert len(machine.log("claude")) == 1
+    assert machine.log("claude")[0].startswith("/dev/tty") and machine.log("claude")[0] != "/dev/tty"
 
 
 def test_a_second_run_keeps_the_token_and_the_clone_and_asks_for_nothing(machine: Machine) -> None:

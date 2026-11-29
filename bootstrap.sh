@@ -82,7 +82,10 @@ clone_tackOS() {
 main() {
   local owner=${1:-}
   # Piped in through curl, stdin is the script: read the answers and run the agent from the terminal.
-  if [[ ! -t 0 ]] && (: </dev/tty) 2>/dev/null; then exec </dev/tty; fi
+  # Reuse stderr's terminal device when there is one: Claude Code runs on Bun, which fails on /dev/tty on macOS.
+  if [[ ! -t 0 ]]; then
+    if [[ -t 2 ]]; then exec 0<&2; elif (: </dev/tty) 2>/dev/null; then exec </dev/tty; fi
+  fi
   [[ -n "$owner" ]] || read -rp "GitHub account that holds your tackOS repos: " owner || true
   [[ -n "$owner" ]] || { echo "usage: bootstrap.sh <github-owner>" >&2; exit 1; }
   install_tools

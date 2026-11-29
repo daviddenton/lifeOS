@@ -75,7 +75,7 @@ Content is linked, not copied. When you edit a skill in its layer, every agent s
 | `/lifeOS-bootstrap` | Builds or refreshes the Loadout. Safe to run again at any time. |
 | `/lifeOS-morning` | Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. |
 | `lifeOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
-| `/lifeOS-retro` | Finds friction in recent sessions and proposes changes to your layers. Each change lands only when you approve it. |
+| `/lifeOS-retro` | Finds friction in recent sessions, and **Drift** (a permission, setting, MCP server or skill you added in the agent itself), and proposes changes to your layers. Drift goes to your Machine Layer unless it is right for every machine. Each change lands only when you approve it. |
 | `/lifeOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
 | `lifeOS-check` | Proves the Loadout is sound, in about two seconds, and gives the fix for each failure. |
 

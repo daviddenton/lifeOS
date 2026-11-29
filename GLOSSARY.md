@@ -75,8 +75,12 @@ The daily step that reads the agents' own past sessions and turns each into an A
 _Avoid_: capture, sync, import
 
 **Retro**:
-The step that reviews past sessions for friction and proposes changes to the OS Layers, each applied only once the owner approves it. Changes layers, never Projects.
+The step that reviews past sessions for friction, and the agents' config for Drift, and proposes changes to the OS Layers, each applied only once the owner approves it. Changes layers, never Projects.
 _Avoid_: review, reflection
+
+**Drift**:
+A setting, MCP server or skill that an agent holds but no OS Layer declares, found by `lifeOS-check --drift` and adopted into a layer (by default the Machine Layer) only through the Retro.
+_Avoid_: unmanaged config, local changes
 
 **Loadout**:
 The OS Layers and Projects carried by one machine, and portable to another. A Project exists independently of any machine; a Loadout is what one machine carries.

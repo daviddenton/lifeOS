@@ -300,6 +300,47 @@ def test_each_fault_fails_with_its_fix(machine: Machine, fault: Callable[[Machin
     assert lines[-1].startswith("Check: ") and lines[-1] != "Check: ok"
 
 
+def test_drift_lists_what_the_harness_holds_and_no_layer_declares(machine: Machine) -> None:
+    assert machine.run("--drift") == (0, [
+        'drift  ~/.claude/settings.json: theme "dark"',
+        'drift  ~/.config/opencode/opencode.json: $schema "https://opencode.ai/config.json"',
+        "drift  ~/.claude/skills/mine: unmanaged skill",
+        "Drift: 3 items",
+    ])
+
+
+def test_drift_finds_harness_additions_and_owner_edits_but_not_agent_owned_entries(machine: Machine) -> None:
+    machine.write_json(".claude/settings.json", {
+        **SETTINGS_FRAGMENT,
+        "statusLine": {"type": "command", "command": "bash mine.sh"},
+        "permissions": {"allow": ["Bash(ls:*)", "Bash(make:*)"]},
+    })
+    machine.write_json(".claude.json", {"numStartups": 3, "mcpServers": {
+        "playwright": {"type": "stdio", "command": "npx", "args": ["@playwright/mcp@latest"]},
+        "linear": {"type": "http", "url": "https://mcp.linear.app/mcp"},
+    }})
+    (machine.home / ".claude" / "skills" / "synced").mkdir()
+    (machine.home / ".claude" / "skills" / "mine").rmdir()
+    machine.write_json(".config/opencode/opencode.json", {
+        **json.loads((machine.home / ".config" / "opencode" / "opencode.json").read_text()), "$schema": None,
+    })
+    assert machine.run("--drift") == (0, [
+        'drift  ~/.claude/settings.json: statusLine.command "bash mine.sh"',
+        'drift  ~/.claude/settings.json: permissions.allow[] "Bash(make:*)"',
+        'drift  ~/.claude.json: mcpServers.linear {"type": "http", "url": "https://mcp.linear.app/mcp"}',
+        "drift  ~/.config/opencode/opencode.json: $schema null",
+        "Drift: 4 items",
+    ])
+
+
+def test_drift_reads_only_the_wired_agents(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [opencode]"))
+    assert machine.run("--drift") == (0, [
+        'drift  ~/.config/opencode/opencode.json: $schema "https://opencode.ai/config.json"',
+        "Drift: 1 item",
+    ])
+
+
 def test_a_collision_stops_a_sources_only_run(machine: Machine) -> None:
     unmanaged_collision(machine)
     code, lines = machine.run("--sources")

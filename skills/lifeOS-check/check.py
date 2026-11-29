@@ -664,6 +664,65 @@ def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
     ]
 
 
+AGENT_OWNED = frozenset({"synced"})  # skill folders an agent writes itself, such as Claude's claude.ai sync
+
+
+def recorded_leaves(record_path: Path) -> list[tuple[tuple[str, ...], Any]]:
+    record, _ = read_json(record_path)
+    return [(tuple(leaf["path"]), leaf["value"]) for leaf in record.get("leaves", [])] if isinstance(record, dict) else []
+
+
+def unrecorded(value: Any, recorded: list[tuple[tuple[str, ...], Any]], path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Any]]:
+    """The shallowest parts of an output that no ownership record holds: whole subtrees where nothing is recorded."""
+    if value in ({}, []):
+        return []
+    if path and not any(p[:len(path)] == path for p, _ in recorded):
+        return [(path, value)]
+    if isinstance(value, dict):
+        return [item for key, child in value.items() for item in unrecorded(child, recorded, (*path, key))]
+    if isinstance(value, list):
+        return [((*path, "[]"), item) for item in value if not any(p == (*path, "[]") and same(v, item) for p, v in recorded)]
+    return [] if any(p == path and same(v, value) for p, v in recorded) else [(path, value)]
+
+
+def config_drift(output: Path, record_path: Path, part: Callable[[Any], Any] = lambda document: document) -> list[str]:
+    document, _ = read_json(output)
+    if not isinstance(document, dict):
+        return []
+    return [f"{tilde(output)}: {show(path)} {json.dumps(value)}" for path, value in unrecorded(part(document), recorded_leaves(record_path))]
+
+
+def skill_drift(folder: Path) -> list[str]:
+    entries = sorted(folder.iterdir()) if folder.is_dir() else []
+    return [
+        f"{tilde(entry)}: unmanaged skill"
+        for entry in entries if not managed(entry) and entry.name not in AGENT_OWNED and not entry.name.startswith(".")
+    ]
+
+
+def drift(loadout: Loadout) -> list[str]:
+    applied = LIFE / "applied"
+    claude = [
+        *config_drift(HOME / ".claude" / "settings.json", applied / "claude-settings.json"),
+        *config_drift(HOME / ".claude.json", applied / "claude-mcp.json", lambda document: {"mcpServers": document.get("mcpServers", {})}),
+    ]
+    opencode = config_drift(HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json")
+    return [
+        *(claude if "claude" in loadout.agents else []),
+        *(opencode if "opencode" in loadout.agents else []),
+        *(skill_drift(HOME / ".claude" / "skills") if "claude" in loadout.agents else []),
+        *(skill_drift(HOME / ".config" / "opencode" / "skills") if "opencode" in loadout.agents else []),
+    ]
+
+
+def drift_report(loadout: Loadout) -> int:
+    items = drift(loadout)
+    for item in items:
+        print(f"drift  {item}")
+    print(f"Drift: {len(items)} item{'' if len(items) == 1 else 's'}" if items else "Drift: none")
+    return 0
+
+
 LABELS = {"fail": "FAIL", "warn": "warn", "skip": "skip"}
 
 
@@ -686,6 +745,8 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 def main(argv: list[str]) -> int:
     sources_only = "--sources" in argv
     loadout, loadout_problems = read_loadout()
+    if "--drift" in argv and loadout is not None:
+        return drift_report(loadout)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]
     rest = ["External Sets", "Skills", "MCP", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
     if loadout is None:

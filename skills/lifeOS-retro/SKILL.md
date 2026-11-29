@@ -1,10 +1,10 @@
 ---
 name: lifeOS-retro
-description: Review recent sessions for friction and propose approved changes to the OS Layers.
+description: Review recent sessions for friction and the agents' config for drift, and propose approved changes to the OS Layers.
 disable-model-invocation: true
 ---
 
-The **Retro** reads recent sessions for **friction** and turns it into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories. Vocabulary: `GLOSSARY.md` in the lifeOS layer.
+The **Retro** reads recent sessions for **friction**, and the agents' config for **Drift** (what an agent holds that no layer declares), and turns both into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories; the only harness change it makes is removing a skill folder it adopted into a layer. Vocabulary: `GLOSSARY.md` in the lifeOS layer.
 
 Layers hold nothing private. Every proposal, diff and commit message is written so that no Project, client, person or repo could be identified from it. Transcripts are read locally and stay there.
 
@@ -36,35 +36,45 @@ Note each signal with its sessions and a one-line paraphrase.
 
 Done when every collected session has been read, and every signal seen in two or more sessions, or once with clear cost, is on the list.
 
-### 4. Draft proposals
+### 4. Read the harness for drift
+
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py --drift`. Each `drift` line is one entry a wired agent holds that no layer declares: a config value with its path and its value as JSON (a changed managed value shows its current value), or a skill folder that is not a managed link.
+
+Then read `.claude/settings.local.json` in each collected session's launch dir, read-only. Note each `permissions` entry that names no path, host or client: `Bash(./gradlew test:*)` qualifies, `Read(~/dev/acme/**)` does not. The rest stays in its repo.
+
+Done when you hold every drift line and every generic local permission.
+
+### 5. Draft proposals
 
 Load `retro` for what counts as an improvement (including "a mechanical check beats a written rule") and `writing-for-agents` for how to write any rule.
 
-Turn signals into **proposals**. Each proposal has:
+Turn signals and drift into **proposals**. Each proposal has:
 
-- **Target layer:** the Loadout layer (or one of its Rulesets) whose **scope line** covers the friction: the first paragraph under the title of its `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`. Scopes run from every domain, through one domain (such as building software or personal life), to this machine only. Choose the narrowest scope the friction belongs to, but put something in a this-machine-only layer only when it would be wrong on any other machine. Target lifeOS only for a fault in the machinery itself. Never choose by a layer's name or position. Choose the most specific layer the friction belongs to.
+- **Target layer:** the Loadout layer (or one of its Rulesets) whose **scope line** covers the friction: the first paragraph under the title of its `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`. Scopes run from every domain, through one domain (such as building software or personal life), to this machine only. For friction, choose the narrowest scope it belongs to, but put something in a this-machine-only layer only when it would be wrong on any other machine. For drift, propose the layer whose scope line says this machine only, since the change was made on this machine; propose a wider layer instead only when the item is plainly right for every machine (or for one domain on every machine), and say so in the reason. With no this-machine-only layer in the Loadout, propose the narrowest layer that fits and say that a Machine Layer would hold it. Target lifeOS only for a fault in the machinery itself. Never choose by a layer's name or position.
 - **Kind**, exactly one of:
   - **Rule:** an edit to the layer's `AGENTS.md`.
   - **Skill edit:** a change to a Personal Skill in the layer.
   - **New skill:** a new Personal Skill in the layer.
+  - **Config:** drift adopted into one of the layer's `config/` fragments. A server from `mcpServers` (Claude) or `mcp.servers` (opencode) goes in `config/mcp.json` in its agent-neutral form ([MCP servers](../lifeOS-bootstrap/SKILL.md#mcp-servers)), so every agent gets it; any other value goes in that agent's fragment at the same path. Group the drift lines of one change (such as one tool's hooks) into one proposal. Write every path under the home folder as `~/…`.
+  - **Adopt skill:** an unmanaged skill folder moved into the layer. A skill installed from an upstream joins an External Set by "Adding a set" in `../lifeOS-upgrade-skills/SKILL.md`; ask the owner when the folder does not show its upstream. Any other becomes a Personal Skill at `skills/<name>/`. The diff also removes the unmanaged folder, since bootstrap's Collisions check fails while it is there.
 - **Diff**, against `~/.lifeOS/layers/<layer>`. Draft every Skill edit and New skill with `skill-creator`, including its evals and description tuning.
 - **Reason:** one line naming the friction in generic terms.
 - **Severity:** how often it recurred and what it cost.
 
 When friction comes from an External Skill, never edit its files. Propose instead a wrapper Personal Skill under a different name, or an upstream note the owner can send. A friction whose fix belongs in a development Repository (a lint rule, a CI job, a repo doc) goes on a separate **For you** list with no diff.
 
-Done when every signal from step 3 has become a proposal, gone on the For you list, or been set aside with a one-line reason.
+Done when every signal from step 3 and every drift item from step 4 has become a proposal, gone on the For you list, or been set aside with a one-line reason.
 
-### 5. Approve
+### 6. Approve
 
 Show proposals ranked by severity, one at a time: layer, kind, reason, diff. The owner answers **yes**, **no** or **edit**. On edit, revise and ask again. Then show the For you list.
 
 Done when every proposal has a yes or a no.
 
-### 6. Apply
+### 7. Apply
 
-For each yes, in its layer's checkout `~/.lifeOS/layers/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again.
+For each yes, in its layer's checkout `~/.lifeOS/layers/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again. A declined drift item stays drift: it comes back at every Retro until it is adopted into a layer or the owner removes it from the agent's config.
 
 Write the window's end, the time the Retro started reading, to `~/.lifeOS/retro-since` as an ISO 8601 local time.
 
-Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end time. If any New skill landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.
+Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end time. If any New skill, Adopt skill or Config landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.

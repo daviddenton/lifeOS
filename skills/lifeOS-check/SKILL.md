@@ -9,7 +9,7 @@ Prove this machine's **Loadout** is sound, and report every failure with its fix
 
 ### 1. Run the script
 
-Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. With `--drift` it runs [Drift](#drift) instead and ends with `Drift: <n> items` or `Drift: none`. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
 
 Done when the script has printed its last line.
 
@@ -51,3 +51,10 @@ A gap that a bootstrap run would close (a missing or stale managed link, a manag
 - No unmanaged entry in a wired agent's skills folder shares a name with a Loadout skill.
 - When opencode is wired, the shell profile exports `OPENCODE_DISABLE_CLAUDE_CODE=1` (as bootstrap step 1 checks it).
 - Every config output parses and holds each leaf of its current managed set, and `~/.lifeOS/applied/` records that set. A leaf the owner has changed is a conflict: its fix is to edit the fragment or the output. A fragment kind that no layer has is not applied, so it is not checked.
+
+### Drift
+
+`--drift` lists **Drift**: what a wired agent holds that no layer declares. It reads, never fails, and always exits 0; the Retro turns each line into a proposal. One `drift` line per item:
+
+- **Config:** each part of `~/.claude/settings.json`, the `mcpServers` key of `~/.claude.json`, or `~/.config/opencode/opencode.json` that its ownership record does not hold, with its path and its value as JSON. A whole object or array that holds nothing recorded is one item; inside a recorded one, each unrecorded scalar or array element is one item, so a managed leaf the owner changed shows with its current value. Empty objects and arrays are not drift.
+- **Skill:** each entry in a wired agent's skills folder that is not a managed link, except hidden names and the folders an agent writes itself (Claude's `synced`).

@@ -11,16 +11,24 @@ A version-controlled bundle of agent instructions and skills that stacks with ot
 _Avoid_: config, dotfiles, harness
 
 **lifeOS**:
-The base OS Layer and the machinery: the daily loop, skill management, Loadout composition, agent portability, and domain-agnostic ways of working. Present in every Loadout, so it holds nothing private.
-_Avoid_: core, base (as names)
+The machinery: the daily loop, skill management, Loadout composition, agent portability, and the one rule they need (verify before done). First in every Loadout, so it holds nothing private and none of any owner's choices.
+_Avoid_: core
+
+**Base Layer**:
+An owner's OS Layer whose scope line says it holds ways of working for every domain (rules, External Skills, statusline). Each owner has their own, under any name; `lifeOS-layer-base`, listed straight after lifeOS, is the convention.
+_Avoid_: core, defaults, personal layer
 
 **Area OS Layer**:
 An OS Layer for one area of life or work, stacked on lifeOS, and listed only by the Loadouts that need it. The owner's are **lifeOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **lifeOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
 
 **Machine Layer**:
-The OS Layer for one machine, named `lifeOS-layer-<machine>` after the name the machine reports, and last in that machine's Loadout. Holds only what would be wrong on any other machine.
+An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Any name works; `lifeOS-layer-<machine>`, after the name the machine reports and last in its Loadout, is the convention.
 _Avoid_: host layer, local config
 
+
+**Scope line**:
+The first paragraph under the title of a layer's `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`: what the layer is for. The Retro chooses a target layer by it, never by name or position.
+_Avoid_: description, purpose
 
 **Ruleset**:
 A technology-specific set of rules and skills, in its own folder within an OS Layer (e.g. Kotlin, http4k, TypeScript).

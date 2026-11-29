@@ -11,9 +11,5 @@
         ]
       }
     ]
-  },
-  "statusLine": {
-    "type": "command",
-    "command": "bash ~/.lifeOS/os/lifeOS/config/statusline.sh"
   }
 }

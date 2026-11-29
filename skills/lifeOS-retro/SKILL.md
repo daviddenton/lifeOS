@@ -42,7 +42,7 @@ Load `retro` for what counts as an improvement (including "a mechanical check be
 
 Turn signals into **proposals**. Each proposal has:
 
-- **Target layer:** lifeOS for domain-agnostic ways of working; otherwise the Loadout layer (or one of its Rulesets) whose `AGENTS.md` covers the friction's domain, such as a layer for building software or one for personal life. Choose the most specific layer the friction belongs to.
+- **Target layer:** the Loadout layer (or one of its Rulesets) whose **scope line** covers the friction: the first paragraph under the title of its `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`. Scopes run from every domain, through one domain (such as building software or personal life), to this machine only. Choose the narrowest scope the friction belongs to, but put something in a this-machine-only layer only when it would be wrong on any other machine. Target lifeOS only for a fault in the machinery itself. Never choose by a layer's name or position. Choose the most specific layer the friction belongs to.
 - **Kind**, exactly one of:
   - **Rule:** an edit to the layer's `AGENTS.md`.
   - **Skill edit:** a change to a Personal Skill in the layer.

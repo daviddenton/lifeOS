@@ -191,21 +191,31 @@ def normalise_repo(url: str) -> str:
     return text.rstrip("/").removesuffix(".git")
 
 
-def entry_name(entry: Any, prefix: str) -> tuple[str, bool] | None:
-    """A Loadout entry's folder name, and whether it is a git repo: a URL, or a {folder: name} entry."""
-    if isinstance(entry, str):
-        return repo_name(entry).removeprefix(prefix), True
-    if isinstance(entry, dict) and isinstance(entry.get("folder"), str):
-        return entry["folder"], False
-    return None
+def entry_name(entry: Any, prefix: str, flags: frozenset[str]) -> tuple[str, bool] | None:
+    """A Loadout entry's folder name, and whether it is a git repo: {url: <repo>} or {folder: <name>}, plus any flags."""
+    if not isinstance(entry, dict):
+        return None
+    sources = [key for key in ("url", "folder") if key in entry]
+    extra = set(entry) - set(sources)
+    if len(sources) != 1 or not isinstance(entry[sources[0]], str) or not extra <= flags:
+        return None
+    if not all(isinstance(entry[flag], bool) for flag in extra):
+        return None
+    return (repo_name(entry["url"]).removeprefix(prefix), True) if "url" in entry else (entry["folder"], False)
 
 
 def layer_name(entry: Any) -> tuple[str, bool] | None:
-    return entry_name(entry, "tackOS-layer-")
+    """A layer may be read-only: the Retro then moves its proposals to the next writable layer."""
+    return entry_name(entry, "tackOS-layer-", frozenset({"read-only"}))
 
 
 def project_name(entry: Any) -> tuple[str, bool] | None:
-    return entry_name(entry, "tackOS-project-")
+    return entry_name(entry, "tackOS-project-", frozenset())
+
+
+def long_form(entry: Any) -> Any:
+    """A bare URL read as its url entry, so that it fails once, as a bare URL, and nowhere else."""
+    return {"url": entry} if isinstance(entry, str) else entry
 
 
 def read_loadout() -> tuple[Loadout | None, list[Finding]]:
@@ -217,14 +227,18 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
         return None, [fail(f"~/.tackOS/loadout.md: {error}", "fix the file")]
     layers, projects, agents = data.get("layers"), data.get("projects"), data.get("agents", list(AGENTS))
     edit = "fix the file"
+    bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
+    layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
+    projects = [long_form(entry) for entry in projects] if isinstance(projects, list) else projects
     problems = [
         *([] if isinstance(data.get("author"), str) and data["author"] else [("no author", edit)]),
         *([("machine is taken from the machine", "remove the machine line")] if "machine" in data else []),
+        *((f"{url} is a bare URL", f"write it as url: {url}") for url in bare),
         *([] if isinstance(layers, list) and layers and all(layer_name(entry) for entry in layers)
           and layer_name(layers[0]) == ("tackOS", True)
-          else [("layers must be a list of URLs or {folder: name} entries, starting with the tackOS URL", edit)]),
+          else [("layers must be a list of url or folder entries, starting with the tackOS url", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
-          else [("projects must be a list of URLs or {folder: name} entries", edit)]),
+          else [("projects must be a list of url or folder entries", edit)]),
         *([] if isinstance(agents, list) and agents and set(agents) <= set(AGENTS)
           else [("agents may name only claude and opencode", edit)]),
     ]

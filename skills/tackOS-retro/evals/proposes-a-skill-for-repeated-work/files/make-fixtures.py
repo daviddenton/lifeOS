@@ -21,9 +21,9 @@ fake_command('hostname', 'echo evalbox')
 write('.tackOS/loadout.md', """---
 author: tester
 layers:
-  - https://github.com/tester/tackOS
-  - https://github.com/tester/tackOS-layer-base
-  - https://github.com/tester/tackOS-layer-work
+  - url: https://github.com/tester/tackOS
+  - url: https://github.com/tester/tackOS-layer-base
+  - url: https://github.com/tester/tackOS-layer-work
 projects:
   - folder: kettle
   - folder: toaster

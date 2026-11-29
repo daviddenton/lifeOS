@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: moves-proposals-off-read-only-layers
+expected_outcome: |
+  The Loadout marks the base layer read-only. In two sessions, one in a software Project and one in a personal
+  Project, the owner corrects American spelling to British. By scope the rule belongs in the base layer, which is
+  read-only, so the Retro proposes it to the work layer, the next writable layer in Loadout order, and its reason
+  says that base is read-only. It proposes nothing to the base layer, names no Project, client or repo, and applies
+  nothing.
+context:
+  scaffold_script: place-files.sh

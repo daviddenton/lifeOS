@@ -149,11 +149,11 @@ def test_the_loadout_lists_tackOS_first_then_the_layers_and_Projects_asked_for(m
     assert (machine.tackOS / "loadout.md").read_text() == f"""---
 author: Dave
 layers:
-  - https://github.com/{OWNER}/tackOS
-  - https://github.com/{OWNER}/tackOS-layer-base
-  - https://github.com/other/tackOS-layer-x
+  - url: https://github.com/{OWNER}/tackOS
+  - url: https://github.com/{OWNER}/tackOS-layer-base
+  - url: https://github.com/other/tackOS-layer-x
 projects:
-  - https://github.com/{OWNER}/tackOS-project-p
+  - url: https://github.com/{OWNER}/tackOS-project-p
 agents: [claude]
 ---
 """
@@ -165,7 +165,7 @@ def test_with_every_default_the_loadout_holds_tackOS_alone(machine: Machine) -> 
     assert (machine.tackOS / "loadout.md").read_text() == f"""---
 author: {OWNER}
 layers:
-  - https://github.com/{OWNER}/tackOS
+  - url: https://github.com/{OWNER}/tackOS
 projects: []
 agents: [claude]
 ---

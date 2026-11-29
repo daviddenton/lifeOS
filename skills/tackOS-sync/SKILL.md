@@ -23,7 +23,7 @@ Done when every check passes, or you have stopped and listed each failure with i
 
 ### 2. Read the Loadout
 
-Read `~/.tackOS/loadout.md` ([format](#loadout-file)). If it is missing, this is a fresh machine: ask the owner for author, layer URLs, Project URLs and the agents to wire, write the file, and show it.
+Read `~/.tackOS/loadout.md` ([format](#loadout-file)). If it is missing, this is a fresh machine: ask the owner for author, layer repos, Project repos and the agents to wire, write the file, and show it.
 
 Done when the file has `author`, a `layers` list whose first entry is tackOS, and a `projects` list (may be empty), and the machine has a name ([Machine name](#machine-name)).
 
@@ -87,17 +87,21 @@ Done when it prints `Check: ok`. Report: what changed, repos left untouched in s
 ---
 author: david            # stamped on every Day Entry, with the machine name
 layers:                  # order matters: later layers win config scalars
-  - https://github.com/daviddenton/tackOS
-  - https://github.com/daviddenton/tackOS-layer-work
-  - https://github.com/daviddenton/tackOS-layer-home
-  - https://github.com/daviddenton/tackOS-layer-dirtyM2   # the Machine Layer
+  - url: https://github.com/daviddenton/tackOS
+  - url: https://github.com/someone/tackOS-layer-shared
+    read-only: true      # pulled and wired, but the Retro never changes it
+  - url: https://github.com/daviddenton/tackOS-layer-work
+  - url: https://github.com/daviddenton/tackOS-layer-home
+  - url: https://github.com/daviddenton/tackOS-layer-dirtyM2   # the Machine Layer
   - folder: local        # a Local Layer: ~/.tackOS/layers/local, never committed or pushed
 projects:
-  - https://github.com/daviddenton/tackOS-project-http4k
+  - url: https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
 agents: [claude, opencode]  # the agents sync wires; both when absent. Harvest reads every agent's sessions regardless
 ---
 ```
+
+Each entry is a `url:` (a git repo) or a `folder:` (no repo). A layer can add `read-only: true`, for a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
 
 `~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and synced again.
 

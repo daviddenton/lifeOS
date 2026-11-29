@@ -51,7 +51,7 @@ repo_url() {
 # Reads repos until an empty line, and prints each as a YAML list item.
 repo_list() {
   local owner=$1 entry
-  while read -r entry && [[ -n "$entry" ]]; do printf '  - %s\n' "$(repo_url "$owner" "$entry")"; done
+  while read -r entry && [[ -n "$entry" ]]; do printf '  - url: %s\n' "$(repo_url "$owner" "$entry")"; done
 }
 
 write_loadout() {
@@ -63,7 +63,7 @@ write_loadout() {
   echo "Project repos, one per line, then an empty line:" >&2
   projects=$(repo_list "$owner")
   {
-    printf -- '---\nauthor: %s\nlayers:\n  - https://github.com/%s/tackOS\n' "${author:-$owner}" "$owner"
+    printf -- '---\nauthor: %s\nlayers:\n  - url: https://github.com/%s/tackOS\n' "${author:-$owner}" "$owner"
     if [[ -n "$layers" ]]; then printf '%s\n' "$layers"; fi
     if [[ -n "$projects" ]]; then printf 'projects:\n%s\n' "$projects"; else echo 'projects: []'; fi
     printf 'agents: [claude]\n---\n'

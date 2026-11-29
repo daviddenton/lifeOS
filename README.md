@@ -21,6 +21,8 @@ tackOS                        the machinery, with no one's choices in it
 
 A **Local Layer** holds what can go in no pushed layer: a setting that names a repo, person or client. List it last in the Loadout as `- folder: local`, and make its folder `~/.tackOS/layers/local` with a scope line that says it is never pushed. Nothing backs it up, so copy `~/.tackOS` across when you rebuild the machine.
 
+A **read-only layer** is one this machine uses but does not change, such as a layer someone else owns. Give its Loadout entry `read-only: true`. Sync pulls and wires it like any other layer, but the Retro never proposes a change to it: a proposal that belongs there goes to the next writable layer after it in the Loadout, or to the For you list when none is left.
+
 A layer can hold any of these:
 
 | Path | What it is |
@@ -121,7 +123,7 @@ Each step below ends the same way: change the Loadout or a layer, then run `/tac
 ### Add a Project
 
 1. Create a private repo named `tackOS-project-<name>`, and add it to your token.
-2. Add its URL under `projects:` in `~/.tackOS/loadout.md`. For a Project without git, add `- folder: <name>` instead.
+2. Add `- url: <its URL>` under `projects:` in `~/.tackOS/loadout.md`. For a Project without git, add `- folder: <name>` instead.
 3. Run `/tackOS-sync`. It clones the repo to `~/.tackOS/projects/<name>/`.
 4. Write `project.md` there, then commit and push it:
    ```markdown
@@ -147,14 +149,14 @@ Your **Base Layer** holds your ways of working for every domain: rules such as h
 
 1. Create a repo, and add it to your token. Any name works; `tackOS-layer-base` is the convention, and its checkout is then `~/.tackOS/layers/base`.
 2. Give it an `AGENTS.md` whose scope line says it is for every domain, then `skills/`, `config/` fragments or External Sets, as in the table above.
-3. Add its URL under `layers:` in the Loadout, straight after tackOS.
+3. Add `- url: <its URL>` under `layers:` in the Loadout, straight after tackOS.
 4. Run `/tackOS-sync`.
 
 ### Add your own layer
 
 1. Create a repo named `tackOS-layer-<name>`, for example `tackOS-layer-work`, and add it to your token. Its checkout is `~/.tackOS/layers/<name>`.
 2. Give it an `AGENTS.md` whose scope line names its area, then `skills/`, `config/` fragments or External Sets, as in the table above. Put only what that area needs in it.
-3. Add its URL under `layers:` in the Loadout, after your Base Layer. Order matters: when two layers set the same config value, the later layer wins.
+3. Add `- url: <its URL>` under `layers:` in the Loadout, after your Base Layer. Order matters: when two layers set the same config value, the later layer wins.
 4. Run `/tackOS-sync`.
 
 tackOS holds nothing private, so that every Loadout can carry it. Keep personal and client matters in your own layers, and keep work records in Projects.
@@ -166,7 +168,7 @@ A **Machine Layer** holds what is true of one machine only: a local tool's permi
 1. Find the machine's name: `scutil --get LocalHostName` on macOS, `hostname -s` elsewhere.
 2. Create a private repo, and add it to your token. Any name works; `tackOS-layer-<machine>`, for example `tackOS-layer-dirtyM2`, is the convention.
 3. Give it a `README.md` (or an `AGENTS.md`, if it has rules) whose scope line says it is for this machine only.
-4. Add its URL as the last entry under `layers:`, so that its settings win.
+4. Add `- url: <its URL>` as the last entry under `layers:`, so that its settings win.
 5. Run `/tackOS-sync`.
 
 Put a setting here only when it would be wrong on another machine. Anything that every machine needs belongs in the layer for its domain.

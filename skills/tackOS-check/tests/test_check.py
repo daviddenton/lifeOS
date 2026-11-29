@@ -16,10 +16,10 @@ GITHUB = "https://github.com/daviddenton/"
 LOADOUT = f"""---
 author: ann
 layers:
-  - {GITHUB}tackOS
-  - {GITHUB}tackOS-layer-work
+  - url: {GITHUB}tackOS
+  - url: {GITHUB}tackOS-layer-work
 projects:
-  - {GITHUB}tackOS-project-demo
+  - url: {GITHUB}tackOS-project-demo
 agents: [claude, opencode]
 ---
 """
@@ -191,14 +191,49 @@ def test_sources_only_swaps_wiring_for_the_collision_check(machine: Machine) -> 
 
 
 def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"{GITHUB}tackOS\n", f"{GITHUB}notlife\n"))
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS\n", f"url: {GITHUB}notlife\n"))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of URLs or {folder: name} entries, starting with the tackOS URL · fix: fix the file" in lines
+    assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
     assert [line for line in lines if line.startswith("skip")] == [
         f"skip  {name}: needs a sound Loadout"
         for name in ("External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
     ]
+
+
+def test_a_read_only_layer_is_a_sound_layer(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(
+        f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, ["Check: ok"])
+
+
+def test_a_bare_url_entry_fails_with_its_long_form(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-project-demo", f"{GITHUB}tackOS-project-demo"))
+    code, lines = machine.run()
+    assert code == 1
+    assert (f"FAIL  Loadout: ~/.tackOS/loadout.md: {GITHUB}tackOS-project-demo is a bare URL"
+            f" · fix: write it as url: {GITHUB}tackOS-project-demo") in lines
+
+
+@pytest.mark.parametrize("entry", [
+    f"url: {GITHUB}tackOS-layer-work\n    read-only: sometimes",
+    f"url: {GITHUB}tackOS-layer-work\n    branch: main",
+    f"url: {GITHUB}tackOS-layer-work\n    folder: work",
+], ids=["read-only-not-a-boolean", "unknown-key", "url-and-folder"])
+def test_a_layer_entry_holds_one_source_and_at_most_a_read_only_flag(machine: Machine, entry: str) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-layer-work", entry))
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
+
+
+def test_a_project_cannot_be_read_only(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(
+        f"  - url: {GITHUB}tackOS-project-demo\n", f"  - url: {GITHUB}tackOS-project-demo\n    read-only: true\n"))
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: ~/.tackOS/loadout.md: projects must be a list of url or folder entries · fix: fix the file" in lines
 
 
 def test_a_loadout_that_names_its_machine_fails(machine: Machine) -> None:
@@ -328,7 +363,7 @@ def drop_profile_export(machine: Machine) -> None:
 
 
 def list_absent_git_layer(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", f"  - {GITHUB}tackOS-layer-gone\nprojects:"))
+    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", f"  - url: {GITHUB}tackOS-layer-gone\nprojects:"))
 
 
 def list_absent_local_layer(machine: Machine) -> None:

@@ -46,7 +46,7 @@ Done when you hold every drift line and every generic local permission.
 
 ### 5. Draft proposals
 
-Load `retro` for what counts as an improvement (including "a mechanical check beats a written rule") and `writing-for-agents` for how to write any rule.
+Load `writing-for-agents` for how to write any rule. Prefer the strongest fix: a mechanical check (a script, a lint, a test) beats a skill step, and a skill step beats a written rule.
 
 Turn signals and drift into **proposals**. Each proposal has:
 

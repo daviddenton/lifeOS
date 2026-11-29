@@ -197,3 +197,15 @@ def test_after_an_apply_the_check_finds_the_wiring_sound(machine: Machine) -> No
     assert machine.run("--apply")[0] == 0
     code, lines = machine.run()
     assert (code, [line for line in lines if "Wiring" in line]) == (0, ["ok    Wiring"])
+
+
+def test_an_output_that_does_not_parse_stops_the_apply_and_is_left_alone(machine: Machine) -> None:
+    broken = machine.write(".claude/settings.json", '{"theme": "dark",')
+    settings_fragment(machine, {**SETTINGS_FRAGMENT, "hooks": {"Stop": [NUDGE]}})
+
+    for option, summary in (("--plan", "Plan: nothing to do, 1 collision"), ("--apply", "Applied: nothing, 1 collision")):
+        code, lines = machine.run(option)
+        assert (code, lines[-1]) == (1, summary)
+        assert lines[0].startswith("collision  ~/.claude/settings.json does not parse (")
+        assert lines[0].endswith(") · fix: fix the file, then plan again")
+    assert broken.read_text() == '{"theme": "dark",'

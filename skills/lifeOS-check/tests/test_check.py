@@ -469,3 +469,21 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
         "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])
+
+
+def test_a_dropped_value_the_owner_edited_is_a_conflict(machine: Machine) -> None:
+    machine.write_json(".lifeOS/layers/lifeOS/config/claude-settings.json", {"permissions": SETTINGS_FRAGMENT["permissions"]})
+    machine.write_json(".claude/settings.json", {"theme": "dark", **SETTINGS_FRAGMENT, "statusLine": {"type": "command", "command": "bash mine.sh"}})
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Wiring: conflict in ~/.claude/settings.json: statusLine.command no longer holds bash status.sh" \
+           " · fix: edit the fragment or the output" in lines
+
+
+def test_values_left_from_an_emptied_fragment_are_stale(machine: Machine) -> None:
+    machine.write_json(".lifeOS/layers/lifeOS/config/claude-settings.json", {})
+    code, lines = machine.run()
+    assert (code, [line for line in lines if "Wiring" in line]) == (0, [
+        "warn  Wiring: stale, run /lifeOS-bootstrap (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
+        "~/.claude/settings.json: statusLine.command is no longer managed; ~/.claude/settings.json: permissions.allow[] is no longer managed)",
+    ])

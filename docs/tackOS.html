@@ -234,6 +234,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   padding: 0 1.1em; cursor: pointer;
 }
 .steps { display: flex; flex-direction: column; gap: calc(var(--gap) * .55); padding-left: 1.3em; font-size: var(--fs-b); }
+.signoff { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m); }
 .links { display: flex; flex-wrap: wrap; gap: .5em 1.6em; font-size: var(--fs-s); }
 
 /* ---------- wide screen: one slide at a time ---------- */
@@ -301,8 +302,8 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="cols">
     <div class="copy">
       <h1>tack<span>OS</span></h1>
-      <p class="tagline">One agent setup, pinned together from layers, on every machine you use.</p>
-      <p class="lead">Your rules and skills for Claude Code and opencode live in git. They stack in layers. Each agent is wired to them in the same way. A daily loop records your work and tells you where you left it.</p>
+      <p class="tagline">Your agent setup.<br>On every machine.<br>Pinned together from layers.</p>
+      <p class="lead">Your Claude Code and opencode rules and skills live in git, stacked in layers and wired into every agent the same way. Then a little daily loop keeps track of what you did yesterday, so you don't have to.</p>
     </div>
     <svg class="stack-art" viewBox="0 0 520 380" role="img" aria-label="Five layers stacked and pinned together: tackOS at the bottom, then base, work, machine and local at the top">
       <g class="h1c">
@@ -340,14 +341,14 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <circle class="pin-head" cx="190" cy="14" r="11"/>
     </svg>
   </div>
-  <p class="hint">Press <kbd>→</kbd> or <kbd>Space</kbd> for the next slide.</p>
+  <p class="hint">Hit <kbd>→</kbd> or <kbd>Space</kbd> to get going.</p>
 </section>
 
 <!-- 2 · problem -->
-<section class="slide" id="slide-2" aria-label="Slide 2: One setup, copied everywhere">
+<section class="slide" id="slide-2" aria-label="Slide 2: Death by a thousand copies">
   <div class="meta"><span><b>The problem</b></span><span>02 / 14</span></div>
-  <h2>One setup, copied everywhere</h2>
-  <p class="lead">You use Claude Code on some machines and opencode on others. Each machine has many checkouts. The setup that guides your agents ends up in all of them, and each copy changes on its own.</p>
+  <h2>Death by a thousand copies</h2>
+  <p class="lead">Claude Code on the laptop. opencode on the desktop. Claude Code again on the client's locked-down Mac. Each one has its own copy of your setup, and every checkout on every machine adds another.</p>
   <div class="body">
     <div class="machines">
       <div class="machine">
@@ -374,86 +375,86 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
         <div class="copyrow"><code>~/.claude/skills/</code><span class="chip old">2 skills stale</span></div>
       </div>
     </div>
-    <p class="note"><strong>Eleven places hold parts of one setup, in two agents' formats.</strong> The same prose rule exists in four versions. The web repo keeps it twice, once for each agent. Nothing tells you which version is current.</p>
+    <p class="note"><strong>Eleven copies of one setup, in two formats.</strong> Four versions of the same prose rule, and the web repo carries two of them on its own. Which one's right? No idea.</p>
   </div>
 </section>
 
 <!-- 3 · what goes wrong -->
-<section class="slide roomy" id="slide-3" aria-label="Slide 3: What goes wrong">
+<section class="slide roomy" id="slide-3" aria-label="Slide 3: So what's the problem?">
   <div class="meta"><span><b>The problem</b></span><span>03 / 14</span></div>
-  <h2>What goes wrong</h2>
+  <h2>So what's the problem?</h2>
   <div class="body">
     <div class="issues">
-      <div class="issue"><span class="tag">drift</span><h3>Fixes do not travel</h3><p>You improve a rule on one machine. The other machines keep the old rule, and you find out only when an agent gets it wrong.</p></div>
-      <div class="issue"><span class="tag">format</span><h3>Two agents, two formats</h3><p>Claude Code and opencode keep rules, skills, settings and MCP servers in different files and shapes. You maintain each one by hand.</p></div>
-      <div class="issue"><span class="tag">scope</span><h3>Ownership is mixed</h3><p>Personal, team, client and machine settings share the same files. You cannot share one part without the rest.</p></div>
-      <div class="issue"><span class="tag">memory</span><h3>Context is lost</h3><p>Each morning, you rebuild from memory where you left each piece of work, across repos and machines.</p></div>
+      <div class="issue"><span class="tag">drift</span><h3>Fixes don't travel</h3><p>You tweak a rule on the laptop. The desktop never hears about it, and you only find out when the agent does the wrong thing. Again.</p></div>
+      <div class="issue"><span class="tag">format</span><h3>Two agents, two dialects</h3><p>Claude Code and opencode want rules, skills, settings and MCP servers in different files and different shapes. So you maintain both. By hand.</p></div>
+      <div class="issue"><span class="tag">scope</span><h3>Everything's in one bucket</h3><p>Personal preferences, team rules, client settings and machine quirks all end up in the same files. Good luck sharing one without leaking the rest.</p></div>
+      <div class="issue"><span class="tag">memory</span><h3>Where was I?</h3><p>Every morning starts with a bit of archaeology. Which repo, which machine, and what on earth was I doing on Thursday?</p></div>
     </div>
   </div>
 </section>
 
 <!-- 4 · the idea -->
-<section class="slide roomy" id="slide-4" aria-label="Slide 4: The tackOS answer">
+<section class="slide roomy" id="slide-4" aria-label="Slide 4: Enter tackOS">
   <div class="meta"><span><b>The solution</b></span><span>04 / 14</span></div>
-  <h2>The tackOS answer</h2>
-  <p class="lead">tackOS is a set of skills, a little config and one checking script, all in git. It changes where your setup lives and how each agent reaches it.</p>
+  <h2>Enter tackOS</h2>
+  <p class="lead">tackOS is a handful of skills, a sprinkle of config and one checking script. All in git. It leaves your agents alone, and changes where your setup lives and how each agent finds it.</p>
   <div class="body">
     <div class="pillars">
-      <div class="pillar"><h3>In git</h3><p>Every rule, skill and config fragment lives in a git repo. Every machine pulls the same history, so a fix made once reaches every machine.</p></div>
-      <div class="pillar"><h3>In layers</h3><p>Each repo is a layer with one scope. Layers stack in a fixed order, from general to specific. When two layers set the same value, the later layer wins.</p></div>
-      <div class="pillar"><h3>Linked, not copied</h3><p>Sync links each agent to the checkouts, in that agent's own format. When you edit a skill in its layer, every agent sees the change at once.</p></div>
+      <div class="pillar"><h3>In git</h3><p>Every rule, skill and config fragment lives in a git repo. Fix it once, push, and every machine picks it up the next morning.</p></div>
+      <div class="pillar"><h3>In layers</h3><p>Each repo is a layer with one job. Layers stack from general to specific, and when two of them disagree, the later one wins.</p></div>
+      <div class="pillar"><h3>Linked, not copied</h3><p>Sync points each agent at the checkouts, in that agent's own format. Edit a skill in its layer and every agent sees it straight away.</p></div>
     </div>
-    <p class="strip"><strong>And a daily loop.</strong> Each morning, Harvest records yesterday's work in each Project, and the brief tells you where you left it. The Retro turns friction from your sessions into proposed changes to your layers.</p>
+    <p class="strip"><strong>Plus a daily loop.</strong> Each morning, Harvest writes up yesterday's work per Project and the brief tells you where you left everything. The Retro then mines your sessions for friction and suggests fixes to your layers.</p>
   </div>
 </section>
 
 <!-- 5 · the stack -->
-<section class="slide" id="slide-5" aria-label="Slide 5: Layers stack from general to specific">
+<section class="slide" id="slide-5" aria-label="Slide 5: Stacking the layers">
   <div class="meta"><span><b>How it works</b> · layers</span><span>05 / 14</span></div>
-  <h2>Layers stack from general to specific</h2>
+  <h2>Stacking the layers</h2>
   <div class="body">
     <div class="stack">
-      <div class="layer h1c" style="--step:0"><span class="name">tackOS</span><span class="what">The machinery. It holds no one's choices, and it is always first.</span><span class="repo">tackOS</span></div>
-      <div class="layer h2c" style="--step:1"><span class="name">Base Layer</span><span class="what">Your ways of working for every domain.</span><span class="repo">tackOS-layer-base</span></div>
-      <div class="layer h3c" style="--step:2"><span class="name">Area Layer</span><span class="what">One area, such as how you build software. Only on the machines that list it.</span><span class="repo">tackOS-layer-work</span></div>
-      <div class="layer h4c" style="--step:3"><span class="name">Machine Layer</span><span class="what">What is true of one machine only.</span><span class="repo">tackOS-layer-&lt;machine&gt;</span></div>
-      <div class="layer h5c local" style="--step:4"><span class="name">Local Layer</span><span class="what">A folder that is never pushed. The only place for a setting that names a repo, person or client.</span><span class="repo">local</span></div>
+      <div class="layer h1c" style="--step:0"><span class="name">tackOS</span><span class="what">The machinery. Nobody's opinions live here, and it always goes first.</span><span class="repo">tackOS</span></div>
+      <div class="layer h2c" style="--step:1"><span class="name">Base Layer</span><span class="what">How you like to work, everywhere.</span><span class="repo">tackOS-layer-base</span></div>
+      <div class="layer h3c" style="--step:2"><span class="name">Area Layer</span><span class="what">One area of your life, like how you build software. Only on the machines that need it.</span><span class="repo">tackOS-layer-work</span></div>
+      <div class="layer h4c" style="--step:3"><span class="name">Machine Layer</span><span class="what">Stuff that's only true of this one box.</span><span class="repo">tackOS-layer-&lt;machine&gt;</span></div>
+      <div class="layer h5c local" style="--step:4"><span class="name">Local Layer</span><span class="what">A folder that never leaves the machine. The only home for anything that names a repo, person or client.</span><span class="repo">local</span></div>
     </div>
     <div class="cols">
-      <p class="note"><strong>Order matters.</strong> When two layers set the same config value, the later layer wins. So the Machine Layer goes last of the pushed layers.</p>
-      <p class="note"><strong>Read-only layers.</strong> Mark a layer that you use but do not own as read-only. Sync wires it, but the Retro never proposes a change to it.</p>
+      <p class="note"><strong>Order matters.</strong> Two layers set the same value? The later one wins, which is why the Machine Layer goes last of the pushed layers.</p>
+      <p class="note"><strong>Read-only layers.</strong> Using someone else's layer? Mark it read-only. Sync still wires it up, but the Retro will never try to change it.</p>
     </div>
   </div>
 </section>
 
 <!-- 6 · inside a layer -->
-<section class="slide" id="slide-6" aria-label="Slide 6: Inside a layer">
+<section class="slide" id="slide-6" aria-label="Slide 6: What's in a layer?">
   <div class="meta"><span><b>How it works</b> · layers</span><span>06 / 14</span></div>
-  <h2>Inside a layer</h2>
-  <p class="lead">A layer is a git repo, or for a Local Layer a folder. Each part is optional.</p>
+  <h2>What's in a layer?</h2>
+  <p class="lead">A layer is just a git repo (or, for a Local Layer, a folder). Everything in it is optional.</p>
   <div class="body">
     <div class="table-wrap">
       <table>
         <thead><tr><th>Path</th><th>What it is</th></tr></thead>
         <tbody>
-          <tr><td><code>AGENTS.md</code></td><td>The layer's rules. Every agent reads them in every session. Its first paragraph is the <strong>scope line</strong>: what the layer is for.</td></tr>
-          <tr><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td><strong>Personal Skills</strong> that you write and change yourself.</td></tr>
-          <tr><td><code>external/&lt;set&gt;/skills-lock.json</code></td><td>An <strong>External Set</strong>: skills from one upstream, pinned to a tag.</td></tr>
-          <tr><td><code>&lt;ruleset&gt;/skills/</code></td><td>A <strong>Ruleset</strong>: the skills for one technology, in a folder of its own.</td></tr>
+          <tr><td><code>AGENTS.md</code></td><td>The layer's rules, read by every agent in every session. The first paragraph is the <strong>scope line</strong> - what the layer is for.</td></tr>
+          <tr><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td><strong>Personal Skills</strong> - the ones you write and keep tweaking.</td></tr>
+          <tr><td><code>external/&lt;set&gt;/skills-lock.json</code></td><td>An <strong>External Set</strong>: someone else's skills, pinned to a tag.</td></tr>
+          <tr><td><code>&lt;ruleset&gt;/skills/</code></td><td>A <strong>Ruleset</strong>: one technology's skills, in a folder of their own.</td></tr>
           <tr><td><code>config/claude-settings.json</code><br><code>config/opencode.json</code></td><td>Settings that sync merges into each agent's own config.</td></tr>
-          <tr><td><code>config/mcp.json</code></td><td>MCP servers, written once and installed into each agent in its own form.</td></tr>
+          <tr><td><code>config/mcp.json</code></td><td>MCP servers. Write them once, and sync installs them into each agent in its own format.</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note"><strong>Skill names are unique across all layers,</strong> because each agent sees every skill by name. The Retro reads each scope line to choose which layer a change goes to.</p>
+    <p class="note"><strong>Skill names must be unique across all your layers,</strong> because agents find skills by name. The Retro reads each scope line to work out where a change belongs.</p>
   </div>
 </section>
 
 <!-- 7 · the Loadout -->
-<section class="slide" id="slide-7" aria-label="Slide 7: The Loadout">
+<section class="slide" id="slide-7" aria-label="Slide 7: The Loadout: everything one machine carries">
   <div class="meta"><span><b>How it works</b> · the Loadout</span><span>07 / 14</span></div>
-  <h2>The Loadout: what one machine carries</h2>
-  <p class="lead">One file lists the machine's layers, its Projects and the agents to wire. Everything that tackOS owns lives under <code>~/.tackOS/</code>.</p>
+  <h2>The Loadout: everything one machine carries</h2>
+  <p class="lead">One file says which layers, Projects and agents this machine uses. Everything tackOS owns lives under <code>~/.tackOS/</code>.</p>
   <div class="body">
     <div class="cols">
       <div class="card">
@@ -483,15 +484,15 @@ agents: [claude, opencode]
 ---</pre>
       </div>
     </div>
-    <p class="note"><strong>Portable.</strong> <code>~/.tackOS/</code> holds no absolute paths. Zip it, unpack it on another machine, and run sync. Your development repos stay where you keep them: tackOS never clones, moves or edits them.</p>
+    <p class="note"><strong>Portable.</strong> There are no absolute paths in <code>~/.tackOS/</code>, so you can zip it up, unpack it on a new machine and run sync. Your dev repos stay exactly where they are - tackOS never clones, moves or touches them.</p>
   </div>
 </section>
 
 <!-- 8 · wiring -->
-<section class="slide roomy" id="slide-8" aria-label="Slide 8: Sync wires each agent to the layers">
+<section class="slide" id="slide-8" aria-label="Slide 8: Sync wires it all up">
   <div class="meta"><span><b>How it works</b> · wiring</span><span>08 / 14</span></div>
-  <h2>Sync wires each agent to the layers</h2>
-  <p class="lead">One source in the layer. Each agent gets it in its own format.</p>
+  <h2>Sync wires it all up</h2>
+  <p class="lead">One source of truth in the layer. Each agent gets it in the shape it expects.</p>
   <div class="body">
     <div class="table-wrap">
       <table class="wiring">
@@ -500,22 +501,22 @@ agents: [claude, opencode]
           <tr><td>Rules</td><td><code>AGENTS.md</code></td><td><code>~/.claude/rules/</code><span class="how">a link per layer</span></td><td><code>instructions</code> in <code>opencode.json</code><span class="how">each AGENTS.md listed</span></td></tr>
           <tr><td>Skills</td><td><code>skills/&lt;name&gt;/</code></td><td><code>~/.claude/skills/</code><span class="how">a link per skill</span></td><td><code>~/.config/opencode/skills/</code><span class="how">a link per skill, and a command for each skill you invoke</span></td></tr>
           <tr><td>Settings</td><td><code>config/*.json</code></td><td><code>~/.claude/settings.json</code><span class="how">merged</span></td><td><code>opencode.json</code><span class="how">merged</span></td></tr>
-          <tr><td>MCP</td><td><code>config/mcp.json</code></td><td>Claude Code's MCP config<span class="how">installed in its form</span></td><td><code>opencode.json</code><span class="how">installed in its form</span></td></tr>
+          <tr><td>MCP</td><td><code>config/mcp.json</code></td><td>Claude Code's MCP config<span class="how">in its own format</span></td><td><code>opencode.json</code><span class="how">in its own format</span></td></tr>
         </tbody>
       </table>
     </div>
     <div class="cols">
-      <p class="note"><strong>Links, not copies.</strong> Each link points into the layer's checkout. When you edit a skill there, both agents see the change at once.</p>
-      <p class="note"><strong>Merges you can trust.</strong> Sync changes only the entries it owns, and records them in <code>~/.tackOS/applied/</code>. When you changed an entry yourself, sync reports a conflict. It does not overwrite your change.</p>
+      <p class="note"><strong>Links, not copies.</strong> Every link points straight into the layer's checkout, so edit a skill there and both agents see it immediately.</p>
+      <p class="note"><strong>Merges you can trust.</strong> Sync only touches the entries it owns, and keeps a record of them in <code>~/.tackOS/applied/</code>. Changed one yourself? It flags the conflict rather than stomping on your change.</p>
     </div>
   </div>
 </section>
 
 <!-- 9 · projects -->
-<section class="slide" id="slide-9" aria-label="Slide 9: Projects record where you left the work">
+<section class="slide" id="slide-9" aria-label="Slide 9: Projects remember where you left off">
   <div class="meta"><span><b>How it works</b> · Projects</span><span>09 / 14</span></div>
-  <h2>Projects record where you left the work</h2>
-  <p class="lead">A Project is one stream of work, such as a product or a client. It is usually its own repo, <code>tackOS-project-&lt;name&gt;</code>, so its members can share the log.</p>
+  <h2>Projects remember where you left off</h2>
+  <p class="lead">A Project is one stream of work - a product, a client, whatever. It's usually its own repo (<code>tackOS-project-&lt;name&gt;</code>) so everyone on it can share the log.</p>
   <div class="body">
     <div class="cols wide-left">
       <div class="card">
@@ -536,10 +537,10 @@ dirs:
       </div>
       <div class="card">
         <ul class="steps" style="padding-left:1.1em">
-          <li><p>A session belongs to the Project whose repos or dirs hold the dir where you started the agent.</p></li>
-          <li><p>When the work moves, the agent writes a <strong>claim</strong>. From that message on, the work belongs to the claimed Project:</p>
+          <li><p>A session belongs to whichever Project owns the repo or dir you started the agent in.</p></li>
+          <li><p>Move on to other work mid-session and the agent drops in a <strong>claim</strong>. From then on, everything goes to that Project:</p>
 <pre class="code"><span class="k">tackOS: working on kettle</span></pre></li>
-          <li><p>Harvest writes one <strong>Day Entry</strong> per author, machine and day. Nothing crosses Projects, and work that matches no Project is not recorded.</p></li>
+          <li><p>Harvest writes one <strong>Day Entry</strong> per author, machine and day. Nothing leaks between Projects, and work that doesn't match a Project isn't recorded at all.</p></li>
         </ul>
       </div>
     </div>
@@ -550,111 +551,112 @@ dirs:
 <section class="slide roomy" id="slide-10" aria-label="Slide 10: The daily loop">
   <div class="meta"><span><b>How it works</b> · the daily loop</span><span>10 / 14</span></div>
   <h2>The daily loop</h2>
-  <p class="lead">Each day starts with the brief and ends in the log. The Retro feeds what you learn back into your layers.</p>
+  <p class="lead">Every day starts with the brief and ends up in the log. The Retro closes the loop by feeding what you learned back into your layers.</p>
   <div class="body">
     <div class="loop">
-      <div class="step"><span class="n">1 · morning</span><h3>Start the day</h3><code>/tackOS-morning</code><p>Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it and the next step.</p></div>
-      <div class="step"><span class="n">2 · work</span><h3>Pick and claim</h3><code>tackOS: working on …</code><p>Pick an item from the brief by its number. The agent claims its Project, and you work as usual.</p></div>
-      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>tackOS-harvest</code><p>Next morning, Harvest turns yesterday's sessions into Day Entries, and pushes each Project's log.</p></div>
-      <div class="step"><span class="n">4 · improve</span><h3>Retro</h3><code>/tackOS-retro</code><p>Finds friction in your sessions and Drift in your agents. Proposes layer changes. Each lands only when you approve it.</p></div>
+      <div class="step"><span class="n">1 · morning</span><h3>Start the day</h3><code>/tackOS-morning</code><p>Pulls every layer and Project, runs Harvest and shows the brief - where you left each Project and what's next.</p></div>
+      <div class="step"><span class="n">2 · work</span><h3>Pick and claim</h3><code>tackOS: working on …</code><p>Pick an item from the brief by number. The agent claims the Project and off you go.</p></div>
+      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>tackOS-harvest</code><p>Next morning, Harvest turns yesterday's sessions into Day Entries and pushes each Project's log.</p></div>
+      <div class="step"><span class="n">4 · improve</span><h3>Retro</h3><code>/tackOS-retro</code><p>Hunts for friction in your sessions and Drift in your agents, then proposes layer changes. Nothing lands until you say so.</p></div>
     </div>
     <div class="return">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 10 A11 11 0 1 0 27 20"/><path d="M26 3 L26 10 L19 10"/></svg>
-      <p class="note"><strong>Approved changes push to your layer repos.</strong> Every machine pulls them at its next morning. A content edit is live at once. A change of shape shows in the brief's footer as <code>run /tackOS-sync</code>.</p>
+      <p class="note"><strong>Approved changes get pushed to your layer repos,</strong> and every machine pulls them the next morning. Content edits are live straight away. Changes of shape show up in the brief's footer as <code>run /tackOS-sync</code>.</p>
     </div>
   </div>
 </section>
 
 <!-- 11 · commands: set up -->
-<section class="slide roomy" id="slide-11" aria-label="Slide 11: Commands to set up and keep in step">
-  <div class="meta"><span><b>Commands</b> · set up and keep in step</span><span>11 / 14</span></div>
-  <h2>Set up, and keep in step</h2>
+<section class="slide roomy" id="slide-11" aria-label="Slide 11: Getting set up, and staying that way">
+  <div class="meta"><span><b>Commands</b> · setting up</span><span>11 / 14</span></div>
+  <h2>Getting set up (and staying that way)</h2>
   <div class="body">
     <div class="cmds">
       <article class="cmd">
         <header><span class="name">bootstrap.sh</span><span class="chip shell">one line in a terminal</span></header>
-        <p>Sets up a new Mac. It installs each missing tool, asks for your token, name and repos, writes the Loadout, and starts your agent on sync. Run it again at any time: it skips each step that is done.</p>
+        <p>Sets up a fresh Mac in one line. Installs whatever's missing, asks for your token, name and repos, writes the Loadout and kicks off sync. Safe to run again - it skips anything that's already done.</p>
       </article>
       <article class="cmd">
         <header><span class="name">/tackOS-sync</span><span class="chip type">you type it</span></header>
-        <p>Builds or refreshes the Loadout: it fetches layers and Projects, installs External Sets and wires each agent. It shows a plan and changes nothing until you say yes.</p>
+        <p>Builds or refreshes the Loadout: fetches layers and Projects, installs External Sets and wires up each agent. You see the plan first, and nothing changes until you say yes.</p>
       </article>
       <article class="cmd">
         <header><span class="name">tackOS-check</span><span class="chip ask">ask your agent</span></header>
-        <p>Proves the Loadout is sound in about two seconds, and gives the fix for each failure. It changes nothing. Sync and the morning brief both run it.</p>
+        <p>Proves the Loadout is healthy in about two seconds, and tells you how to fix anything that isn't. It never changes a thing. Sync and the morning brief both run it.</p>
       </article>
       <article class="cmd">
         <header><span class="name">/tackOS-overview</span><span class="chip type">you type it</span></header>
-        <p>Shows the Loadout: each layer with its rules, skills and External Sets, and each Project with its repos, dirs and latest Day Entry.</p>
+        <p>Shows what this machine carries: every layer with its rules, skills and External Sets, and every Project with its repos, dirs and latest Day Entry.</p>
       </article>
     </div>
   </div>
 </section>
 
 <!-- 12 · commands: run the day -->
-<section class="slide roomy" id="slide-12" aria-label="Slide 12: Commands to run the day and improve the setup">
-  <div class="meta"><span><b>Commands</b> · run the day and improve</span><span>12 / 14</span></div>
-  <h2>Run the day, and improve the setup</h2>
+<section class="slide roomy" id="slide-12" aria-label="Slide 12: Running the day, and getting better at it">
+  <div class="meta"><span><b>Commands</b> · day to day</span><span>12 / 14</span></div>
+  <h2>Running the day (and getting better at it)</h2>
   <div class="body">
     <div class="cmds">
       <article class="cmd">
         <header><span class="name">/tackOS-morning</span><span class="chip type">you type it</span></header>
-        <p>Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. Claude Code reminds you when it has not run today.</p>
+        <p>Pulls everything, runs Harvest and shows the brief: where you left each Project, what's next and what's still open. Claude Code nudges you if you haven't run it today.</p>
       </article>
       <article class="cmd">
         <header><span class="name">tackOS-harvest</span><span class="chip auto">morning runs it</span></header>
-        <p>Writes yesterday's Day Entries from the agents' own stored sessions. It is the only thing that writes to an Activity Log.</p>
+        <p>Turns yesterday's sessions (straight from the agents' own history) into Day Entries. It's the only thing that ever writes to an Activity Log.</p>
       </article>
       <article class="cmd">
         <header><span class="name">/tackOS-retro</span><span class="chip type">you type it</span></header>
-        <p>Finds friction in recent sessions, and Drift: a setting, MCP server or skill that you added in an agent but no layer declares. It proposes layer changes, and commits each one you approve.</p>
+        <p>Looks for friction in recent sessions, plus Drift - settings, MCP servers or skills you added straight into an agent that no layer knows about. It proposes fixes and commits the ones you approve.</p>
       </article>
       <article class="cmd">
         <header><span class="name">/tackOS-upgrade-skills</span><span class="chip type">you type it</span></header>
-        <p>Moves External Sets to their upstreams' latest releases, one approved set at a time.</p>
+        <p>Moves your External Sets up to their latest upstream releases, one approved set at a time.</p>
       </article>
     </div>
   </div>
 </section>
 
 <!-- 13 · grow -->
-<section class="slide roomy" id="slide-13" aria-label="Slide 13: Start small, and grow">
+<section class="slide roomy" id="slide-13" aria-label="Slide 13: Start small. Grow when you need to.">
   <div class="meta"><span><b>Growing</b></span><span>13 / 14</span></div>
-  <h2>Start small, and add layers when you need them</h2>
-  <p class="lead">Each step ends in the same way: change the Loadout or a layer, then run <code>/tackOS-sync</code>.</p>
+  <h2>Start small. Grow when you need to.</h2>
+  <p class="lead">Every step ends the same way: change the Loadout or a layer, then run <code>/tackOS-sync</code>.</p>
   <div class="body">
     <div class="tiles">
-      <div class="tile"><h3>Add a Project</h3><p>Create <code>tackOS-project-&lt;name&gt;</code>, list it in the Loadout, sync, then write its <code>project.md</code>.</p></div>
-      <div class="tile"><h3>Add your Base Layer</h3><p>Do this when you have your first rule or skill of your own. List it straight after tackOS.</p></div>
-      <div class="tile"><h3>Add an Area Layer</h3><p>Use one for one area, such as work or home. Only the machines that need it list it.</p></div>
-      <div class="tile"><h3>Add a Machine Layer</h3><p>Name it after the machine, and list it last of the pushed layers, so its settings win.</p></div>
-      <div class="tile"><h3>Add a Ruleset</h3><p>Put one technology's skills in a folder inside a layer, such as <code>rulesets/kotlin/</code>.</p></div>
-      <div class="tile"><h3>Add External Skills</h3><p>Commit an <code>external/&lt;set&gt;/skills-lock.json</code>. Sync installs the pinned skills on every machine.</p></div>
+      <div class="tile"><h3>Add a Project</h3><p>Create <code>tackOS-project-&lt;name&gt;</code>, add it to the Loadout, sync, then write its <code>project.md</code>.</p></div>
+      <div class="tile"><h3>Add your Base Layer</h3><p>As soon as you've got a rule or skill of your own. It goes straight after tackOS.</p></div>
+      <div class="tile"><h3>Add an Area Layer</h3><p>For one area of your life - work, home, a client. Only the machines that need it list it.</p></div>
+      <div class="tile"><h3>Add a Machine Layer</h3><p>Named after the machine, and last of the pushed layers so its settings win.</p></div>
+      <div class="tile"><h3>Add a Ruleset</h3><p>One technology's skills in their own folder inside a layer, e.g. <code>rulesets/kotlin/</code>.</p></div>
+      <div class="tile"><h3>Add External Skills</h3><p>Commit an <code>external/&lt;set&gt;/skills-lock.json</code> and sync installs the pinned skills everywhere.</p></div>
     </div>
   </div>
 </section>
 
 <!-- 14 · start -->
-<section class="slide roomy" id="slide-14" aria-label="Slide 14: Start with tackOS alone">
+<section class="slide roomy" id="slide-14" aria-label="Slide 14: Ready? Let's go.">
   <div class="meta"><span><b>Get started</b></span><span>14 / 14</span></div>
-  <h2>Start with tackOS alone</h2>
+  <h2>Ready? Let's go.</h2>
   <div class="body">
     <ol class="steps">
       <li>Make a GitHub fine-grained token for your tackOS repos, with Contents read and write.</li>
-      <li>On a new Mac, run this line. It asks for the token and your repos, writes the Loadout and starts sync.</li>
+      <li>On a fresh Mac, run this. It asks for the token and your repos, writes the Loadout and kicks off sync.</li>
     </ol>
     <div class="cmdline">
       <pre class="code" id="bootstrap-line">curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash</pre>
       <button class="copy-btn" id="copy-bootstrap" type="button">Copy</button>
     </div>
     <ol class="steps" start="3">
-      <li>Start each day with <code>/tackOS-morning</code>.</li>
-      <li>When you have a rule or skill of your own, add your Base Layer.</li>
+      <li>Start every day with <code>/tackOS-morning</code>.</li>
+      <li>Got a rule or skill of your own? Time for a Base Layer.</li>
     </ol>
     <div class="links">
-      <a href="https://github.com/daviddenton/tackOS#readme">README: the full guide</a>
-      <a href="https://github.com/daviddenton/tackOS/blob/main/GLOSSARY.md">GLOSSARY: the words tackOS uses</a>
+      <a href="https://github.com/daviddenton/tackOS#readme">README - the whole story</a>
+      <a href="https://github.com/daviddenton/tackOS/blob/main/GLOSSARY.md">GLOSSARY - what all the words mean</a>
     </div>
+    <p class="signoff">Peace out.</p>
   </div>
 </section>
 

@@ -188,6 +188,10 @@ def normalise_repo(url: str) -> str:
     return text.rstrip("/").removesuffix(".git")
 
 
+def layer_name(url: str) -> str:
+    return repo_name(url).removeprefix("lifeOS-layer-")
+
+
 def project_name(entry: Any) -> tuple[str, bool] | None:
     if isinstance(entry, str):
         return repo_name(entry).removeprefix("lifeOS-project-"), True
@@ -204,22 +208,23 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     if data is None:
         return None, [fail(f"~/.lifeOS/loadout.md: {error}", "fix the file")]
     layers, projects, agents = data.get("layers"), data.get("projects"), data.get("agents", list(AGENTS))
+    edit = "fix the file"
     problems = [
-        *([] if isinstance(data.get("author"), str) and data["author"] else ["no author"]),
-        *([] if isinstance(data.get("machine"), str) and data["machine"] else ["no machine"]),
+        *([] if isinstance(data.get("author"), str) and data["author"] else [("no author", edit)]),
+        *([("machine is taken from the machine", "remove the machine line")] if "machine" in data else []),
         *([] if isinstance(layers, list) and layers and all(isinstance(url, str) for url in layers)
-          and repo_name(layers[0]) == "lifeOS" else ["layers must be a list of URLs starting with lifeOS"]),
+          and repo_name(layers[0]) == "lifeOS" else [("layers must be a list of URLs starting with lifeOS", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
-          else ["projects must be a list of URLs or {folder: name} entries"]),
+          else [("projects must be a list of URLs or {folder: name} entries", edit)]),
         *([] if isinstance(agents, list) and agents and set(agents) <= set(AGENTS)
-          else ["agents may name only claude and opencode"]),
+          else [("agents may name only claude and opencode", edit)]),
     ]
     if problems:
-        return None, [fail(f"~/.lifeOS/loadout.md: {problem}", "fix the file") for problem in problems]
+        return None, [fail(f"~/.lifeOS/loadout.md: {problem}", fix) for problem, fix in problems]
     loadout = Loadout(
         author=data["author"],
-        machine=data["machine"],
-        layers=tuple(Layer(repo_name(url), LIFE / "os" / repo_name(url)) for url in layers),
+        machine=machine_name(),
+        layers=tuple(Layer(name, LIFE / "os" / name) for name in map(layer_name, layers)),
         projects=tuple(
             ProjectRef(name, LIFE / "projects" / name, is_git)
             for name, is_git in (project_name(entry) for entry in projects)
@@ -227,7 +232,14 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
         agents=tuple(agents),
     )
     missing = [entry.path for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
-    return loadout, [fail(f"{tilde(entry)} is missing", BOOTSTRAP) for entry in missing]
+    nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per bootstrap's Machine name section")]
+    return loadout, [*nameless, *(fail(f"{tilde(entry)} is missing", BOOTSTRAP) for entry in missing)]
+
+
+def machine_name() -> str:
+    """The name Day Entries carry, per bootstrap's Machine name section."""
+    asked = (["scutil", "--get", "LocalHostName"], ["hostname", "-s"])
+    return next((name for name in (run(args).stdout.strip() for args in asked) if name), "")
 
 
 def lifeos_repos() -> list[Path]:

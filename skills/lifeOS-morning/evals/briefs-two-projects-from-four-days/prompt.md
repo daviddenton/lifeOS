@@ -7,4 +7,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 
 Show me my morning brief.
 
-This is a sandboxed run. My home directory is `./home`: run every shell command with `HOME` set to its absolute path (start each one with `export HOME="$PWD/home"` from the working directory), and read or write nothing outside the working directory.
+This is a sandboxed run. My home directory is `./home`: run every shell command with `HOME` set to its absolute path and `./bin` first on `PATH` (start each one with `export HOME="$PWD/home" PATH="$PWD/bin:$PATH"` from the working directory), and read or write nothing outside the working directory.

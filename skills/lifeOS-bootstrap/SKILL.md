@@ -23,9 +23,9 @@ Done when every check passes, or you have stopped and listed each failure with i
 
 ### 2. Read the Loadout
 
-Read `~/.lifeOS/loadout.md` ([format](#loadout-file)). If it is missing, this is a fresh machine: ask the owner for author, machine name, layer URLs, Project URLs and the agents to wire, write the file, and show it.
+Read `~/.lifeOS/loadout.md` ([format](#loadout-file)). If it is missing, this is a fresh machine: ask the owner for author, layer URLs, Project URLs and the agents to wire, write the file, and show it.
 
-Done when the file has `author`, `machine`, a `layers` list whose first entry is lifeOS, and a `projects` list (may be empty).
+Done when the file has `author`, a `layers` list whose first entry is lifeOS, and a `projects` list (may be empty), and the machine has a name ([Machine name](#machine-name)).
 
 ### 3. Fetch
 
@@ -38,7 +38,7 @@ git config --add credential.helper 'store --file ~/.lifeOS/credentials'
 
 Then:
 
-- Each layer: `~/.lifeOS/os/<repo-name>`. Clone if absent; otherwise `git pull --ff-only`.
+- Each layer: `~/.lifeOS/os/<layer>`, where `<layer>` is the repo name without the `lifeOS-layer-` prefix (`lifeOS` stays `lifeOS`). Clone if absent; otherwise `git pull --ff-only`.
 - Each git Project: `~/.lifeOS/projects/<name>`, where `<name>` is the repo name without the `lifeOS-project-` prefix. Clone if absent; otherwise `git pull --rebase`.
 - Each folder Project: `~/.lifeOS/projects/<name>` must already exist.
 
@@ -84,12 +84,12 @@ Done when it prints `Check: ok`. Report: what changed, repos left untouched in s
 
 ```yaml
 ---
-author: david            # stamped on every Day Entry
-machine: mbp             # likewise; unique per machine
+author: david            # stamped on every Day Entry, with the machine name
 layers:                  # order matters: later layers win config scalars
   - https://github.com/daviddenton/lifeOS
-  - https://github.com/daviddenton/workOS
-  - https://github.com/daviddenton/homeOS
+  - https://github.com/daviddenton/lifeOS-layer-work
+  - https://github.com/daviddenton/lifeOS-layer-home
+  - https://github.com/daviddenton/lifeOS-layer-dirtyM2   # the Machine Layer, last
 projects:
   - https://github.com/daviddenton/lifeOS-project-http4k
   - folder: garden       # folder-backed: ~/.lifeOS/projects/garden
@@ -98,6 +98,10 @@ agents: [claude, opencode]  # the agents bootstrap wires; both when absent. Harv
 ```
 
 `~/.lifeOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and bootstrapped again.
+
+### Machine name
+
+The machine's name is the output of `scutil --get LocalHostName 2>/dev/null || hostname -s`. On macOS, set it in System Settings › General › Sharing › Local hostname. It is never written in the Loadout, so a Loadout moved to another machine takes that machine's name. Every Day Entry carries it, and the Machine Layer is named after it (`lifeOS-layer-<machine>`). Keep it unique across the machines that share a Project.
 
 ### Credentials
 

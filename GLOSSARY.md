@@ -15,7 +15,11 @@ The base OS Layer and the machinery: the daily loop, skill management, Loadout c
 _Avoid_: core, base (as names)
 
 **Area OS Layer**:
-An OS Layer for one area of life or work, stacked on lifeOS, and listed only by the Loadouts that need it. The owner's are **workOS** (how software gets built: base engineering rules plus Rulesets) and **homeOS** (life outside work: personal preferences, voice and skills; personally-owned machines only).
+An OS Layer for one area of life or work, stacked on lifeOS, and listed only by the Loadouts that need it. The owner's are **lifeOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **lifeOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
+
+**Machine Layer**:
+The OS Layer for one machine, named `lifeOS-layer-<machine>` after the name the machine reports, and last in that machine's Loadout. Holds only what would be wrong on any other machine.
+_Avoid_: host layer, local config
 
 
 **Ruleset**:

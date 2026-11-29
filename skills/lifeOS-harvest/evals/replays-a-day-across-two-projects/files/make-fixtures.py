@@ -31,11 +31,18 @@ sessions: {sessions}
 {body.strip()}
 """
 
+def fake_command(name, script):
+    p = pathlib.Path('bin', name)
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(f'#!/bin/sh\n{script}\n')
+    p.chmod(0o755)
+
 def base():
+    fake_command('scutil', 'echo evalbox')
+    fake_command('hostname', 'echo evalbox')
     write('.gitconfig', '[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n')
     write('.lifeOS/loadout.md', """---
 author: tester
-machine: evalbox
 layers:
   - https://github.com/daviddenton/lifeOS
 projects:

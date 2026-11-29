@@ -11,7 +11,7 @@ Hard rule: a session's content reaches only the Activity Log of the one Project 
 
 ### 1. Load
 
-Read `author` and `machine` from `~/.lifeOS/loadout.md`, and every `~/.lifeOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
+Read `author` from `~/.lifeOS/loadout.md`, the machine's name as [Machine name](../lifeOS-bootstrap/SKILL.md#machine-name) gives it, and every `~/.lifeOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
 
 Done when you hold author, machine, and each Project's name, repos and dirs.
 
@@ -84,12 +84,12 @@ Path: `~/.lifeOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine
 
 ```markdown
 ---
-title: 2026-11-26 david@mbp
+title: 2026-11-26 david@dirtyM2
 type: activity
 project: http4k
 date: 2026-11-26
 author: david
-machine: mbp
+machine: dirtyM2
 agents: [claude, opencode]
 repos: [github.com/http4k/http4k@main]
 sessions: [claude:<sessionId>, opencode:<id>]

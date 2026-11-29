@@ -11,9 +11,10 @@ lifeOS alone is a complete setup. You add your own layers and Projects when you 
 An **OS Layer** is a git repo of agent instructions and skills. Every layer is optional except lifeOS, which is always first. Later layers stack on top of it:
 
 ```
-lifeOS            ways of working for every domain, and the machinery
-  <yourOS>        your own layer, for example how you build software
-    <areaOS>      a layer for one area, installed only where you list it
+lifeOS                        ways of working for every domain, and the machinery
+  lifeOS-layer-<name>         your own layer, for example how you build software
+    lifeOS-layer-<area>       a layer for one area, installed only where you list it
+      lifeOS-layer-<machine>  the Machine Layer: what is true of one machine only
 ```
 
 A layer can hold any of these:
@@ -38,7 +39,7 @@ A **Loadout** is what one machine carries: its layers, its Projects and the agen
 ~/.lifeOS/
   loadout.md              the Loadout (private to this machine, never committed)
   credentials             the token that reaches your lifeOS repos
-  os/<layer>/             one checkout per layer, the only working copy
+  os/<layer>/             one checkout per layer, the only working copy; <layer> is the repo name without lifeOS-layer-
   projects/<name>/        one folder per Project
   applied/                what bootstrap wrote into each agent's config
 ```
@@ -92,7 +93,7 @@ You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew inst
      clone https://github.com/<owner>/lifeOS ~/.lifeOS/os/lifeOS
    ```
 4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode reads only what lifeOS wires and ignores `~/.claude`.
-5. **Bootstrap.** Run `cd ~/.lifeOS/os/lifeOS` and start your agent. In Claude Code, type `/lifeOS-bootstrap`. In opencode, send `Load the lifeOS-bootstrap skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and bootstrap is what creates them). Bootstrap asks for your name, a name for this machine, your layers (just lifeOS for now), your Projects (none yet) and the agents to wire. It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
+5. **Bootstrap.** Run `cd ~/.lifeOS/os/lifeOS` and start your agent. In Claude Code, type `/lifeOS-bootstrap`. In opencode, send `Load the lifeOS-bootstrap skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and bootstrap is what creates them). Bootstrap asks for your name, your layers (just lifeOS for now), your Projects (none yet) and the agents to wire. It takes the machine's name from the machine ([Machine name](skills/lifeOS-bootstrap/SKILL.md#machine-name)). It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
 6. **Start each day** with `/lifeOS-morning`. Claude Code reminds you when the brief has not run today.
 
 If something seems wrong at any time, ask your agent to check lifeOS: that runs `lifeOS-check`.
@@ -126,16 +127,27 @@ From the next morning, Harvest records the Project's sessions, and the brief sho
 
 ### Add your own layer
 
-1. Create a repo named `<area>OS`, for example `workOS`, and add it to your token.
+1. Create a repo named `lifeOS-layer-<name>`, for example `lifeOS-layer-work`, and add it to your token. Its checkout is `~/.lifeOS/os/<name>`.
 2. Give it an `AGENTS.md`, `skills/`, `config/` fragments or External Sets, as in the table above. Put only what that area needs in it.
 3. Add its URL under `layers:` in the Loadout, after lifeOS. Order matters: when two layers set the same config value, the later layer wins.
 4. Run `/lifeOS-bootstrap`.
 
 lifeOS holds nothing private, so that every Loadout can carry it. Keep personal and client matters in your own layers, and keep work records in Projects.
 
+### Add a Machine Layer
+
+A **Machine Layer** holds what is true of one machine only: a local tool's permission, a setting for its hardware, a rule such as "no Docker here". Every Loadout can have one.
+
+1. Find the machine's name: `scutil --get LocalHostName` on macOS, `hostname -s` elsewhere.
+2. Create a private repo named `lifeOS-layer-<machine>`, for example `lifeOS-layer-dirtyM2`, and add it to your token.
+3. Add its URL as the last entry under `layers:`, so that its settings win.
+4. Run `/lifeOS-bootstrap`.
+
+Put a setting here only when it would be wrong on another machine. Anything that every machine needs belongs in the layer for its domain.
+
 ### Add a Ruleset
 
-A Ruleset is a folder inside a layer, for example `workOS/rulesets/kotlin/`, with its own `skills/` and `external/`. Bootstrap finds its skills like any other.
+A Ruleset is a folder inside a layer, for example `lifeOS-layer-work/rulesets/kotlin/`, with its own `skills/` and `external/`. Bootstrap finds its skills like any other.
 
 ### Add External Skills
 
@@ -161,8 +173,9 @@ If you change `skills/lifeOS-check/check.py`, change the check list in its skill
 | Thing | Repo name | Hosted on | Example |
 |---|---|---|---|
 | Base OS Layer | `lifeOS` | your GitHub | `lifeOS` |
-| Shared OS Layer | `<area>OS` | your GitHub | `workOS` |
-| Area OS Layer (installed only where a Loadout lists it) | `<area>OS` | wherever that area's people are | `homeOS`, `acmeOS` |
+| Shared OS Layer | `lifeOS-layer-<name>` | your GitHub | `lifeOS-layer-work` |
+| Area OS Layer (installed only where a Loadout lists it) | `lifeOS-layer-<area>` | wherever that area's people are | `lifeOS-layer-home`, `lifeOS-layer-acme` |
+| Machine Layer (one machine only) | `lifeOS-layer-<machine>` | your GitHub | `lifeOS-layer-dirtyM2` |
 | Project | `lifeOS-project-<name>` | wherever that Project's members are | `lifeOS-project-http4k` |
 
-`<name>` is the Project's lowercase slug, and its folder is `~/.lifeOS/projects/<name>/`.
+`<name>` is the Project's lowercase slug, and its folder is `~/.lifeOS/projects/<name>/`. A layer's folder is `~/.lifeOS/os/<name>/`, its repo name without `lifeOS-layer-`. `<machine>` is the machine's name exactly as it reports it ([Machine name](skills/lifeOS-bootstrap/SKILL.md#machine-name)).

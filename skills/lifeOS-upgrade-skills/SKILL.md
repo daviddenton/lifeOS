@@ -12,7 +12,7 @@ A set is pinned by **tag**: each entry in its lock carries `"ref": "<tag>"`. A s
 
 ### 1. Survey
 
-Find every `external/<set>/skills-lock.json` under each layer in `~/.lifeOS/os/`. For each set, read its upstream (`source`), its current tag (`ref`) and its skill names. Look up the upstream's latest release with `gh api repos/<source>/releases/latest --jq .tag_name`.
+Find every `external/<set>/skills-lock.json` under each layer in `~/.lifeOS/layers/`. For each set, read its upstream (`source`), its current tag (`ref`) and its skill names. Look up the upstream's latest release with `gh api repos/<source>/releases/latest --jq .tag_name`.
 
 Classify each set as **current** (its tag is the latest release), **behind** (it has a newer release), or **unpinned**.
 

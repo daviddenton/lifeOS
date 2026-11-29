@@ -10,7 +10,7 @@ Start the day: run Harvest, then show the **brief**, a page per Project that say
 
 ### 1. Update the layers and Projects
 
-Run `git pull --ff-only` in every layer in `~/.lifeOS/os/`. Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/lifeOS-bootstrap` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
+Run `git pull --ff-only` in every layer in `~/.lifeOS/layers/`. Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/lifeOS-bootstrap` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
 
 Then run `git pull --rebase` in every git Project in `~/.lifeOS/projects/`, so the brief sees Day Entries from other machines and members. Each writer has its own files, so the rebase never conflicts. Leave a Project whose pull fails as it is.
 
@@ -49,7 +49,7 @@ Layers: <current | updated | updated, run /lifeOS-bootstrap | left alone: layers
 
 - **Card:** built from the Project's latest Day Entry. When entries from more than one author or machine share the latest day, fold them together and name each author. Leave out the **Open:** line when that entry has no open threads.
 - **Still open:** threads and next steps from older entries that no later entry has resolved. Judge resolution from what the later entries say was done. Leave the list out when it is empty.
-- **Footer:** `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in `~/.lifeOS/credentials`. Retro days count from the date in `~/.lifeOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.lifeOS/os/lifeOS/skills/lifeOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too.
+- **Footer:** `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in `~/.lifeOS/credentials`. Retro days count from the date in `~/.lifeOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too.
 - Paraphrase as the entries do. Keep the whole brief to one screen; for an older thread, a short line beats completeness.
 
 Done when every gathered Project has a card and every older unresolved thread is listed.

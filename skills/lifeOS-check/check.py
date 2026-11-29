@@ -23,6 +23,7 @@ import yaml
 
 HOME = Path.home()
 LIFE = HOME / ".lifeOS"
+LAYERS = LIFE / "layers"
 HELPER = ["", "store --file ~/.lifeOS/credentials"]
 AGENTS = ("claude", "opencode")
 BOOTSTRAP = "/lifeOS-bootstrap"
@@ -224,7 +225,7 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     loadout = Loadout(
         author=data["author"],
         machine=machine_name(),
-        layers=tuple(Layer(name, LIFE / "os" / name) for name in map(layer_name, layers)),
+        layers=tuple(Layer(name, LAYERS / name) for name in map(layer_name, layers)),
         projects=tuple(
             ProjectRef(name, LIFE / "projects" / name, is_git)
             for name, is_git in (project_name(entry) for entry in projects)
@@ -243,7 +244,7 @@ def machine_name() -> str:
 
 
 def lifeos_repos() -> list[Path]:
-    roots = [LIFE / "os", LIFE / "projects"]
+    roots = [LAYERS, LIFE / "projects"]
     return sorted(child for root in roots if root.is_dir() for child in root.iterdir() if (child / ".git").exists())
 
 
@@ -641,7 +642,7 @@ def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
         }
         for skill in skills if skill.user_invoked
     }
-    instructions = [f"~/.lifeOS/os/{layer.name}/AGENTS.md" for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
+    instructions = [f"{tilde(layer.path)}/AGENTS.md" for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
     generated = {
         "instructions": instructions,
         "commands": commands,

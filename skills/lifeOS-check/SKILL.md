@@ -9,7 +9,7 @@ Prove this machine's **Loadout** is sound, and report every failure with its fix
 
 ### 1. Run the script
 
-Run `uv run --script ~/.lifeOS/os/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
 
 Done when the script has printed its last line.
 
@@ -25,7 +25,7 @@ Done when the report shows every failure and warning, or says `Check: ok`.
 
 ## Checks
 
-This list defines what `check.py` checks: change both together. After a change, run its tests: `uv run --with pytest --with pyyaml pytest ~/.lifeOS/os/lifeOS/skills/lifeOS-check/tests`. The target state is defined once, in the Wiring and Config sections of `../lifeOS-bootstrap/SKILL.md`.
+This list defines what `check.py` checks: change both together. After a change, run its tests: `uv run --with pytest --with pyyaml pytest ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/tests`. The target state is defined once, in the Wiring and Config sections of `../lifeOS-bootstrap/SKILL.md`.
 
 ### Sources
 

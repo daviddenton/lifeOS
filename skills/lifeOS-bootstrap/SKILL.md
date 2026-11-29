@@ -38,7 +38,7 @@ git config --add credential.helper 'store --file ~/.lifeOS/credentials'
 
 Then:
 
-- Each layer: `~/.lifeOS/os/<layer>`, where `<layer>` is the repo name without the `lifeOS-layer-` prefix (`lifeOS` stays `lifeOS`). Clone if absent; otherwise `git pull --ff-only`.
+- Each layer: `~/.lifeOS/layers/<layer>`, where `<layer>` is the repo name without the `lifeOS-layer-` prefix (`lifeOS` stays `lifeOS`). Clone if absent; otherwise `git pull --ff-only`.
 - Each git Project: `~/.lifeOS/projects/<name>`, where `<name>` is the repo name without the `lifeOS-project-` prefix. Clone if absent; otherwise `git pull --rebase`.
 - Each folder Project: `~/.lifeOS/projects/<name>` must already exist.
 
@@ -60,7 +60,7 @@ Done when every set has `.agents/skills/` populated, or its failure is recorded 
 
 ### 5. Validate
 
-Run `uv run --script ~/.lifeOS/os/lifeOS/skills/lifeOS-check/check.py --sources` (its checks: `../lifeOS-check/SKILL.md`). Its `Collisions` line fails when an unmanaged entry in a wired agent's skills folder shares a name with a Loadout skill, since applying would overwrite it.
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py --sources` (its checks: `../lifeOS-check/SKILL.md`). Its `Collisions` line fails when an unmanaged entry in a wired agent's skills folder shares a name with a Loadout skill, since applying would overwrite it.
 
 Done when it prints `Check: ok`. On any failure, stop the run and show its report.
 
@@ -72,7 +72,7 @@ Done when the owner has answered. Anything other than yes ends the run with noth
 
 ### 7. Apply and verify
 
-Apply exactly the plan, then run `uv run --script ~/.lifeOS/os/lifeOS/skills/lifeOS-check/check.py`.
+Apply exactly the plan, then run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`.
 
 Done when it prints `Check: ok`. Report: what changed, repos left untouched in step 3, set install failures, and the check's result.
 
@@ -111,7 +111,7 @@ The owner's first clone stores it (git asks for a username, which can be anythin
 
 ```
 git -c credential.helper= -c credential.helper='store --file ~/.lifeOS/credentials' \
-  clone https://github.com/<owner>/lifeOS ~/.lifeOS/os/lifeOS
+  clone https://github.com/<owner>/lifeOS ~/.lifeOS/layers/lifeOS
 ```
 
 When the token expires, fetches and pushes fail: replace the token in its one line in `~/.lifeOS/credentials`.
@@ -131,9 +131,9 @@ Find skills with `**/skills/*/SKILL.md` and `**/external/*/.agents/skills/*/SKIL
 
 Wire only the agents in the Loadout's `agents` (both when absent). An agent dropped from the list loses its managed symlinks and managed config entries on the next run.
 
-- Claude rules: `~/.claude/rules/<layer>.md` → `~/.lifeOS/os/<layer>/AGENTS.md`, one per layer that has one.
+- Claude rules: `~/.claude/rules/<layer>.md` → `~/.lifeOS/layers/<layer>/AGENTS.md`, one per layer that has one.
 - Claude skills: `~/.claude/skills/<name>` → the skill's folder, for every skill found in every layer.
-- opencode rules: `instructions` in `~/.config/opencode/opencode.json` lists each layer's `AGENTS.md` in layer order, written as `~/.lifeOS/os/<layer>/AGENTS.md`.
+- opencode rules: `instructions` in `~/.config/opencode/opencode.json` lists each layer's `AGENTS.md` in layer order, written as `~/.lifeOS/layers/<layer>/AGENTS.md`.
 - opencode skills: `~/.config/opencode/skills/<name>` → the skill's folder, for every skill found in every layer.
 - opencode commands: opencode's TUI offers commands, not skills, after `/`. So for every user-invoked skill (frontmatter `disable-model-invocation: true`), `commands.<name>` in `opencode.json` has `description`, the skill's description, and `template`: `Load the <name> skill with your skill tool and follow it.`, then a space and opencode's arguments placeholder, which is a dollar sign followed by `ARGUMENTS`. (This text spells the placeholder out because Claude Code replaces that token in any skill it runs.)
 - Remove managed symlinks that are no longer in the target; leave every other entry alone.

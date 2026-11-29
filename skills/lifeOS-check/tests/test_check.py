@@ -107,26 +107,26 @@ def sound_machine(root: Path) -> Machine:
     machine.write(".lifeOS/credentials", "")
     (machine.life / "credentials").chmod(0o600)
 
-    machine.write(".lifeOS/os/lifeOS/AGENTS.md", "# lifeOS\n")
-    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
-    machine.write(".lifeOS/os/lifeOS/skills/alpha/guide.md", "# Guide\n")
-    machine.write(".lifeOS/os/lifeOS/skills/morning/SKILL.md", skill("morning", "disable-model-invocation: true\n"))
-    machine.write_json(".lifeOS/os/lifeOS/config/claude-settings.json", SETTINGS_FRAGMENT)
+    machine.write(".lifeOS/layers/lifeOS/AGENTS.md", "# lifeOS\n")
+    machine.write(".lifeOS/layers/lifeOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
+    machine.write(".lifeOS/layers/lifeOS/skills/alpha/guide.md", "# Guide\n")
+    machine.write(".lifeOS/layers/lifeOS/skills/morning/SKILL.md", skill("morning", "disable-model-invocation: true\n"))
+    machine.write_json(".lifeOS/layers/lifeOS/config/claude-settings.json", SETTINGS_FRAGMENT)
 
-    machine.write(".lifeOS/os/work/AGENTS.md", "# workOS\n")
-    machine.write_json(".lifeOS/os/work/config/mcp.json", MCP_FRAGMENT)
-    machine.write_json(".lifeOS/os/work/external/acme/skills-lock.json", {"version": 2, "skills": {"ext": {"source": "acme/skills", "ref": "v1"}}})
-    machine.write(".lifeOS/os/work/external/acme/.gitignore", ".agents/\n")
-    machine.write(".lifeOS/os/work/external/acme/.agents/skills/ext/SKILL.md", skill("ext"))
+    machine.write(".lifeOS/layers/work/AGENTS.md", "# workOS\n")
+    machine.write_json(".lifeOS/layers/work/config/mcp.json", MCP_FRAGMENT)
+    machine.write_json(".lifeOS/layers/work/external/acme/skills-lock.json", {"version": 2, "skills": {"ext": {"source": "acme/skills", "ref": "v1"}}})
+    machine.write(".lifeOS/layers/work/external/acme/.gitignore", ".agents/\n")
+    machine.write(".lifeOS/layers/work/external/acme/.agents/skills/ext/SKILL.md", skill("ext"))
 
     machine.write(".lifeOS/projects/demo/project.md", "---\nproject: demo\nrepos:\n  - github.com/acme/app\ndirs:\n  - ~/work/demo\n---\n")
     machine.write(".lifeOS/projects/demo/activity/.keep", "")
 
     for folder, repo in (("lifeOS", "lifeOS"), ("work", "lifeOS-layer-work")):
-        machine.publish(machine.life / "os" / folder, repo)
+        machine.publish(machine.life / "layers" / folder, repo)
     machine.publish(machine.life / "projects" / "demo", "lifeOS-project-demo")
 
-    lifeos, workos = machine.life / "os" / "lifeOS", machine.life / "os" / "work"
+    lifeos, workos = machine.life / "layers" / "lifeOS", machine.life / "layers" / "work"
     skills = {"alpha": lifeos / "skills" / "alpha", "morning": lifeos / "skills" / "morning", "ext": workos / "external" / "acme" / ".agents" / "skills" / "ext"}
     machine.link(".claude/rules/lifeOS.md", lifeos / "AGENTS.md")
     machine.link(".claude/rules/work.md", workos / "AGENTS.md")
@@ -149,13 +149,13 @@ def sound_machine(root: Path) -> Machine:
     ], "created": []})
     machine.write_json(".config/opencode/opencode.json", {
         "$schema": "https://opencode.ai/config.json",
-        "instructions": ["~/.lifeOS/os/lifeOS/AGENTS.md", "~/.lifeOS/os/work/AGENTS.md"],
+        "instructions": ["~/.lifeOS/layers/lifeOS/AGENTS.md", "~/.lifeOS/layers/work/AGENTS.md"],
         "commands": {"morning": {"description": "The morning skill.", "template": COMMAND_TEMPLATE}},
         "mcp": {"servers": {"playwright": {"type": "local", "command": ["npx", "@playwright/mcp@latest"]}}},
     })
     machine.write_json(".lifeOS/applied/opencode.json", {"leaves": [
-        {"path": ["instructions", "[]"], "value": "~/.lifeOS/os/lifeOS/AGENTS.md", "prior": {"absent": True}},
-        {"path": ["instructions", "[]"], "value": "~/.lifeOS/os/work/AGENTS.md", "prior": {"absent": True}},
+        {"path": ["instructions", "[]"], "value": "~/.lifeOS/layers/lifeOS/AGENTS.md", "prior": {"absent": True}},
+        {"path": ["instructions", "[]"], "value": "~/.lifeOS/layers/work/AGENTS.md", "prior": {"absent": True}},
         {"path": ["commands", "morning", "description"], "value": "The morning skill.", "prior": {"absent": True}},
         {"path": ["commands", "morning", "template"], "value": COMMAND_TEMPLATE, "prior": {"absent": True}},
         {"path": ["mcp", "servers", "playwright", "type"], "value": "local", "prior": {"absent": True}},
@@ -229,32 +229,32 @@ def loosen_credentials(machine: Machine) -> None:
 
 
 def drop_helper(machine: Machine) -> None:
-    machine.git(machine.life / "os" / "work", "config", "--unset-all", "credential.helper")
+    machine.git(machine.life / "layers" / "work", "config", "--unset-all", "credential.helper")
 
 
 def break_frontmatter(machine: Machine) -> None:
-    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Acme: the alpha skill.\n---\n")
+    machine.write(".lifeOS/layers/lifeOS/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Acme: the alpha skill.\n---\n")
 
 
 def rename_skill(machine: Machine) -> None:
-    machine.write(".lifeOS/os/lifeOS/skills/alpha/SKILL.md", skill("beta"))
+    machine.write(".lifeOS/layers/lifeOS/skills/alpha/SKILL.md", skill("beta"))
 
 
 def drop_pointer_target(machine: Machine) -> None:
-    (machine.life / "os" / "lifeOS" / "skills" / "alpha" / "guide.md").unlink()
+    (machine.life / "layers" / "lifeOS" / "skills" / "alpha" / "guide.md").unlink()
 
 
 def duplicate_skill(machine: Machine) -> None:
-    machine.write(".lifeOS/os/work/skills/alpha/SKILL.md", skill("alpha"))
+    machine.write(".lifeOS/layers/work/skills/alpha/SKILL.md", skill("alpha"))
 
 
 def uninstall_external(machine: Machine) -> None:
-    (machine.life / "os" / "work" / "external" / "acme" / ".agents" / "skills" / "ext" / "SKILL.md").unlink()
-    (machine.life / "os" / "work" / "external" / "acme" / ".agents" / "skills" / "ext").rmdir()
+    (machine.life / "layers" / "work" / "external" / "acme" / ".agents" / "skills" / "ext" / "SKILL.md").unlink()
+    (machine.life / "layers" / "work" / "external" / "acme" / ".agents" / "skills" / "ext").rmdir()
 
 
 def ambiguous_server(machine: Machine) -> None:
-    machine.write_json(".lifeOS/os/work/config/mcp.json", {**MCP_FRAGMENT, "both": {"command": "x", "url": "https://x"}})
+    machine.write_json(".lifeOS/layers/work/config/mcp.json", {**MCP_FRAGMENT, "both": {"command": "x", "url": "https://x"}})
 
 
 def unlisted_project(machine: Machine) -> None:
@@ -276,13 +276,13 @@ def drop_profile_export(machine: Machine) -> None:
 
 FAILURES: list[tuple[Callable[[Machine], None], str]] = [
     (loosen_credentials, "FAIL  Credentials: ~/.lifeOS/credentials has mode 644 · fix: chmod 600 ~/.lifeOS/credentials"),
-    (drop_helper, "FAIL  Credentials: ~/.lifeOS/os/work: credential helper is not set · fix: /lifeOS-bootstrap"),
-    (break_frontmatter, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),
-    (rename_skill, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
-    (drop_pointer_target, "FAIL  Skills: ~/.lifeOS/os/lifeOS/skills/alpha/SKILL.md: pointer ./guide.md does not exist · fix: fix the pointer"),
-    (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.lifeOS/os/lifeOS/skills/alpha, ~/.lifeOS/os/work/skills/alpha · fix: rename one"),
-    (uninstall_external, "FAIL  External Sets: ~/.lifeOS/os/work/external/acme: ext is not installed · fix: /lifeOS-bootstrap"),
-    (ambiguous_server, "FAIL  MCP: ~/.lifeOS/os/work/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
+    (drop_helper, "FAIL  Credentials: ~/.lifeOS/layers/work: credential helper is not set · fix: /lifeOS-bootstrap"),
+    (break_frontmatter, "FAIL  Skills: ~/.lifeOS/layers/lifeOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),
+    (rename_skill, "FAIL  Skills: ~/.lifeOS/layers/lifeOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
+    (drop_pointer_target, "FAIL  Skills: ~/.lifeOS/layers/lifeOS/skills/alpha/SKILL.md: pointer ./guide.md does not exist · fix: fix the pointer"),
+    (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.lifeOS/layers/lifeOS/skills/alpha, ~/.lifeOS/layers/work/skills/alpha · fix: rename one"),
+    (uninstall_external, "FAIL  External Sets: ~/.lifeOS/layers/work/external/acme: ext is not installed · fix: /lifeOS-bootstrap"),
+    (ambiguous_server, "FAIL  MCP: ~/.lifeOS/layers/work/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
     (unlisted_project, "FAIL  Projects: ~/.lifeOS/projects/other is not in the Loadout · fix: add it to the Loadout or remove it"),
     (unlisted_project, "FAIL  Projects: github.com/acme/app is in more than one Project · fix: keep it in one Project"),
     (owner_edits_setting, "FAIL  Wiring: conflict in ~/.claude/settings.json: statusLine.command no longer holds bash status.sh · fix: edit the fragment or the output"),
@@ -309,7 +309,7 @@ def test_a_collision_stops_a_sources_only_run(machine: Machine) -> None:
 
 def test_gaps_that_bootstrap_closes_are_one_stale_warning(machine: Machine) -> None:
     (machine.home / ".claude" / "skills" / "alpha").unlink()
-    machine.write(".lifeOS/os/work/skills/fresh/SKILL.md", skill("fresh"))
+    machine.write(".lifeOS/layers/work/skills/fresh/SKILL.md", skill("fresh"))
     code, lines = machine.run()
     assert code == 0
     assert problems(lines) == [
@@ -320,7 +320,7 @@ def test_gaps_that_bootstrap_closes_are_one_stale_warning(machine: Machine) -> N
 
 
 def test_a_new_managed_setting_is_stale_until_bootstrap_applies_it(machine: Machine) -> None:
-    machine.write_json(".lifeOS/os/lifeOS/config/claude-settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
+    machine.write_json(".lifeOS/layers/lifeOS/config/claude-settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
         "warn  Wiring: stale, run /lifeOS-bootstrap (1 gap: ~/.claude/settings.json: tui not applied)", "Check: ok",
@@ -336,7 +336,7 @@ def test_a_layer_behind_its_remote_warns(machine: Machine) -> None:
     machine.git(clone, "push", "-q")
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Freshness: ~/.lifeOS/os/work is 1 commit behind · fix: /lifeOS-morning or /lifeOS-bootstrap", "Check: ok",
+        "warn  Freshness: ~/.lifeOS/layers/work is 1 commit behind · fix: /lifeOS-morning or /lifeOS-bootstrap", "Check: ok",
     ])
 
 

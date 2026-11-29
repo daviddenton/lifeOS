@@ -47,7 +47,7 @@ Turn signals into **proposals**. Each proposal has:
   - **Rule:** an edit to the layer's `AGENTS.md`.
   - **Skill edit:** a change to a Personal Skill in the layer.
   - **New skill:** a new Personal Skill in the layer.
-- **Diff**, against `~/.lifeOS/os/<layer>`. Draft every Skill edit and New skill with `skill-creator`, including its evals and description tuning.
+- **Diff**, against `~/.lifeOS/layers/<layer>`. Draft every Skill edit and New skill with `skill-creator`, including its evals and description tuning.
 - **Reason:** one line naming the friction in generic terms.
 - **Severity:** how often it recurred and what it cost.
 
@@ -63,7 +63,7 @@ Done when every proposal has a yes or a no.
 
 ### 6. Apply
 
-For each yes, in its layer's checkout `~/.lifeOS/os/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again.
+For each yes, in its layer's checkout `~/.lifeOS/layers/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again.
 
 Write the window's end, the time the Retro started reading, to `~/.lifeOS/retro-since` as an ISO 8601 local time.
 

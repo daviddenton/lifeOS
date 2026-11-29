@@ -845,7 +845,105 @@ def cut(node: Any, path: tuple[str, ...], value: Any) -> Any:
     return {**node, head: cut(node[head], rest, value)}
 
 
-Step = tuple[str, Callable[[Any], Any]]
+Step = tuple[str, Callable[[Any], Any]]  # a plan line, and the edit it makes to the output's document
+Leaf = dict[str, Any]  # an ownership record entry: path, value applied, prior
+
+
+def element(path: tuple[str, ...]) -> bool:
+    return path[-1:] == ("[]",)
+
+
+def same_leaf(path: tuple[str, ...], value: Any, other_path: tuple[str, ...], other: Any) -> bool:
+    """Scalars are one leaf per path; array elements are one leaf per value."""
+    return other_path == path and (not element(path) or same(other, value))
+
+
+def prior_in(document: Any, path: tuple[str, ...], value: Any) -> dict[str, Any]:
+    if element(path):
+        return {"found": True} if holds(document, path, value) else {"absent": True}
+    current = lookup(document, path)
+    if current is MISSING:
+        return {"absent": True}
+    return {"found": True} if same(current, value) else {"replaced": current}
+
+
+def release_step(leaf: Leaf) -> Step:
+    path, value, before = tuple(leaf["path"]), leaf["value"], leaf["prior"]
+    if "found" in before:
+        return f"release {show(path)} {json.dumps(value)}, the owner had it", lambda doc: doc
+    if "replaced" in before:
+        return f"restore {show(path)} {json.dumps(before['replaced'])}", lambda doc: put(doc, path, before["replaced"])
+    return f"remove {show(path)} {json.dumps(value)}", lambda doc: cut(doc, path, value)
+
+
+def change_step(leaf: Leaf, value: Any) -> Step:
+    path = tuple(leaf["path"])
+    return f"change {show(path)} {json.dumps(leaf['value'])} to {json.dumps(value)}", lambda doc: put(doc, path, value)
+
+
+def new_step(path: tuple[str, ...], value: Any, before: dict[str, Any]) -> Step:
+    if "found" in before:
+        return f"own {show(path)} {json.dumps(value)}, already there", lambda doc: doc
+    if "replaced" in before:
+        return f"replace {show(path)} {json.dumps(before['replaced'])} with {json.dumps(value)}", lambda doc: put(doc, path, value)
+    return f"add {show(path)} {json.dumps(value)}", lambda doc: put(doc, path, value)
+
+
+def renewed(leaf: Leaf, value: Any) -> Leaf:
+    """A kept leaf after its fragment value changed: a found value becomes one bootstrap replaced."""
+    before = {"replaced": leaf["value"]} if "found" in leaf["prior"] else leaf["prior"]
+    return {**leaf, "value": value, "prior": before}
+
+
+def tidy(document: Any, created: list[tuple[str, ...]]) -> Any:
+    """`document` without the containers bootstrap created that are now empty, deepest first."""
+    def drop_empty(doc: Any, container: tuple[str, ...]) -> Any:
+        return cut(doc, container, None) if lookup(doc, container) in ({}, []) else doc
+    return reduce(drop_empty, sorted(created, key=len, reverse=True), document)
+
+
+@dataclass(frozen=True)
+class Merge:
+    """Bootstrap's record algorithm applied to one output: the steps it takes, the leaves in conflict, and what it writes."""
+    steps: list[Step]
+    conflicts: list[Leaf]
+    document: Any
+    record: dict[str, Any]
+
+
+def merge_plan(document: Any, record: dict[str, Any], wanted: dict[str, Any]) -> Merge:
+    target = leaves(wanted)
+    entries: list[Leaf] = record["leaves"]
+
+    def fragment_value(leaf: Leaf) -> Any:
+        return next(value for path, value in target if path == tuple(leaf["path"]))
+
+    def intact(leaf: Leaf) -> bool:
+        return holds(document, tuple(leaf["path"]), leaf["value"])
+
+    def managed(leaf: Leaf) -> bool:
+        return any(same_leaf(tuple(leaf["path"]), leaf["value"], path, value) for path, value in target)
+
+    def changed(leaf: Leaf) -> bool:
+        return not element(tuple(leaf["path"])) and intact(leaf) and not same(fragment_value(leaf), leaf["value"])
+
+    kept = [leaf for leaf in entries if managed(leaf)]
+    new = [(path, value, prior_in(document, path, value)) for path, value in target
+           if not any(same_leaf(path, value, tuple(leaf["path"]), leaf["value"]) for leaf in entries)]
+    steps = [
+        *(release_step(leaf) for leaf in entries if not managed(leaf) and intact(leaf)),
+        *(change_step(leaf, fragment_value(leaf)) for leaf in kept if changed(leaf)),
+        *(new_step(*leaf) for leaf in new),
+    ]
+    made = [prefix for path, _, before in new if "found" not in before
+            for prefix in (path[:size] for size in range(1, len(path))) if lookup(document, prefix) is MISSING]
+    created = list(dict.fromkeys([*(tuple([entry] if isinstance(entry, str) else entry) for entry in record.get("created", [])), *made]))
+    updated = tidy(reduce(lambda doc, step: step[1](doc), steps, document), created)
+    written = {**record, "created": [list(container) for container in created if lookup(updated, container) is not MISSING], "leaves": [
+        *(renewed(leaf, fragment_value(leaf)) if changed(leaf) else leaf for leaf in kept),
+        *({"path": list(path), "value": value, "prior": before} for path, value, before in new),
+    ]}
+    return Merge(steps, [leaf for leaf in entries if not intact(leaf)], updated, written)
 
 
 def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], None]]]:
@@ -855,88 +953,20 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
     if broken:
         return [Change(f"collision  {error} · fix: fix the file, then plan again", (9, error), None, fail(error, "fix the file"), collision=True)
                 for error in broken], []
-    document = {} if document is MISSING else document
-    record = {"leaves": [], "created": []} if record is MISSING else record
-    wanted = leaves(target.wanted)
+    merged = merge_plan({} if document is MISSING else document, {"leaves": [], "created": []} if record is MISSING else record, target.wanted)
+    output = tilde(target.output)
 
-    def matches(path: tuple[str, ...], value: Any, other_path: tuple[str, ...], other: Any) -> bool:
-        return other_path == path and (path[-1:] != ("[]",) or same(other, value))
+    def conflict(index: int, leaf: Leaf) -> Change:
+        path, value = show(tuple(leaf["path"])), leaf["value"]
+        return Change(f"conflict  {output}: {path} no longer holds {json.dumps(value)} · fix: edit the fragment or the output",
+                      (4, f"{output}\0{index:06d}"), None,
+                      fail(f"conflict in {output}: {path} no longer holds {short(value)}", "edit the fragment or the output"), conflict=True)
 
-    def still_managed(leaf: dict[str, Any]) -> bool:
-        return any(matches(tuple(leaf["path"]), leaf["value"], path, value) for path, value in wanted)
-
-    def release(leaf: dict[str, Any]) -> Step:
-        path, value, before = tuple(leaf["path"]), leaf["value"], leaf["prior"]
-        if "found" in before:
-            return f"release {show(path)} {json.dumps(value)}, the owner had it", lambda doc: doc
-        if "replaced" in before:
-            return f"restore {show(path)} {json.dumps(before['replaced'])}", lambda doc: put(doc, path, before["replaced"])
-        return f"remove {show(path)} {json.dumps(value)}", lambda doc: cut(doc, path, value)
-
-    def prior(path: tuple[str, ...], value: Any) -> dict[str, Any]:
-        if path[-1:] == ("[]",):
-            return {"found": True} if holds(document, path, value) else {"absent": True}
-        current = lookup(document, path)
-        if current is MISSING:
-            return {"absent": True}
-        return {"found": True} if same(current, value) else {"replaced": current}
-
-    def apply_new(path: tuple[str, ...], value: Any, before: dict[str, Any]) -> Step:
-        if "found" in before:
-            return f"own {show(path)} {json.dumps(value)}, already there", lambda doc: doc
-        if "replaced" in before:
-            return f"replace {show(path)} {json.dumps(before['replaced'])} with {json.dumps(value)}", lambda doc: put(doc, path, value)
-        return f"add {show(path)} {json.dumps(value)}", lambda doc: put(doc, path, value)
-
-    def intact(leaf: dict[str, Any]) -> bool:
-        return holds(document, tuple(leaf["path"]), leaf["value"])
-
-    def conflict(index: int, leaf: dict[str, Any]) -> Change:
-        detail = f"conflict in {tilde(target.output)}: {show(tuple(leaf['path']))} no longer holds {short(leaf['value'])}"
-        return Change(f"conflict  {tilde(target.output)}: {show(tuple(leaf['path']))} no longer holds {json.dumps(leaf['value'])}"
-                      " · fix: edit the fragment or the output", (4, f"{tilde(target.output)}\0{index:06d}"), None,
-                      fail(detail, "edit the fragment or the output"), conflict=True)
-
-    conflicts = [conflict(index, leaf) for index, leaf in enumerate(record["leaves"]) if not intact(leaf)]
-    dropped = [leaf for leaf in record["leaves"] if not still_managed(leaf) and intact(leaf)]
-    def fragment_value(leaf: dict[str, Any]) -> Any:
-        return next(value for path, value in wanted if path == tuple(leaf["path"]))
-
-    def changed(leaf: dict[str, Any]) -> bool:
-        return leaf["path"][-1] != "[]" and intact(leaf) and not same(fragment_value(leaf), leaf["value"])
-
-    def renewed(leaf: dict[str, Any]) -> dict[str, Any]:
-        if not changed(leaf):
-            return leaf
-        before = {"replaced": leaf["value"]} if "found" in leaf["prior"] else leaf["prior"]
-        return {**leaf, "value": fragment_value(leaf), "prior": before}
-
-    def change(leaf: dict[str, Any]) -> Step:
-        path, value = tuple(leaf["path"]), fragment_value(leaf)
-        return f"change {show(path)} {json.dumps(leaf['value'])} to {json.dumps(value)}", lambda doc: put(doc, path, value)
-
-    kept = [leaf for leaf in record["leaves"] if still_managed(leaf)]
-    recorded = [(tuple(leaf["path"]), leaf["value"]) for leaf in record["leaves"]]
-    new = [(path, value, prior(path, value)) for path, value in wanted
-           if not any(matches(path, value, other_path, other) for other_path, other in recorded)]
-    steps = [*(release(leaf) for leaf in dropped), *(change(leaf) for leaf in kept if changed(leaf)), *(apply_new(*leaf) for leaf in new)]
-    if not steps:
-        return conflicts, []
-    made = [prefix for path, _, before in new if "found" not in before
-            for prefix in (path[:size] for size in range(1, len(path))) if lookup(document, prefix) is MISSING]
-    created = list(dict.fromkeys([*(tuple([entry] if isinstance(entry, str) else entry) for entry in record.get("created", [])), *made]))
-
-    def tidy(doc: Any, container: tuple[str, ...]) -> Any:
-        return cut(doc, container, None) if lookup(doc, container) in ({}, []) else doc
-
-    updated = reduce(tidy, sorted(created, key=len, reverse=True), reduce(lambda doc, step: step[1](doc), steps, document))
-    written = {**record, "created": [list(c) for c in created if lookup(updated, c) is not MISSING], "leaves": [*map(renewed, kept), *({"path": list(path), "value": value, "prior": before} for path, value, before in new)]}
-    changes = [
-        Change(f"config  {tilde(target.output)}: {line}", (3, f"{tilde(target.output)}\0{index:06d}"), None,
-               stale(f"{tilde(target.output)}: {line}"))
-        for index, (line, _) in enumerate(steps)
-    ]
-    return [*changes, *conflicts], [lambda: write_json(target.output, updated), lambda: write_json(target.record, written)]
+    changes = [Change(f"config  {output}: {line}", (3, f"{output}\0{index:06d}"), None, stale(f"{output}: {line}"))
+               for index, (line, _) in enumerate(merged.steps)]
+    conflicts = [conflict(index, leaf) for index, leaf in enumerate(merged.conflicts)]
+    writes = [lambda: write_json(target.output, merged.document), lambda: write_json(target.record, merged.record)]
+    return [*changes, *conflicts], writes if merged.steps else []
 
 
 def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:

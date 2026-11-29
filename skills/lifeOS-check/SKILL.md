@@ -9,7 +9,7 @@ Prove this machine's **Loadout** is sound, and report every failure with its fix
 
 ### 1. Run the script
 
-Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. With `--drift` it runs [Drift](#drift) instead and ends with `Drift: <n> items` or `Drift: none`. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. With `--drift` it runs [Drift](#drift) instead and ends with `Drift: <n> items` or `Drift: none`. With `--plan` it prints bootstrap's plan and ends with `Plan: <n> changes` or `Plan: nothing to do`, and `--apply` writes that plan and ends with `Applied: …`. Each adds the count of any collisions and conflicts. Both exit 1 on a collision, and `--apply` then changes nothing. Only `lifeOS-bootstrap` runs these two. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
 
 Done when the script has printed its last line.
 

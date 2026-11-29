@@ -66,13 +66,13 @@ Done when it prints `Check: ok`. On any failure, stop the run and show its repor
 
 ### 6. Plan
 
-Compute the target state ([Wiring](#wiring), [Config](#config)) and compare it with the machine. Show the owner one plan: symlinks to add, symlinks to remove, and per config file the managed entries to add and remove, plus any conflicts (see [Config](#config)). Wait for yes.
+Run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py --plan`. It computes the target state ([Wiring](#wiring), [Config](#config)) with the record algorithm and prints one plan: links to add, repoint and remove, and per config file the managed entries to add, own, replace, change, restore, release and remove, plus every conflict and collision. Show the plan to the owner as it prints it. Wait for yes. A collision stops the run: the owner moves the entry aside, then the plan runs again.
 
 Done when the owner has answered. Anything other than yes ends the run with nothing changed.
 
 ### 7. Apply and verify
 
-Apply exactly the plan, then run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`.
+Run `…check.py --apply`. It computes the plan again and writes exactly that: the links, each config file and its ownership record. When its lines differ from the plan the owner approved, show the difference and ask again. Then run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py`.
 
 Done when it prints `Check: ok`. Report: what changed, repos left untouched in step 3, set install failures, and the check's result.
 

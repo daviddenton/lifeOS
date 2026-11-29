@@ -554,6 +554,9 @@ def link_targets(loadout: Loadout, skills: list[Skill]) -> dict[Path, Path]:
     return {**(claude if "claude" in loadout.agents else {}), **(opencode if "opencode" in loadout.agents else {})}
 
 
+LINK_FOLDERS = (HOME / ".claude" / "rules", HOME / ".claude" / "skills", HOME / ".config" / "opencode" / "skills")
+
+
 def managed(entry: Path) -> bool:
     if not entry.is_symlink():
         return False
@@ -561,21 +564,50 @@ def managed(entry: Path) -> bool:
     return target.startswith(str(LIFE) + os.sep)
 
 
-def link_findings(targets: dict[Path, Path]) -> list[Finding]:
-    def check(link: Path, target: Path) -> Finding | None:
-        if not link.is_symlink() and not link.exists():
-            return stale(f"missing {tilde(link)}")
-        if not managed(link):
-            return fail(f"unmanaged {tilde(link)} holds a Loadout name", f"move it aside, then run {BOOTSTRAP}")
-        return None if os.path.realpath(link) == os.path.realpath(target) else stale(f"{tilde(link)} points elsewhere")
+@dataclass(frozen=True)
+class Change:
+    """One step of bootstrap's plan: the line the owner reads, and the action that makes it so.
 
-    folders = [HOME / ".claude" / "rules", HOME / ".claude" / "skills", HOME / ".config" / "opencode" / "skills"]
-    extras = [
-        stale(f"{tilde(entry)} is no longer in the Loadout")
-        for folder in folders if folder.is_dir()
+    A step with no action is a collision: it blocks the whole apply until the owner clears it."""
+    line: str
+    order: tuple[int, str]
+    act: Callable[[], None] | None
+    gap: Finding
+    collision: bool = False
+    conflict: bool = False
+
+
+def link_changes(targets: dict[Path, Path]) -> list[Change]:
+    def make(link: Path, target: Path) -> Callable[[], None]:
+        def act() -> None:
+            if link.is_symlink():
+                link.unlink()
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target)
+        return act
+
+    def wanted(link: Path, target: Path) -> Change | None:
+        if not link.is_symlink() and not link.exists():
+            return Change(f"link  add {tilde(link)} -> {tilde(target)}", (0, tilde(link)), make(link, target),
+                          stale(f"missing {tilde(link)}"))
+        if not managed(link):
+            return Change(f"collision  {tilde(link)} is not a managed link · fix: move it aside, then plan again", (9, tilde(link)), None,
+                          fail(f"unmanaged {tilde(link)} holds a Loadout name", f"move it aside, then run {BOOTSTRAP}"), collision=True)
+        if os.path.realpath(link) != os.path.realpath(target):
+            return Change(f"link  repoint {tilde(link)} -> {tilde(target)}", (1, tilde(link)), make(link, target),
+                          stale(f"{tilde(link)} points elsewhere"))
+        return None
+
+    removed = [
+        Change(f"link  remove {tilde(entry)}", (2, tilde(entry)), entry.unlink, stale(f"{tilde(entry)} is no longer in the Loadout"))
+        for folder in LINK_FOLDERS if folder.is_dir()
         for entry in sorted(folder.iterdir()) if managed(entry) and entry not in targets
     ]
-    return [finding for finding in (check(link, target) for link, target in targets.items()) if finding] + extras
+    return [change for change in (wanted(link, target) for link, target in targets.items()) if change] + removed
+
+
+def link_findings(targets: dict[Path, Path]) -> list[Finding]:
+    return [change.gap for change in link_changes(targets)]
 
 
 def profile_findings(loadout: Loadout) -> list[Finding]:
@@ -685,11 +717,18 @@ def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
     return {"type": "remote", **{key: entry[key] for key in ("url", "headers") if key in entry}}
 
 
-def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
+@dataclass(frozen=True)
+class ConfigTarget:
+    """One agent config file bootstrap merges into, its ownership record, and the managed set it should hold."""
+    output: Path
+    record: Path
+    wanted: dict[str, Any]
+
+
+def config_targets(loadout: Loadout, skills: list[Skill]) -> list[ConfigTarget]:
     settings = fragments(loadout, "claude-settings.json")[0]
-    servers_list = fragments(loadout, "mcp.json")[0]
+    servers = reduce(merge, fragments(loadout, "mcp.json")[0], {})
     opencode = fragments(loadout, "opencode.json")[0]
-    servers = reduce(merge, servers_list, {})
     commands = {
         skill.name: {
             "description": skill.meta.get("description", ""),
@@ -705,17 +744,17 @@ def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
     }
     applied = LIFE / "applied"
     claude = [
-        *(config_findings(HOME / ".claude" / "settings.json", applied / "claude-settings.json", reduce(merge, settings, {})) if settings else []),
-        *(config_findings(HOME / ".claude.json", applied / "claude-mcp.json",
-                          {"mcpServers": {name: claude_server(entry) for name, entry in servers.items()}}) if servers else []),
+        ConfigTarget(HOME / ".claude" / "settings.json", applied / "claude-settings.json", reduce(merge, settings, {})),
+        ConfigTarget(HOME / ".claude.json", applied / "claude-mcp.json",
+                     {"mcpServers": {name: claude_server(entry) for name, entry in servers.items()}}),
     ]
-    opencode_out = config_findings(
-        HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json", merge(reduce(merge, opencode, {}), generated)
-    )
-    return [
-        *(claude if "claude" in loadout.agents else []),
-        *(opencode_out if "opencode" in loadout.agents else []),
-    ]
+    opencode_out = [ConfigTarget(HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json",
+                                 merge(reduce(merge, opencode, {}), generated))]
+    return [*(claude if "claude" in loadout.agents else []), *(opencode_out if "opencode" in loadout.agents else [])]
+
+
+def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
+    return [finding for each in config_targets(loadout, skills) for finding in config_findings(each.output, each.record, each.wanted)]
 
 
 AGENT_OWNED = frozenset({"synced"})  # skill folders an agent writes itself, such as Claude's claude.ai sync
@@ -777,6 +816,151 @@ def drift_report(loadout: Loadout) -> int:
     return 0
 
 
+def put(node: Any, path: tuple[str, ...], value: Any) -> Any:
+    """`node` with `value` set at `path`, appended when the path ends in an array element; containers are made as needed."""
+    if not path:
+        return value
+    base = node if isinstance(node, dict) else {}
+    head, rest = path[0], path[1:]
+    child = base.get(head, MISSING)
+    if rest == ("[]",):
+        return {**base, head: [*(child if isinstance(child, list) else []), value]}
+    return {**base, head: put({} if child is MISSING else child, rest, value)}
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def cut(node: Any, path: tuple[str, ...], value: Any) -> Any:
+    """`node` without the leaf at `path`: the key, or the first array element equal to `value`."""
+    head, rest = path[0], path[1:]
+    if not rest:
+        return {key: child for key, child in node.items() if key != head}
+    if rest == ("[]",):
+        array = node[head]
+        at = next(index for index, item in enumerate(array) if same(item, value))
+        return {**node, head: [*array[:at], *array[at + 1:]]}
+    return {**node, head: cut(node[head], rest, value)}
+
+
+Step = tuple[str, Callable[[Any], Any]]
+
+
+def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], None]]]:
+    document, _ = read_json(target.output)
+    record, _ = read_json(target.record)
+    document = {} if document is MISSING else document
+    record = {"leaves": [], "created": []} if record is MISSING else record
+    wanted = leaves(target.wanted)
+
+    def matches(path: tuple[str, ...], value: Any, other_path: tuple[str, ...], other: Any) -> bool:
+        return other_path == path and (path[-1:] != ("[]",) or same(other, value))
+
+    def still_managed(leaf: dict[str, Any]) -> bool:
+        return any(matches(tuple(leaf["path"]), leaf["value"], path, value) for path, value in wanted)
+
+    def release(leaf: dict[str, Any]) -> Step:
+        path, value, before = tuple(leaf["path"]), leaf["value"], leaf["prior"]
+        if "found" in before:
+            return f"release {show(path)} {json.dumps(value)}, the owner had it", lambda doc: doc
+        if "replaced" in before:
+            return f"restore {show(path)} {json.dumps(before['replaced'])}", lambda doc: put(doc, path, before["replaced"])
+        return f"remove {show(path)} {json.dumps(value)}", lambda doc: cut(doc, path, value)
+
+    def prior(path: tuple[str, ...], value: Any) -> dict[str, Any]:
+        if path[-1:] == ("[]",):
+            return {"found": True} if holds(document, path, value) else {"absent": True}
+        current = lookup(document, path)
+        if current is MISSING:
+            return {"absent": True}
+        return {"found": True} if same(current, value) else {"replaced": current}
+
+    def apply_new(path: tuple[str, ...], value: Any, before: dict[str, Any]) -> Step:
+        if "found" in before:
+            return f"own {show(path)} {json.dumps(value)}, already there", lambda doc: doc
+        if "replaced" in before:
+            return f"replace {show(path)} {json.dumps(before['replaced'])} with {json.dumps(value)}", lambda doc: put(doc, path, value)
+        return f"add {show(path)} {json.dumps(value)}", lambda doc: put(doc, path, value)
+
+    def intact(leaf: dict[str, Any]) -> bool:
+        return holds(document, tuple(leaf["path"]), leaf["value"])
+
+    def conflict(index: int, leaf: dict[str, Any]) -> Change:
+        detail = f"conflict in {tilde(target.output)}: {show(tuple(leaf['path']))} no longer holds {short(leaf['value'])}"
+        return Change(f"conflict  {tilde(target.output)}: {show(tuple(leaf['path']))} no longer holds {json.dumps(leaf['value'])}"
+                      " · fix: edit the fragment or the output", (4, f"{tilde(target.output)}\0{index:06d}"), None,
+                      fail(detail, "edit the fragment or the output"), conflict=True)
+
+    conflicts = [conflict(index, leaf) for index, leaf in enumerate(record["leaves"]) if not intact(leaf)]
+    dropped = [leaf for leaf in record["leaves"] if not still_managed(leaf) and intact(leaf)]
+    def fragment_value(leaf: dict[str, Any]) -> Any:
+        return next(value for path, value in wanted if path == tuple(leaf["path"]))
+
+    def changed(leaf: dict[str, Any]) -> bool:
+        return leaf["path"][-1] != "[]" and intact(leaf) and not same(fragment_value(leaf), leaf["value"])
+
+    def renewed(leaf: dict[str, Any]) -> dict[str, Any]:
+        if not changed(leaf):
+            return leaf
+        before = {"replaced": leaf["value"]} if "found" in leaf["prior"] else leaf["prior"]
+        return {**leaf, "value": fragment_value(leaf), "prior": before}
+
+    def change(leaf: dict[str, Any]) -> Step:
+        path, value = tuple(leaf["path"]), fragment_value(leaf)
+        return f"change {show(path)} {json.dumps(leaf['value'])} to {json.dumps(value)}", lambda doc: put(doc, path, value)
+
+    kept = [leaf for leaf in record["leaves"] if still_managed(leaf)]
+    recorded = [(tuple(leaf["path"]), leaf["value"]) for leaf in record["leaves"]]
+    new = [(path, value, prior(path, value)) for path, value in wanted
+           if not any(matches(path, value, other_path, other) for other_path, other in recorded)]
+    steps = [*(release(leaf) for leaf in dropped), *(change(leaf) for leaf in kept if changed(leaf)), *(apply_new(*leaf) for leaf in new)]
+    if not steps:
+        return conflicts, []
+    made = [prefix for path, _, before in new if "found" not in before
+            for prefix in (path[:size] for size in range(1, len(path))) if lookup(document, prefix) is MISSING]
+    created = list(dict.fromkeys([*(tuple([entry] if isinstance(entry, str) else entry) for entry in record.get("created", [])), *made]))
+
+    def tidy(doc: Any, container: tuple[str, ...]) -> Any:
+        return cut(doc, container, None) if lookup(doc, container) in ({}, []) else doc
+
+    updated = reduce(tidy, sorted(created, key=len, reverse=True), reduce(lambda doc, step: step[1](doc), steps, document))
+    written = {**record, "created": [list(c) for c in created if lookup(updated, c) is not MISSING], "leaves": [*map(renewed, kept), *({"path": list(path), "value": value, "prior": before} for path, value, before in new)]}
+    changes = [
+        Change(f"config  {tilde(target.output)}: {line}", (3, f"{tilde(target.output)}\0{index:06d}"), None,
+               stale(f"{tilde(target.output)}: {line}"))
+        for index, (line, _) in enumerate(steps)
+    ]
+    return [*changes, *conflicts], [lambda: write_json(target.output, updated), lambda: write_json(target.record, written)]
+
+
+def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
+    skills = find_skills(loadout, find_sets(loadout))
+    links = link_changes(link_targets(loadout, skills))
+    configs = [config_plan(target) for target in config_targets(loadout, skills)]
+    changes = [*links, *(change for found, _ in configs for change in found)]
+    acts = [*(change.act for change in links if change.act), *(act for _, writes in configs for act in writes)]
+    return sorted(changes, key=lambda change: change.order), acts
+
+
+def plan_report(loadout: Loadout, apply: bool) -> int:
+    changes, acts = plan(loadout)
+    collisions = sum(change.collision for change in changes)
+    conflicts = sum(change.conflict for change in changes)
+    counted = len(changes) - collisions - conflicts
+    for change in changes:
+        print(change.line)
+    applying = apply and not collisions
+    for act in acts if applying else []:
+        act()
+    count = lambda n, noun: f"{n} {noun}{'' if n == 1 else 's'}"
+    head = count(counted, "change") if counted and (applying or not apply) else ("nothing" if apply else "nothing to do")
+    tail = "".join(f", {count(n, noun)}" for n, noun in ((collisions, "collision"), (conflicts, "conflict")) if n)
+    print(f"{'Applied' if apply else 'Plan'}: {head}{tail}")
+    return 1 if collisions else 0
+
+
 LABELS = {"fail": "FAIL", "warn": "warn", "skip": "skip"}
 
 
@@ -801,6 +985,8 @@ def main(argv: list[str]) -> int:
     loadout, loadout_problems = read_loadout()
     if "--drift" in argv and loadout is not None:
         return drift_report(loadout)
+    if ("--plan" in argv or "--apply" in argv) and loadout is not None:
+        return plan_report(loadout, apply="--apply" in argv)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]
     rest = ["External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
     if loadout is None:

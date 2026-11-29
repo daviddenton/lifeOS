@@ -178,7 +178,7 @@ def problems(lines: list[str]) -> list[str]:
 def test_a_sound_machine_passes_every_check(machine: Machine) -> None:
     code, lines = machine.run()
     assert (code, lines) == (0, [
-        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP",
+        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])
 
@@ -197,7 +197,7 @@ def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> Non
     assert "FAIL  Loadout: ~/.lifeOS/loadout.md: layers must be a list of URLs starting with lifeOS · fix: fix the file" in lines
     assert [line for line in lines if line.startswith("skip")] == [
         f"skip  {name}: needs a sound Loadout"
-        for name in ("External Sets", "Skills", "MCP", "Projects", "Freshness", "Retention", "Wiring")
+        for name in ("External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
     ]
 
 
@@ -367,6 +367,16 @@ def test_drift_reads_only_the_wired_agents(machine: Machine) -> None:
     ])
 
 
+def test_a_fragment_that_does_not_parse_stops_a_sources_only_run(machine: Machine) -> None:
+    machine.write(".lifeOS/layers/lifeOS/config/claude-settings.json", '{"permissions": {"allow": ["Bash(ls:*)",]}}')
+    code, lines = machine.run("--sources")
+    failures = [line for line in lines if line.startswith("FAIL")]
+    assert code == 1
+    assert len(failures) == 1
+    assert failures[0].startswith("FAIL  Config: ~/.lifeOS/layers/lifeOS/config/claude-settings.json does not parse (")
+    assert failures[0].endswith(" · fix: fix the file")
+
+
 def test_a_collision_stops_a_sources_only_run(machine: Machine) -> None:
     unmanaged_collision(machine)
     code, lines = machine.run("--sources")
@@ -429,6 +439,6 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
     ])
     machine.write(".lifeOS/projects/demo/activity/2026/2026-10-02--ann--box.md", "---\ntitle: x\n---\n")
     assert machine.run() == (0, [
-        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP",
+        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])

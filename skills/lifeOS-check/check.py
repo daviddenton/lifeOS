@@ -642,6 +642,13 @@ def fragments(loadout: Loadout, name: str) -> tuple[list[Any], list[Finding]]:
     return [data for data, _ in loaded if data is not MISSING], [fail(error, "fix the file") for _, error in loaded if error]
 
 
+AGENT_FRAGMENTS = ("claude-settings.json", "opencode.json")
+
+
+def fragment_findings(loadout: Loadout) -> list[Finding]:
+    return [finding for name in AGENT_FRAGMENTS for finding in fragments(loadout, name)[1]]
+
+
 def claude_server(entry: dict[str, Any]) -> dict[str, Any]:
     if "command" in entry:
         return {"type": "stdio", **{key: entry[key] for key in ("command", "args", "env") if key in entry}}
@@ -656,9 +663,9 @@ def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
-    settings, settings_errors = fragments(loadout, "claude-settings.json")
-    servers_list, server_errors = fragments(loadout, "mcp.json")
-    opencode, opencode_errors = fragments(loadout, "opencode.json")
+    settings = fragments(loadout, "claude-settings.json")[0]
+    servers_list = fragments(loadout, "mcp.json")[0]
+    opencode = fragments(loadout, "opencode.json")[0]
     servers = reduce(merge, servers_list, {})
     commands = {
         skill.name: {
@@ -683,7 +690,6 @@ def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
         HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json", merge(reduce(merge, opencode, {}), generated)
     )
     return [
-        *settings_errors, *server_errors, *opencode_errors,
         *(claude if "claude" in loadout.agents else []),
         *(opencode_out if "opencode" in loadout.agents else []),
     ]
@@ -773,7 +779,7 @@ def main(argv: list[str]) -> int:
     if "--drift" in argv and loadout is not None:
         return drift_report(loadout)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]
-    rest = ["External Sets", "Skills", "MCP", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
+    rest = ["External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
     if loadout is None:
         return report(head + [(name, [Finding("skip", "needs a sound Loadout")]) for name in rest])
     sets = find_sets(loadout)
@@ -789,6 +795,7 @@ def main(argv: list[str]) -> int:
         ("External Sets", external_findings(sets)),
         ("Skills", skill_findings(skills, sets)),
         ("MCP", mcp_findings(loadout)),
+        ("Config", fragment_findings(loadout)),
         ("Projects", project_problems),
         ("Freshness", freshness_findings(loadout)),
         ("Retention", retention_findings(loadout, projects)),

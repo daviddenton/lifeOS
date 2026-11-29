@@ -110,7 +110,7 @@ curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.s
 You'll need git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew install uv`), and Claude Code, opencode or both.
 
 1. **Host tackOS.** Put tackOS in a GitHub repo you can push to, such as your own copy called `tackOS`. The Retro and your own edits push to it.
-2. **Make a token.** Create a GitHub fine-grained token, owned by the account that holds your tackOS repos, with access to those repos only (`tackOS`, your other layers and your `tackOS-project-*` repos) and Contents read and write. Add each new tackOS repo to the token when you create it.
+2. **Make a token.** Create a GitHub fine-grained token, owned by the account that holds your tackOS repos, with access to those repos only (`tackOS`, your other layers and your `tackOS-project-*` repos) and Contents read and write. Add each new tackOS repo to the token when you create it. If your repos sit under more than one owner, such as your own account and your company's organisation, a fine-grained token won't reach them all, because each one belongs to a single owner. Use a classic token with the `repo` scope instead. Bear in mind it reaches every repo your account can, so it's a bigger key to lose.
 3. **Clone tackOS.** Git asks for a username (anything will do) and a password (the token), and stores the token in `~/.tackOS/credentials`:
    ```
    git -c credential.helper= -c credential.helper='store --file ~/.tackOS/credentials' \

@@ -111,7 +111,7 @@ The machine's name is the output of `scutil --get LocalHostName 2>/dev/null || h
 
 ### Credentials
 
-tackOS repos are reached over https with one GitHub fine-grained token per machine: owner is the account that holds them, access to the tackOS repos only (`tackOS`, the other layers, `tackOS-project-*`), permission Contents read and write. Each new tackOS repo must be added to the token. It lives in `~/.tackOS/credentials`, read by git's built-in `store` helper and configured per repo, so global git config and development repos are untouched. The empty `credential.helper` entry clears any system helper (such as `osxkeychain`) so the token is stored nowhere else.
+tackOS repos are reached over https with one GitHub fine-grained token per machine: owner is the account that holds them, access to the tackOS repos only (`tackOS`, the other layers, `tackOS-project-*`), permission Contents read and write. Each new tackOS repo must be added to the token. A fine-grained token has one owner, so it cannot reach a Loadout with repos under more than one owner (a user and an organisation, for example). For that Loadout, use a classic token with the `repo` scope. It reaches every repo that the account can reach. It lives in `~/.tackOS/credentials`, read by git's built-in `store` helper and configured per repo, so global git config and development repos are untouched. The empty `credential.helper` entry clears any system helper (such as `osxkeychain`) so the token is stored nowhere else.
 
 The owner's first clone stores it (git asks for a username, which can be anything, and a password, which is the token):
 

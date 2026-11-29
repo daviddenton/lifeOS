@@ -54,7 +54,7 @@ class Machine:
         path.write_text(LOGGING_TOOL.replace("NAME", name))
         path.chmod(0o755)
 
-    def run(self, answers: str = "") -> subprocess.CompletedProcess[str]:
+    def run(self, answers: str = "", args: tuple[str, ...] = (OWNER,)) -> subprocess.CompletedProcess[str]:
         env = {
             "HOME": str(self.home),
             "PATH": f"{self.bin}:/usr/bin:/bin",
@@ -63,7 +63,7 @@ class Machine:
             "GIT_CONFIG_VALUE_0": "https://github.com/",
         }
         # No controlling terminal, so the script reads the answers from stdin.
-        return subprocess.run(["bash", str(SCRIPT), OWNER], env=env, input=answers, start_new_session=True,
+        return subprocess.run(["bash", str(SCRIPT), *args], env=env, input=answers, start_new_session=True,
                               capture_output=True, text=True, timeout=60)
 
 
@@ -105,6 +105,15 @@ def test_a_blank_machine_ends_in_claude_running_sync_from_the_tackOS_clone(machi
     assert stat.S_IMODE(machine.credentials.stat().st_mode) == 0o600
     assert (machine.clone / "README.md").read_text() == "tackOS\n"
     assert helpers(machine) == ["", "store --file ~/.tackOS/credentials"]
+    assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
+
+
+def test_with_no_owner_given_it_asks_for_one(machine: Machine) -> None:
+    result = machine.run(f"{OWNER}\n{FIRST_ANSWERS}", args=())
+
+    assert result.returncode == 0, result.stderr
+    assert machine.credentials.read_text() == f"https://{OWNER}:secret@github.com\n"
+    assert (machine.clone / "README.md").read_text() == "tackOS\n"
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
 
 

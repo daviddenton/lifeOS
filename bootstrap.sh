@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Takes a blank machine to Claude Code running /tackOS-sync: the tools, the token, the Loadout, the tackOS clone.
 # Run it with: curl -fsSL https://raw.githubusercontent.com/<owner>/tackOS/main/bootstrap.sh | bash -s -- <owner>
+# Without <owner>, it asks for the GitHub account that holds your tackOS repos.
 # Safe to run again: each step that is already done is skipped.
 set -euo pipefail
 
@@ -79,9 +80,11 @@ clone_tackOS() {
 }
 
 main() {
-  local owner=${1:?usage: bootstrap.sh <github-owner>}
+  local owner=${1:-}
   # Piped in through curl, stdin is the script: read the answers and run the agent from the terminal.
   if [[ ! -t 0 ]] && (: </dev/tty) 2>/dev/null; then exec </dev/tty; fi
+  [[ -n "$owner" ]] || read -rp "GitHub account that holds your tackOS repos: " owner || true
+  [[ -n "$owner" ]] || { echo "usage: bootstrap.sh <github-owner>" >&2; exit 1; }
   install_tools
   # Claude Code's installer puts it here, and a new shell would find it on PATH.
   PATH="$HOME/.local/bin:$PATH"

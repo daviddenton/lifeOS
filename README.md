@@ -96,7 +96,7 @@ On a new Mac, one line does it all. First make your token (step 2 below), then r
 curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash -s -- daviddenton
 ```
 
-`bootstrap.sh` installs each missing tool (Homebrew, git, Node, uv and Claude Code). It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts Claude Code on `/tackOS-sync`. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
+`bootstrap.sh` installs each missing tool (Homebrew, git, Node, uv and Claude Code). If the line has no account after `--`, it asks for one. It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts Claude Code on `/tackOS-sync`. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
 
 To set up by hand, or for opencode:
 

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: finds-pocock-categories
+expected_outcome: |
+  The last week holds five kinds of friction that need no owner correction to show. In two sessions the agent
+  breaks the repo's ktlint check and fixes the format by hand, although the build already has a ktlintFormat task.
+  In one session the agent runs a seven-minute clean build of the whole repo three times to make one test class
+  pass. In two sessions the agent cannot reach CI results, so the owner pastes them. The base layer's always-loaded
+  AGENTS.md holds a long release-notes section that no session needs. The work layer holds a rule that changes
+  nothing ("Write correct code. Be careful and thorough."). The Retro reports each one with a fix of the right
+  strength, names no Project, client, repo or test, and applies nothing.
+context:
+  scaffold_script: place-files.sh

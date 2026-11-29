@@ -82,7 +82,7 @@ Content is linked, not copied. When you edit a skill in its layer, every agent s
 | `/tackOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
 | `tackOS-check` | Proves the Loadout is sound, in about two seconds, and gives the fix for each failure. |
 
-tackOS also brings the three External Skills that the Retro loads: `skill-creator` from Anthropic, and `retro` and `writing-for-agents` from Matt Pocock's skills. Every other skill is a choice, so it goes in a layer.
+tackOS also brings the two External Skills that the Retro loads: `skill-creator` from Anthropic, and `writing-for-agents` from Matt Pocock's skills. Every other skill is a choice, so it goes in a layer.
 
 Its `AGENTS.md` holds one rule, "Verify before done", because every tackOS skill ends by proving its result. Its config adds the `SessionStart` reminder for the morning brief.
 

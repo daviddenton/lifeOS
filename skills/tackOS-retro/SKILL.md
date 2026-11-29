@@ -29,12 +29,12 @@ Read user messages, assistant text, tool calls (each call's tool name and input)
 - **Correction:** the owner says "no", "don't", "I said", undoes something, or redirects.
 - **Repetition:** the owner gives the same instruction in more than one session.
 - **Misfire:** a skill that should have triggered and didn't, or one that triggered and shouldn't have.
-- **Bad rule:** a layer rule that the agent ignored, or that steered it wrong.
+- **Bad rule:** a layer rule that the agent ignored, or that steered it wrong. Also read each layer's `AGENTS.md`, since every session loads it: a rule that changes nothing the agent does is a Bad rule, and so is guidance that only some tasks need, which belongs in a skill.
 - **Detour:** a long search for something a context pointer would have found at once.
 
 Note each signal with its sessions and a one-line paraphrase.
 
-Done when every collected session has been read, and every signal seen in two or more sessions, or once with clear cost, is on the list.
+Done when every collected session and every layer's `AGENTS.md` has been read, and every signal seen in two or more sessions, or once with clear cost, is on the list.
 
 ### 4. Read the harness for drift
 

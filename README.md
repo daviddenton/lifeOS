@@ -4,6 +4,8 @@ tackOS is a portable agent setup for Claude Code and opencode. It stacks layers 
 
 tackOS is the machinery only: it holds no one's choices. Your ways of working go in your own **Base Layer**, and you add other layers and Projects when you need them. Vocabulary: [GLOSSARY.md](GLOSSARY.md).
 
+For a short tour of the problem, the solution and the commands, open [docs/tackOS.html](docs/tackOS.html) in a browser. It is a slide deck: move through it with the arrow keys.
+
 ## How it fits together
 
 ### OS Layers
@@ -195,7 +197,7 @@ Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. This is the only worki
 
 The Retro does the same from your sessions: it proposes edits, and it commits and pushes each one you approve.
 
-If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`.
+If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. If you add, remove or rename a tackOS skill, or change what one does, update the tour in `docs/tackOS.html` to match.
 
 ## Naming standard
 

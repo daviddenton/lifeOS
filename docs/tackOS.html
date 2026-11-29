@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tackOS Tour</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one 16:9 slide at a time on a wide screen, scaled with container units;
+   below 761px wide or 461px tall, every slide stacks into one scrolling page.
+   Each layer of the stack keeps one hue (l1 tackOS … l5 Local) on every slide. */
+:root {
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --sunk: #e4e9f1;
+  --ink: #121a27;
+  --muted: #536077;
+  --line: #cdd5e1;
+  --accent: #2b44c6;
+  --accent-ink: #ffffff;
+  --warn: #b0431f;
+  --warn-bg: #f8e5dc;
+  --l1: #2b44c6; --l1-bg: #e2e7fb;
+  --l2: #0f7d6c; --l2-bg: #dbf0eb;
+  --l3: #a1660f; --l3-bg: #f5e9d4;
+  --l4: #7146ba; --l4-bg: #ebe3f7;
+  --l5: #616b7e; --l5-bg: #e5e8ee;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131b; --surface: #161e2a; --sunk: #1e2836; --ink: #e6ebf2; --muted: #9aa6b9; --line: #2c3748;
+    --accent: #8fa1ff; --accent-ink: #0e131b; --warn: #f19b79; --warn-bg: #3b231b;
+    --l1: #8fa1ff; --l1-bg: #1f2950;
+    --l2: #55cdb9; --l2-bg: #143a35;
+    --l3: #e2ae5c; --l3-bg: #3a2d17;
+    --l4: #b89bf0; --l4-bg: #2c2244;
+    --l5: #a4acba; --l5-bg: #252c37;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131b; --surface: #161e2a; --sunk: #1e2836; --ink: #e6ebf2; --muted: #9aa6b9; --line: #2c3748;
+  --accent: #8fa1ff; --accent-ink: #0e131b; --warn: #f19b79; --warn-bg: #3b231b;
+  --l1: #8fa1ff; --l1-bg: #1f2950;
+  --l2: #55cdb9; --l2-bg: #143a35;
+  --l3: #e2ae5c; --l3-bg: #3a2d17;
+  --l4: #b89bf0; --l4-bg: #2c2244;
+  --l5: #a4acba; --l5-bg: #252c37;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px;
+  /* Type scale for the stacked page; deck mode replaces it with container units. */
+  --fs-xs: .74rem; --fs-s: .88rem; --fs-b: 1rem; --fs-m: 1.15rem; --fs-h: 1.7rem; --fs-hero: 3.4rem;
+  --pad-y: 22px; --pad-x: 20px; --gap: 14px; --r: 10px;
+}
+h1, h2, h3, p, ul, ol, pre { margin: 0; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: .92em; }
+
+/* ---------- deck shell ---------- */
+.deck { display: flex; flex-direction: column; gap: 16px; max-width: 760px; margin-inline: auto; }
+.nav { display: none; }
+.slide {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--pad-y) var(--pad-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+.slide > * { min-width: 0; }
+.meta {
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap);
+  font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+.meta b { color: var(--accent); font-weight: 500; }
+h2 {
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-h);
+  line-height: 1.04; letter-spacing: -.02em; text-wrap: balance;
+}
+.lead { font-size: var(--fs-b); color: var(--muted); max-width: 62ch; text-wrap: pretty; }
+.body { flex: 1; display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+.note { font-size: var(--fs-s); color: var(--muted); }
+.note strong { color: var(--ink); font-weight: 600; }
+.cols { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+.cols > * { min-width: 0; }
+h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m); line-height: 1.15; letter-spacing: -.01em; }
+.card p, .card li { font-size: var(--fs-s); }
+.card { display: flex; flex-direction: column; gap: calc(var(--gap) * .4); }
+.code {
+  font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.55;
+  background: var(--sunk); border-radius: calc(var(--r) * .7);
+  padding: calc(var(--gap) * .8) var(--gap);
+  white-space: pre; overflow-x: auto; color: var(--ink);
+}
+.code .c { color: var(--muted); }
+.code .k { color: var(--accent); }
+.chip {
+  display: inline-block; font-family: var(--font-mono); font-size: var(--fs-xs);
+  padding: .1em .55em; border-radius: 99px; white-space: nowrap;
+  background: var(--sunk); color: var(--muted);
+}
+
+/* ---------- title ---------- */
+.title { justify-content: space-between; }
+.title .cols { align-items: center; flex: 1; }
+.title h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: var(--fs-hero);
+  letter-spacing: -.045em; line-height: .9;
+}
+.title h1 span { color: var(--accent); }
+.title .tagline { font-family: var(--font-display); font-weight: 500; font-size: var(--fs-m); line-height: 1.25; max-width: 26ch; text-wrap: balance; }
+.title .copy { display: flex; flex-direction: column; gap: calc(var(--gap) * 1.2); }
+.stack-art { width: 100%; max-width: 520px; height: auto; justify-self: center; }
+.stack-art text { font-family: var(--font-mono); font-size: 15px; }
+.hint { display: none; font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
+.hint kbd { font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 .35em; background: var(--sunk); }
+
+/* layer hues, shared by the art, the stack and the Loadout */
+.h1c { --hue: var(--l1); --hue-bg: var(--l1-bg); }
+.h2c { --hue: var(--l2); --hue-bg: var(--l2-bg); }
+.h3c { --hue: var(--l3); --hue-bg: var(--l3-bg); }
+.h4c { --hue: var(--l4); --hue-bg: var(--l4-bg); }
+.h5c { --hue: var(--l5); --hue-bg: var(--l5-bg); }
+.sheet-top { fill: var(--hue-bg); stroke: var(--hue); stroke-width: 1.5; }
+.sheet-edge { fill: var(--hue); }
+.sheet-label { fill: var(--hue); }
+.sheet-tick { stroke: var(--hue); stroke-width: 1; stroke-dasharray: 2 3; }
+.pin-shaft { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.pin-head { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
+.pin-hole { fill: var(--ink); opacity: .55; }
+
+/* ---------- problem: machines ---------- */
+.machines { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+.machine { border: 1px solid var(--line); border-radius: calc(var(--r) * .7); padding: calc(var(--gap) * .8); display: flex; flex-direction: column; gap: calc(var(--gap) * .45); min-width: 0; }
+.machine h3 { font-size: var(--fs-b); display: flex; justify-content: space-between; gap: .5em; }
+.machine h3 span { font-family: var(--font-mono); font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
+.machine .agents { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--accent); margin-top: -.3em; }
+.copyrow { display: flex; justify-content: space-between; align-items: center; gap: .6em; font-size: var(--fs-xs); border-top: 1px dashed var(--line); padding-top: calc(var(--gap) * .45); }
+.copyrow code { overflow-wrap: anywhere; font-size: 1em; }
+.chip.cur { background: var(--l1-bg); color: var(--l1); }
+.chip.old { background: var(--warn-bg); color: var(--warn); }
+
+.issues { display: grid; gap: calc(var(--gap) * 1.2) calc(var(--gap) * 2); grid-template-columns: 1fr; }
+.issue { display: grid; grid-template-columns: auto 1fr; gap: .2em var(--gap); align-items: baseline; }
+.issue .tag { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--warn); grid-row: 1; }
+.issue h3 { grid-column: 2; grid-row: 1; }
+.issue p { grid-column: 2; grid-row: 2; font-size: var(--fs-s); color: var(--muted); }
+
+/* ---------- idea ---------- */
+.pillars { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+.pillar { border-top: 3px solid var(--accent); padding-top: calc(var(--gap) * .7); display: flex; flex-direction: column; gap: calc(var(--gap) * .4); }
+.pillar h3 { font-size: calc(var(--fs-m) * 1.2); }
+.pillar p { font-size: var(--fs-s); color: var(--muted); }
+.strip { background: var(--sunk); border-radius: calc(var(--r) * .7); padding: calc(var(--gap) * .8) var(--gap); font-size: var(--fs-s); }
+.strip strong { font-weight: 600; }
+
+/* ---------- layer stack ---------- */
+.stack { display: flex; flex-direction: column; gap: calc(var(--gap) * .45); }
+.layer {
+  display: grid; grid-template-columns: 1fr; gap: .15em calc(var(--gap) * .9);
+  background: var(--hue-bg); border: 1px solid var(--hue); border-radius: calc(var(--r) * .55);
+  padding: calc(var(--gap) * .5) calc(var(--gap) * .8);
+  margin-left: calc(var(--step, 0) * var(--indent, 0px));
+}
+.layer .name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-b); color: var(--hue); }
+.layer .what { font-size: var(--fs-s); }
+.layer .repo { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
+.layer.local { border-style: dashed; }
+
+/* ---------- tables ---------- */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: var(--fs-s); }
+th, td { text-align: left; vertical-align: top; padding: calc(var(--gap) * .42) calc(var(--gap) * .6); border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-mono); font-weight: 500; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+td code { font-size: .9em; overflow-wrap: anywhere; }
+td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); margin-top: .15em; }
+.wiring td:first-child { font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
+.wiring td:nth-child(2) code { color: var(--accent); }
+
+/* ---------- loop ---------- */
+.loop { display: grid; gap: var(--gap); grid-template-columns: 1fr; counter-reset: step; }
+.step { border: 1px solid var(--line); border-radius: calc(var(--r) * .7); padding: calc(var(--gap) * .8); display: flex; flex-direction: column; gap: calc(var(--gap) * .4); position: relative; }
+.step .n { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--accent); }
+.step code { font-size: var(--fs-xs); color: var(--accent); }
+.step p { font-size: var(--fs-s); color: var(--muted); }
+.return { display: flex; align-items: center; gap: var(--gap); font-size: var(--fs-s); }
+.return svg { flex: none; width: 2.2em; height: 2.2em; }
+.return svg path { stroke: var(--accent); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- commands ---------- */
+.cmds { display: grid; gap: calc(var(--gap) * .9); grid-template-columns: 1fr; }
+.cmd { border: 1px solid var(--line); border-radius: calc(var(--r) * .7); padding: calc(var(--gap) * .8) var(--gap); display: flex; flex-direction: column; gap: calc(var(--gap) * .4); }
+.cmd header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4em .8em; }
+.cmd .name { font-family: var(--font-mono); font-weight: 500; font-size: var(--fs-m); color: var(--ink); }
+.cmd p { font-size: var(--fs-s); color: var(--muted); }
+.chip.type { background: var(--l1-bg); color: var(--l1); }
+.chip.auto { background: var(--l2-bg); color: var(--l2); }
+.chip.ask { background: var(--l4-bg); color: var(--l4); }
+.chip.shell { background: var(--l3-bg); color: var(--l3); }
+
+/* ---------- grow ---------- */
+.tiles { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+.tile { display: flex; flex-direction: column; gap: calc(var(--gap) * .3); padding-top: calc(var(--gap) * .6); border-top: 1px solid var(--line); }
+.tile p { font-size: var(--fs-s); color: var(--muted); }
+
+/* ---------- start ---------- */
+.cmdline { display: flex; gap: calc(var(--gap) * .6); align-items: stretch; }
+.cmdline .code { flex: 1; font-size: var(--fs-xs); }
+.copy-btn {
+  font: inherit; font-size: var(--fs-xs); font-family: var(--font-mono);
+  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: calc(var(--r) * .7);
+  padding: 0 1.1em; cursor: pointer;
+}
+.steps { display: flex; flex-direction: column; gap: calc(var(--gap) * .55); padding-left: 1.3em; font-size: var(--fs-b); }
+.links { display: flex; flex-wrap: wrap; gap: .5em 1.6em; font-size: var(--fs-s); }
+
+/* ---------- wide screen: one slide at a time ---------- */
+@media (min-width: 761px) and (min-height: 461px) {
+  html, body { height: 100%; }
+  body {
+    overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  }
+  .deck {
+    display: block; position: relative; max-width: none; margin: 0;
+    width: min(100%, calc((100dvh - 92px) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    --fs-xs: 1.08cqw; --fs-s: 1.38cqw; --fs-b: 1.62cqw; --fs-m: 1.95cqw; --fs-h: 3.5cqw; --fs-hero: 10cqw;
+    --pad-y: 3.2cqw; --pad-x: 4.2cqw; --gap: 1.7cqw; --r: 1cqw;
+    --indent: 3.2cqw;
+  }
+  .slide { position: absolute; inset: 0; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 40px -18px rgb(20 30 60 / .35); }
+  .slide:not(.is-current) { display: none; }
+  td code { white-space: nowrap; overflow-wrap: normal; }
+  .hint { display: block; }
+  .slide.roomy { --fs-xs: 1.22cqw; --fs-s: 1.62cqw; --fs-b: 1.85cqw; --fs-m: 2.25cqw; --gap: 2cqw; }
+  .cols { grid-template-columns: 1fr 1fr; }
+  .title .cols { grid-template-columns: 1.05fr 1fr; }
+  .cols.wide-left { grid-template-columns: 1.25fr 1fr; }
+  .machines { grid-template-columns: repeat(3, 1fr); }
+  .issues { grid-template-columns: 1fr 1fr; }
+  .pillars { grid-template-columns: repeat(3, 1fr); }
+  .layer { grid-template-columns: 9.5em 1fr auto; align-items: baseline; }
+  .loop { grid-template-columns: repeat(4, 1fr); }
+  .step:not(:last-child)::after {
+    content: "→"; position: absolute; right: calc(var(--gap) * -.82); top: 50%; transform: translate(50%, -50%);
+    color: var(--accent); font-size: var(--fs-m); background: var(--surface); line-height: 1; padding: .1em 0;
+  }
+  .cmds { grid-template-columns: 1fr 1fr; }
+  .tiles { grid-template-columns: repeat(3, 1fr); }
+  .nav {
+    display: flex; align-items: center; gap: 14px;
+    width: min(100%, calc((100dvh - 92px) * 16 / 9));
+    font-family: var(--font-mono); font-size: 13px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav button {
+    font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 14px; cursor: pointer;
+  }
+  .nav button:disabled { opacity: .4; cursor: default; }
+  .nav .bar { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .nav .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+  .nav .keys { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav .bar i { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<main class="deck" id="deck" aria-label="tackOS tour">
+
+<!-- 1 · title -->
+<section class="slide title is-current" id="slide-1" aria-label="Slide 1: tackOS">
+  <div class="meta"><span><b>tackOS</b> · a tour</span><span>01 / 14</span></div>
+  <div class="cols">
+    <div class="copy">
+      <h1>tack<span>OS</span></h1>
+      <p class="tagline">One agent setup, pinned together from layers, on every machine you use.</p>
+      <p class="lead">Your rules and skills for Claude Code and opencode live in git. They stack in layers. Each agent is wired to them in the same way. A daily loop records your work and tells you where you left it.</p>
+    </div>
+    <svg class="stack-art" viewBox="0 0 520 380" role="img" aria-label="Five layers stacked and pinned together: tackOS at the bottom, then base, work, machine and local at the top">
+      <g class="h1c">
+        <path class="sheet-edge" d="M40 300 L190 360 L340 300 L340 307 L190 367 L40 307 Z"/>
+        <path class="sheet-top" d="M40 300 L190 240 L340 300 L190 360 Z"/>
+        <line class="sheet-tick" x1="346" y1="300" x2="404" y2="300"/>
+        <text class="sheet-label" x="410" y="305">tackOS</text>
+      </g>
+      <g class="h2c">
+        <path class="sheet-edge" d="M40 250 L190 310 L340 250 L340 257 L190 317 L40 257 Z"/>
+        <path class="sheet-top" d="M40 250 L190 190 L340 250 L190 310 Z"/>
+        <line class="sheet-tick" x1="346" y1="250" x2="404" y2="250"/>
+        <text class="sheet-label" x="410" y="255">base</text>
+      </g>
+      <g class="h3c">
+        <path class="sheet-edge" d="M40 200 L190 260 L340 200 L340 207 L190 267 L40 207 Z"/>
+        <path class="sheet-top" d="M40 200 L190 140 L340 200 L190 260 Z"/>
+        <line class="sheet-tick" x1="346" y1="200" x2="404" y2="200"/>
+        <text class="sheet-label" x="410" y="205">work</text>
+      </g>
+      <g class="h4c">
+        <path class="sheet-edge" d="M40 150 L190 210 L340 150 L340 157 L190 217 L40 157 Z"/>
+        <path class="sheet-top" d="M40 150 L190 90 L340 150 L190 210 Z"/>
+        <line class="sheet-tick" x1="346" y1="150" x2="404" y2="150"/>
+        <text class="sheet-label" x="410" y="155">machine</text>
+      </g>
+      <g class="h5c">
+        <path class="sheet-edge" d="M40 100 L190 160 L340 100 L340 107 L190 167 L40 107 Z"/>
+        <path class="sheet-top" d="M40 100 L190 40 L340 100 L190 160 Z" stroke-dasharray="6 4"/>
+        <line class="sheet-tick" x1="346" y1="100" x2="404" y2="100"/>
+        <text class="sheet-label" x="410" y="105">local</text>
+      </g>
+      <ellipse class="pin-hole" cx="190" cy="100" rx="5" ry="2.5"/>
+      <line class="pin-shaft" x1="190" y1="14" x2="190" y2="100"/>
+      <circle class="pin-head" cx="190" cy="14" r="11"/>
+    </svg>
+  </div>
+  <p class="hint">Press <kbd>→</kbd> or <kbd>Space</kbd> for the next slide.</p>
+</section>
+
+<!-- 2 · problem -->
+<section class="slide" id="slide-2" aria-label="Slide 2: One setup, copied everywhere">
+  <div class="meta"><span><b>The problem</b></span><span>02 / 14</span></div>
+  <h2>One setup, copied everywhere</h2>
+  <p class="lead">You use Claude Code on some machines and opencode on others. Each machine has many checkouts. The setup that guides your agents ends up in all of them, and each copy changes on its own.</p>
+  <div class="body">
+    <div class="machines">
+      <div class="machine">
+        <h3>Laptop <span>4 copies</span></h3>
+        <p class="agents">Claude Code</p>
+        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
+        <div class="copyrow"><code>api/CLAUDE.md</code><span class="chip old">prose rule v3</span></div>
+        <div class="copyrow"><code>web/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
+        <div class="copyrow"><code>~/.claude/settings.json</code><span class="chip old">12 permissions</span></div>
+      </div>
+      <div class="machine">
+        <h3>Desktop <span>4 copies</span></h3>
+        <p class="agents">opencode</p>
+        <div class="copyrow"><code>~/.config/opencode/<wbr>AGENTS.md</code><span class="chip old">prose rule v3</span></div>
+        <div class="copyrow"><code>opencode.json</code><span class="chip old">2 of 5 MCP servers</span></div>
+        <div class="copyrow"><code>web/AGENTS.md</code><span class="chip old">prose rule v1</span></div>
+        <div class="copyrow"><code>~/.config/opencode/<wbr>skills/</code><span class="chip old">3 skills stale</span></div>
+      </div>
+      <div class="machine">
+        <h3>Client Mac <span>3 copies</span></h3>
+        <p class="agents">Claude Code</p>
+        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip old">prose rule v2</span></div>
+        <div class="copyrow"><code>client/CLAUDE.md</code><span class="chip old">client rule + v2</span></div>
+        <div class="copyrow"><code>~/.claude/skills/</code><span class="chip old">2 skills stale</span></div>
+      </div>
+    </div>
+    <p class="note"><strong>Eleven places hold parts of one setup, in two agents' formats.</strong> The same prose rule exists in four versions. The web repo keeps it twice, once for each agent. Nothing tells you which version is current.</p>
+  </div>
+</section>
+
+<!-- 3 · what goes wrong -->
+<section class="slide roomy" id="slide-3" aria-label="Slide 3: What goes wrong">
+  <div class="meta"><span><b>The problem</b></span><span>03 / 14</span></div>
+  <h2>What goes wrong</h2>
+  <div class="body">
+    <div class="issues">
+      <div class="issue"><span class="tag">drift</span><h3>Fixes do not travel</h3><p>You improve a rule on one machine. The other machines keep the old rule, and you find out only when an agent gets it wrong.</p></div>
+      <div class="issue"><span class="tag">format</span><h3>Two agents, two formats</h3><p>Claude Code and opencode keep rules, skills, settings and MCP servers in different files and shapes. You maintain each one by hand.</p></div>
+      <div class="issue"><span class="tag">scope</span><h3>Ownership is mixed</h3><p>Personal, team, client and machine settings share the same files. You cannot share one part without the rest.</p></div>
+      <div class="issue"><span class="tag">memory</span><h3>Context is lost</h3><p>Each morning, you rebuild from memory where you left each piece of work, across repos and machines.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · the idea -->
+<section class="slide roomy" id="slide-4" aria-label="Slide 4: The tackOS answer">
+  <div class="meta"><span><b>The solution</b></span><span>04 / 14</span></div>
+  <h2>The tackOS answer</h2>
+  <p class="lead">tackOS is a set of skills, a little config and one checking script, all in git. It changes where your setup lives and how each agent reaches it.</p>
+  <div class="body">
+    <div class="pillars">
+      <div class="pillar"><h3>In git</h3><p>Every rule, skill and config fragment lives in a git repo. Every machine pulls the same history, so a fix made once reaches every machine.</p></div>
+      <div class="pillar"><h3>In layers</h3><p>Each repo is a layer with one scope. Layers stack in a fixed order, from general to specific. When two layers set the same value, the later layer wins.</p></div>
+      <div class="pillar"><h3>Linked, not copied</h3><p>Sync links each agent to the checkouts, in that agent's own format. When you edit a skill in its layer, every agent sees the change at once.</p></div>
+    </div>
+    <p class="strip"><strong>And a daily loop.</strong> Each morning, Harvest records yesterday's work in each Project, and the brief tells you where you left it. The Retro turns friction from your sessions into proposed changes to your layers.</p>
+  </div>
+</section>
+
+<!-- 5 · the stack -->
+<section class="slide" id="slide-5" aria-label="Slide 5: Layers stack from general to specific">
+  <div class="meta"><span><b>How it works</b> · layers</span><span>05 / 14</span></div>
+  <h2>Layers stack from general to specific</h2>
+  <div class="body">
+    <div class="stack">
+      <div class="layer h1c" style="--step:0"><span class="name">tackOS</span><span class="what">The machinery. It holds no one's choices, and it is always first.</span><span class="repo">tackOS</span></div>
+      <div class="layer h2c" style="--step:1"><span class="name">Base Layer</span><span class="what">Your ways of working for every domain.</span><span class="repo">tackOS-layer-base</span></div>
+      <div class="layer h3c" style="--step:2"><span class="name">Area Layer</span><span class="what">One area, such as how you build software. Only on the machines that list it.</span><span class="repo">tackOS-layer-work</span></div>
+      <div class="layer h4c" style="--step:3"><span class="name">Machine Layer</span><span class="what">What is true of one machine only.</span><span class="repo">tackOS-layer-&lt;machine&gt;</span></div>
+      <div class="layer h5c local" style="--step:4"><span class="name">Local Layer</span><span class="what">A folder that is never pushed. The only place for a setting that names a repo, person or client.</span><span class="repo">local</span></div>
+    </div>
+    <div class="cols">
+      <p class="note"><strong>Order matters.</strong> When two layers set the same config value, the later layer wins. So the Machine Layer goes last of the pushed layers.</p>
+      <p class="note"><strong>Read-only layers.</strong> Mark a layer that you use but do not own as read-only. Sync wires it, but the Retro never proposes a change to it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · inside a layer -->
+<section class="slide" id="slide-6" aria-label="Slide 6: Inside a layer">
+  <div class="meta"><span><b>How it works</b> · layers</span><span>06 / 14</span></div>
+  <h2>Inside a layer</h2>
+  <p class="lead">A layer is a git repo, or for a Local Layer a folder. Each part is optional.</p>
+  <div class="body">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Path</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>AGENTS.md</code></td><td>The layer's rules. Every agent reads them in every session. Its first paragraph is the <strong>scope line</strong>: what the layer is for.</td></tr>
+          <tr><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td><strong>Personal Skills</strong> that you write and change yourself.</td></tr>
+          <tr><td><code>external/&lt;set&gt;/skills-lock.json</code></td><td>An <strong>External Set</strong>: skills from one upstream, pinned to a tag.</td></tr>
+          <tr><td><code>&lt;ruleset&gt;/skills/</code></td><td>A <strong>Ruleset</strong>: the skills for one technology, in a folder of its own.</td></tr>
+          <tr><td><code>config/claude-settings.json</code><br><code>config/opencode.json</code></td><td>Settings that sync merges into each agent's own config.</td></tr>
+          <tr><td><code>config/mcp.json</code></td><td>MCP servers, written once and installed into each agent in its own form.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><strong>Skill names are unique across all layers,</strong> because each agent sees every skill by name. The Retro reads each scope line to choose which layer a change goes to.</p>
+  </div>
+</section>
+
+<!-- 7 · the Loadout -->
+<section class="slide" id="slide-7" aria-label="Slide 7: The Loadout">
+  <div class="meta"><span><b>How it works</b> · the Loadout</span><span>07 / 14</span></div>
+  <h2>The Loadout: what one machine carries</h2>
+  <p class="lead">One file lists the machine's layers, its Projects and the agents to wire. Everything that tackOS owns lives under <code>~/.tackOS/</code>.</p>
+  <div class="body">
+    <div class="cols">
+      <div class="card">
+        <h3><code>~/.tackOS/</code></h3>
+<pre class="code">~/.tackOS/
+  loadout.md     <span class="c">this machine's Loadout</span>
+  credentials    <span class="c">one token for every tackOS repo</span>
+  layers/        <span class="c">one checkout per layer</span>
+    tackOS/  base/  work/  laptop/  local/
+  projects/      <span class="c">one folder per Project</span>
+    kettle/
+  applied/       <span class="c">what sync wrote into each agent</span></pre>
+      </div>
+      <div class="card">
+        <h3><code>loadout.md</code></h3>
+<pre class="code">---
+author: sam
+layers:                <span class="c"># later layers win</span>
+  - url: https://github.com/sam/tackOS
+  - url: https://github.com/sam/tackOS-layer-base
+  - url: https://github.com/sam/tackOS-layer-work
+  - url: https://github.com/sam/tackOS-layer-laptop
+  - folder: local      <span class="c"># never pushed</span>
+projects:
+  - url: https://github.com/sam/tackOS-project-kettle
+agents: [claude, opencode]
+---</pre>
+      </div>
+    </div>
+    <p class="note"><strong>Portable.</strong> <code>~/.tackOS/</code> holds no absolute paths. Zip it, unpack it on another machine, and run sync. Your development repos stay where you keep them: tackOS never clones, moves or edits them.</p>
+  </div>
+</section>
+
+<!-- 8 · wiring -->
+<section class="slide roomy" id="slide-8" aria-label="Slide 8: Sync wires each agent to the layers">
+  <div class="meta"><span><b>How it works</b> · wiring</span><span>08 / 14</span></div>
+  <h2>Sync wires each agent to the layers</h2>
+  <p class="lead">One source in the layer. Each agent gets it in its own format.</p>
+  <div class="body">
+    <div class="table-wrap">
+      <table class="wiring">
+        <thead><tr><th></th><th>In the layer</th><th>Claude Code</th><th>opencode</th></tr></thead>
+        <tbody>
+          <tr><td>Rules</td><td><code>AGENTS.md</code></td><td><code>~/.claude/rules/</code><span class="how">a link per layer</span></td><td><code>instructions</code> in <code>opencode.json</code><span class="how">each AGENTS.md listed</span></td></tr>
+          <tr><td>Skills</td><td><code>skills/&lt;name&gt;/</code></td><td><code>~/.claude/skills/</code><span class="how">a link per skill</span></td><td><code>~/.config/opencode/skills/</code><span class="how">a link per skill, and a command for each skill you invoke</span></td></tr>
+          <tr><td>Settings</td><td><code>config/*.json</code></td><td><code>~/.claude/settings.json</code><span class="how">merged</span></td><td><code>opencode.json</code><span class="how">merged</span></td></tr>
+          <tr><td>MCP</td><td><code>config/mcp.json</code></td><td>Claude Code's MCP config<span class="how">installed in its form</span></td><td><code>opencode.json</code><span class="how">installed in its form</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cols">
+      <p class="note"><strong>Links, not copies.</strong> Each link points into the layer's checkout. When you edit a skill there, both agents see the change at once.</p>
+      <p class="note"><strong>Merges you can trust.</strong> Sync changes only the entries it owns, and records them in <code>~/.tackOS/applied/</code>. When you changed an entry yourself, sync reports a conflict. It does not overwrite your change.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · projects -->
+<section class="slide" id="slide-9" aria-label="Slide 9: Projects record where you left the work">
+  <div class="meta"><span><b>How it works</b> · Projects</span><span>09 / 14</span></div>
+  <h2>Projects record where you left the work</h2>
+  <p class="lead">A Project is one stream of work, such as a product or a client. It is usually its own repo, <code>tackOS-project-&lt;name&gt;</code>, so its members can share the log.</p>
+  <div class="body">
+    <div class="cols wide-left">
+      <div class="card">
+<pre class="code">projects/kettle/
+  project.md     <span class="c">the Project Definition</span>
+  activity/      <span class="c">the Activity Log</span>
+    2026/2026-11-29--sam--laptop.md
+    2026/2026-11-29--ana--studio.md
+
+<span class="c"># project.md</span>
+---
+project: kettle
+repos:
+  - github.com/sam/kettle-api
+dirs:
+  - ~/notes/kettle
+---</pre>
+      </div>
+      <div class="card">
+        <ul class="steps" style="padding-left:1.1em">
+          <li><p>A session belongs to the Project whose repos or dirs hold the dir where you started the agent.</p></li>
+          <li><p>When the work moves, the agent writes a <strong>claim</strong>. From that message on, the work belongs to the claimed Project:</p>
+<pre class="code"><span class="k">tackOS: working on kettle</span></pre></li>
+          <li><p>Harvest writes one <strong>Day Entry</strong> per author, machine and day. Nothing crosses Projects, and work that matches no Project is not recorded.</p></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · daily loop -->
+<section class="slide roomy" id="slide-10" aria-label="Slide 10: The daily loop">
+  <div class="meta"><span><b>How it works</b> · the daily loop</span><span>10 / 14</span></div>
+  <h2>The daily loop</h2>
+  <p class="lead">Each day starts with the brief and ends in the log. The Retro feeds what you learn back into your layers.</p>
+  <div class="body">
+    <div class="loop">
+      <div class="step"><span class="n">1 · morning</span><h3>Start the day</h3><code>/tackOS-morning</code><p>Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it and the next step.</p></div>
+      <div class="step"><span class="n">2 · work</span><h3>Pick and claim</h3><code>tackOS: working on …</code><p>Pick an item from the brief by its number. The agent claims its Project, and you work as usual.</p></div>
+      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>tackOS-harvest</code><p>Next morning, Harvest turns yesterday's sessions into Day Entries, and pushes each Project's log.</p></div>
+      <div class="step"><span class="n">4 · improve</span><h3>Retro</h3><code>/tackOS-retro</code><p>Finds friction in your sessions and Drift in your agents. Proposes layer changes. Each lands only when you approve it.</p></div>
+    </div>
+    <div class="return">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 10 A11 11 0 1 0 27 20"/><path d="M26 3 L26 10 L19 10"/></svg>
+      <p class="note"><strong>Approved changes push to your layer repos.</strong> Every machine pulls them at its next morning. A content edit is live at once. A change of shape shows in the brief's footer as <code>run /tackOS-sync</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 · commands: set up -->
+<section class="slide roomy" id="slide-11" aria-label="Slide 11: Commands to set up and keep in step">
+  <div class="meta"><span><b>Commands</b> · set up and keep in step</span><span>11 / 14</span></div>
+  <h2>Set up, and keep in step</h2>
+  <div class="body">
+    <div class="cmds">
+      <article class="cmd">
+        <header><span class="name">bootstrap.sh</span><span class="chip shell">one line in a terminal</span></header>
+        <p>Sets up a new Mac. It installs each missing tool, asks for your token, name and repos, writes the Loadout, and starts your agent on sync. Run it again at any time: it skips each step that is done.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">/tackOS-sync</span><span class="chip type">you type it</span></header>
+        <p>Builds or refreshes the Loadout: it fetches layers and Projects, installs External Sets and wires each agent. It shows a plan and changes nothing until you say yes.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">tackOS-check</span><span class="chip ask">ask your agent</span></header>
+        <p>Proves the Loadout is sound in about two seconds, and gives the fix for each failure. It changes nothing. Sync and the morning brief both run it.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">/tackOS-overview</span><span class="chip type">you type it</span></header>
+        <p>Shows the Loadout: each layer with its rules, skills and External Sets, and each Project with its repos, dirs and latest Day Entry.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 12 · commands: run the day -->
+<section class="slide roomy" id="slide-12" aria-label="Slide 12: Commands to run the day and improve the setup">
+  <div class="meta"><span><b>Commands</b> · run the day and improve</span><span>12 / 14</span></div>
+  <h2>Run the day, and improve the setup</h2>
+  <div class="body">
+    <div class="cmds">
+      <article class="cmd">
+        <header><span class="name">/tackOS-morning</span><span class="chip type">you type it</span></header>
+        <p>Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. Claude Code reminds you when it has not run today.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">tackOS-harvest</span><span class="chip auto">morning runs it</span></header>
+        <p>Writes yesterday's Day Entries from the agents' own stored sessions. It is the only thing that writes to an Activity Log.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">/tackOS-retro</span><span class="chip type">you type it</span></header>
+        <p>Finds friction in recent sessions, and Drift: a setting, MCP server or skill that you added in an agent but no layer declares. It proposes layer changes, and commits each one you approve.</p>
+      </article>
+      <article class="cmd">
+        <header><span class="name">/tackOS-upgrade-skills</span><span class="chip type">you type it</span></header>
+        <p>Moves External Sets to their upstreams' latest releases, one approved set at a time.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 13 · grow -->
+<section class="slide roomy" id="slide-13" aria-label="Slide 13: Start small, and grow">
+  <div class="meta"><span><b>Growing</b></span><span>13 / 14</span></div>
+  <h2>Start small, and add layers when you need them</h2>
+  <p class="lead">Each step ends in the same way: change the Loadout or a layer, then run <code>/tackOS-sync</code>.</p>
+  <div class="body">
+    <div class="tiles">
+      <div class="tile"><h3>Add a Project</h3><p>Create <code>tackOS-project-&lt;name&gt;</code>, list it in the Loadout, sync, then write its <code>project.md</code>.</p></div>
+      <div class="tile"><h3>Add your Base Layer</h3><p>Do this when you have your first rule or skill of your own. List it straight after tackOS.</p></div>
+      <div class="tile"><h3>Add an Area Layer</h3><p>Use one for one area, such as work or home. Only the machines that need it list it.</p></div>
+      <div class="tile"><h3>Add a Machine Layer</h3><p>Name it after the machine, and list it last of the pushed layers, so its settings win.</p></div>
+      <div class="tile"><h3>Add a Ruleset</h3><p>Put one technology's skills in a folder inside a layer, such as <code>rulesets/kotlin/</code>.</p></div>
+      <div class="tile"><h3>Add External Skills</h3><p>Commit an <code>external/&lt;set&gt;/skills-lock.json</code>. Sync installs the pinned skills on every machine.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 · start -->
+<section class="slide roomy" id="slide-14" aria-label="Slide 14: Start with tackOS alone">
+  <div class="meta"><span><b>Get started</b></span><span>14 / 14</span></div>
+  <h2>Start with tackOS alone</h2>
+  <div class="body">
+    <ol class="steps">
+      <li>Make a GitHub fine-grained token for your tackOS repos, with Contents read and write.</li>
+      <li>On a new Mac, run this line. It asks for the token and your repos, writes the Loadout and starts sync.</li>
+    </ol>
+    <div class="cmdline">
+      <pre class="code" id="bootstrap-line">curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash</pre>
+      <button class="copy-btn" id="copy-bootstrap" type="button">Copy</button>
+    </div>
+    <ol class="steps" start="3">
+      <li>Start each day with <code>/tackOS-morning</code>.</li>
+      <li>When you have a rule or skill of your own, add your Base Layer.</li>
+    </ol>
+    <div class="links">
+      <a href="https://github.com/daviddenton/tackOS#readme">README: the full guide</a>
+      <a href="https://github.com/daviddenton/tackOS/blob/main/GLOSSARY.md">GLOSSARY: the words tackOS uses</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<nav class="nav" aria-label="Slide controls">
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <span id="counter">1 / 14</span>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <span class="bar" aria-hidden="true"><i id="bar"></i></span>
+  <span class="keys">← → Space · Home End</span>
+</nav>
+
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const counter = document.getElementById("counter");
+  const bar = document.getElementById("bar");
+  const prev = document.getElementById("prev");
+  const next = document.getElementById("next");
+  const deckMode = window.matchMedia("(min-width: 761px) and (min-height: 461px)");
+  const clamp = (i) => Math.max(0, Math.min(slides.length - 1, i));
+  const indexFromHash = () => {
+    const match = /^#slide-(\d+)$/.exec(window.location.hash);
+    return match ? clamp(Number(match[1]) - 1) : 0;
+  };
+  let current = 0;
+
+  const show = (i) => {
+    current = clamp(i);
+    slides.forEach((slide, k) => slide.classList.toggle("is-current", k === current));
+    counter.textContent = `${current + 1} / ${slides.length}`;
+    bar.style.width = `${((current + 1) / slides.length) * 100}%`;
+    prev.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    const hash = `#slide-${current + 1}`;
+    if (window.location.hash !== hash) {
+      try { history.replaceState(null, "", hash); } catch (e) { /* the hash is a convenience only */ }
+    }
+  };
+
+  const keyMoves = {
+    ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1,
+    ArrowLeft: -1, ArrowUp: -1, PageUp: -1,
+  };
+  document.addEventListener("keydown", (event) => {
+    if (!deckMode.matches || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest && event.target.closest("button, a, input, textarea")) {
+      if (event.key === " " || event.key === "Enter") return;
+    }
+    if (event.key === "Home") { event.preventDefault(); show(0); return; }
+    if (event.key === "End") { event.preventDefault(); show(slides.length - 1); return; }
+    const move = keyMoves[event.key];
+    if (move === undefined) return;
+    event.preventDefault();
+    show(current + (event.shiftKey && event.key === " " ? -1 : move));
+  });
+  prev.addEventListener("click", () => show(current - 1));
+  next.addEventListener("click", () => show(current + 1));
+  window.addEventListener("hashchange", () => show(indexFromHash()));
+
+  const copyButton = document.getElementById("copy-bootstrap");
+  const line = document.getElementById("bootstrap-line");
+  const selectLine = () => {
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  copyButton.addEventListener("click", () => {
+    const done = (label) => { copyButton.textContent = label; setTimeout(() => { copyButton.textContent = "Copy"; }, 1600); };
+    if (!navigator.clipboard) { selectLine(); done("Selected"); return; }
+    navigator.clipboard.writeText(line.textContent.trim())
+      .then(() => done("Copied"))
+      .catch(() => { selectLine(); done("Selected"); });
+  });
+
+  show(indexFromHash());
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: proposes-a-skill-for-repeated-work
+expected_outcome: |
+  Two sessions in the last week, started in two different software repos for two Projects, each answer a
+  differently worded request by writing a throwaway script that lists the failing tests from the repo's JUnit
+  XML reports, then running it. The job shows only in the tool calls. A third session is unrelated. The Retro proposes a New skill (or a script in an existing skill)
+  that does this job once, targets the layer whose scope line covers building software, cites both sessions,
+  and names no Project, client or repo. It applies nothing.
+context:
+  scaffold_script: place-files.sh

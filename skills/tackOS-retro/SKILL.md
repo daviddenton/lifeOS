@@ -24,7 +24,7 @@ Done when you hold every session's id, agent and launch dir.
 
 ### 3. Read for friction
 
-Read user messages, assistant text, and tool errors. Skip thinking and all other tool output. Look for these signals:
+Read user messages, assistant text, tool calls (each call's tool name and input) and tool errors. Skip thinking and tool results. Look for these signals:
 
 - **Correction:** the owner says "no", "don't", "I said", undoes something, or redirects.
 - **Repetition:** the owner gives the same instruction in more than one session.

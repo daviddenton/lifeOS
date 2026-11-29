@@ -124,7 +124,7 @@ session('-notes-teapot', teapot, '', [
                             tool(1, 'Edit', file_path=boil, old_string='= 5', new_string='= 30')]),
     (y, 9, 7, 'user', result(1, f'The file {boil} has been updated.')),
     (y, 9, 8, 'assistant', [tool(2, 'Bash', command=f'git -C {kettle} commit -am "Raise BoilTimeout default to 30s"')]),
-    (y, 9, 9, 'user', result(2, '[main 1a2b3c4] Raise BoilTimeout default to 30s\n 1 file changed, 1 insertion(+), 1 deletion(-)')),
+    (y, 9, 9, 'user', result(2, '[slow-kettles 1a2b3c4] Raise BoilTimeout default to 30s\n 1 file changed, 1 insertion(+), 1 deletion(-)')),
     (y, 9, 30, 'user', 'Now back to tea: add oolong, 3 minutes at 90C, to the brew guide.'),
     (y, 9, 31, 'assistant', [text('lifeOS: working on teapot\nAdding oolong to brew-guide.md.'),
                              tool(3, 'Write', file_path=guide, content='# Brew guide\n\n| Oolong | 3 | 90 |\n')]),

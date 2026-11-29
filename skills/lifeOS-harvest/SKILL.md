@@ -110,4 +110,11 @@ The end state, then the concrete next step.
 - Questions raised but not answered, and blockers.
 ```
 
-Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched); `sessions` lists every session folded into the entry.
+Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched). A repo worked in is the git clone holding the launch dir or an edited path (`git -C <dir> rev-parse --show-toplevel`), named by its `origin` remote. Take its branch from the first that applies:
+
+1. The launch dir's clone: the records' `gitBranch`.
+2. Any other clone: the branch in that stretch's `git commit` output (`[<branch> <sha>]`).
+3. Otherwise: the clone's current branch (`git -C <clone> branch --show-current`).
+4. A clone that no longer exists: `host/owner/name` with no `@branch`.
+
+`sessions` lists every session folded into the entry.

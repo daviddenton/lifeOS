@@ -94,7 +94,7 @@ class Skill:
 
     @property
     def user_invoked(self) -> bool:
-        return str(self.meta.get("disable-model-invocation", "")).lower() == "true"
+        return any(str(self.meta.get(key, "")).lower() == "true" for key in ("disable-model-invocation", "user-invocable"))
 
 
 @dataclass(frozen=True)

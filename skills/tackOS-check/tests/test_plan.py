@@ -225,3 +225,15 @@ def test_an_agent_dropped_from_the_loadout_loses_its_managed_config(machine: Mac
     assert read(machine, ".config/opencode/opencode.json") == {"$schema": "https://opencode.ai/config.json"}
     assert not any((machine.home / ".config" / "opencode" / "skills").iterdir())
     assert machine.run("--plan") == (0, ["Plan: nothing to do"])
+
+
+def test_a_skill_that_asks_to_be_user_invocable_gets_an_opencode_command(machine: Machine) -> None:
+    machine.write(".tackOS/layers/tackOS/skills/check/SKILL.md", skill("check", "user-invocable: true\n"))
+    machine.write(".tackOS/layers/tackOS/skills/quiet/SKILL.md", skill("quiet"))
+
+    assert machine.run("--apply")[0] == 0
+
+    assert read(machine, ".config/opencode/opencode.json")["commands"] == {
+        "morning": {"description": "The morning skill.", "template": "Load the morning skill with your skill tool and follow it. $ARGUMENTS"},
+        "check": {"description": "The check skill.", "template": "Load the check skill with your skill tool and follow it. $ARGUMENTS"},
+    }

@@ -1,6 +1,7 @@
 ---
 name: tackOS-harvest
 description: Harvest past Claude Code and opencode sessions into each Project's Activity Log as Day Entries. Use when the morning brief runs, or when asked to harvest.
+user-invocable: true
 ---
 
 **Harvest** turns the agents' own stored sessions into **Day Entries**: one per Project, author, machine and ended local day. It is the only writer of any Activity Log. Vocabulary: `GLOSSARY.md` in the tackOS layer.

@@ -141,7 +141,7 @@ Wire only the agents in the Loadout's `agents` (both when absent). An agent drop
 - Claude skills: `~/.claude/skills/<name>` → the skill's folder, for every skill found in every layer.
 - opencode rules: `instructions` in `~/.config/opencode/opencode.json` lists each layer's `AGENTS.md` in layer order, written as `~/.tackOS/layers/<layer>/AGENTS.md`.
 - opencode skills: `~/.config/opencode/skills/<name>` → the skill's folder, for every skill found in every layer.
-- opencode commands: opencode's TUI offers commands, not skills, after `/`. So for every user-invoked skill (frontmatter `disable-model-invocation: true`), `commands.<name>` in `opencode.json` has `description`, the skill's description, and `template`: `Load the <name> skill with your skill tool and follow it.`, then a space and opencode's arguments placeholder, which is a dollar sign followed by `ARGUMENTS`. (This text spells the placeholder out because Claude Code replaces that token in any skill it runs.)
+- opencode commands: opencode's TUI offers commands, not skills, after `/`. So for every user-invoked skill (frontmatter `disable-model-invocation: true`, or `user-invocable: true` for a skill that the agent can also run itself), `commands.<name>` in `opencode.json` has `description`, the skill's description, and `template`: `Load the <name> skill with your skill tool and follow it.`, then a space and opencode's arguments placeholder, which is a dollar sign followed by `ARGUMENTS`. (This text spells the placeholder out because Claude Code replaces that token in any skill it runs.)
 - Remove managed symlinks that are no longer in the target; leave every other entry alone.
 
 ### Config

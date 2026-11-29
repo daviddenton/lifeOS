@@ -1,4 +1,4 @@
-# lifeOS
+# tackOS
 
 A portable, self-improving agent setup that composes layered rules, skills and a daily loop, and runs the same way in Claude Code and opencode.
 
@@ -10,19 +10,19 @@ A portable, self-improving agent setup that composes layered rules, skills and a
 A version-controlled bundle of agent instructions and skills that stacks with other layers in a Loadout.
 _Avoid_: config, dotfiles, harness
 
-**lifeOS**:
+**tackOS**:
 The machinery: the daily loop, skill management, Loadout composition, agent portability, and the one rule they need (verify before done). First in every Loadout, so it holds nothing private and none of any owner's choices.
 _Avoid_: core
 
 **Base Layer**:
-An owner's OS Layer whose scope line says it holds ways of working for every domain (rules, External Skills, statusline). Each owner has their own, under any name; `lifeOS-layer-base`, listed straight after lifeOS, is the convention.
+An owner's OS Layer whose scope line says it holds ways of working for every domain (rules, External Skills, statusline). Each owner has their own, under any name; `tackOS-layer-base`, listed straight after tackOS, is the convention.
 _Avoid_: core, defaults, personal layer
 
 **Area OS Layer**:
-An OS Layer for one area of life or work, stacked on lifeOS, and listed only by the Loadouts that need it. The owner's are **lifeOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **lifeOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
+An OS Layer for one area of life or work, stacked on tackOS, and listed only by the Loadouts that need it. The owner's are **tackOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **tackOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
 
 **Machine Layer**:
-An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Any name works; `lifeOS-layer-<machine>`, after the name the machine reports and last of its Loadout's pushed layers, is the convention.
+An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Any name works; `tackOS-layer-<machine>`, after the name the machine reports and last of its Loadout's pushed layers, is the convention.
 _Avoid_: host layer, local config
 
 **Local Layer**:
@@ -75,7 +75,7 @@ One author's work in one Project on one machine over one day; the unit an Activi
 _Avoid_: session note, log entry, journal entry
 
 **Claim**:
-A line an agent writes, exactly `lifeOS: working on <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log.
+A line an agent writes, exactly `tackOS: working on <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log.
 _Avoid_: tag, switch
 
 **Harvest**:
@@ -87,7 +87,7 @@ The step that reviews past sessions for friction, and the agents' config for Dri
 _Avoid_: review, reflection
 
 **Drift**:
-A setting, MCP server or skill that an agent holds but no OS Layer declares, found by `lifeOS-check --drift` and adopted into a layer (by default the Machine Layer) only through the Retro.
+A setting, MCP server or skill that an agent holds but no OS Layer declares, found by `tackOS-check --drift` and adopted into a layer (by default the Machine Layer) only through the Retro.
 _Avoid_: unmanaged config, local changes
 
 **Loadout**:

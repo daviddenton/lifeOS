@@ -1,0 +1,61 @@
+---
+name: tackOS-check
+description: Verify this machine's tackOS Loadout - sources, credentials, External Sets, Projects, wiring and harvest retention. Use after changing a layer or the Loadout, before pushing a layer, or when tackOS seems broken.
+---
+
+Prove this machine's **Loadout** is sound, and report every failure with its fix. Change nothing: the only write is `git fetch`. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+
+## Steps
+
+### 1. Run the script
+
+Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py`. Add `--sources` when the caller asked for Sources only. The script runs every check in [Checks](#checks) and prints one line per result (`ok`, `FAIL`, `warn` or `skip`, each problem with its fix). Its last line is `Check: ok` or `Check: <n> failures`, and it exits 1 on any failure. With `--drift` it runs [Drift](#drift) instead and ends with `Drift: <n> items` or `Drift: none`. With `--plan` it prints bootstrap's plan and ends with `Plan: <n> changes` or `Plan: nothing to do`, and `--apply` writes that plan and ends with `Applied: …`. Each adds the count of any collisions and conflicts. Both exit 1 on a collision, and `--apply` then changes nothing. Only `tackOS-bootstrap` runs these two. Do not run the checks by hand. If the script itself crashes, report its error as `Check: script error`.
+
+Done when the script has printed its last line.
+
+### 2. Report
+
+Show every line that is not `ok`, then the last line. Most fundamental comes first, since a missing Loadout entry explains the broken symlinks downstream of it. Typical fixes:
+
+- a source or wiring gap: run `/tackOS-bootstrap`
+- a credentials failure: the token, per bootstrap's Credentials section
+- retention: ask the owner whether to backfill those days, then run Harvest over exactly them (its named-days mode); a normal Harvest never reaches days before a Project's latest entry
+
+Done when the report shows every failure and warning, or says `Check: ok`.
+
+## Checks
+
+This list defines what `check.py` checks: change both together. After a change, run its tests: `uv run --with pytest --with pyyaml pytest ~/.tackOS/layers/tackOS/skills/tackOS-check/tests`. The target state is defined once, in the Wiring and Config sections of `../tackOS-bootstrap/SKILL.md`.
+
+### Sources
+
+Every check runs, even after one fails. When the Loadout itself fails, skip the checks that need it and let the Loadout failure stand for them. Map Loadout URLs to paths as bootstrap step 3 does.
+
+- **Loadout:** `~/.tackOS/loadout.md` has `author`, a `layers` list of URLs or `{folder: name}` entries starting with the tackOS URL, and a `projects` list, and an `agents` list, if present, naming only `claude` and `opencode`. It has no `machine` line, since the name comes from the machine. The machine has a name ([Machine name](../tackOS-bootstrap/SKILL.md#machine-name)). Every entry exists under `~/.tackOS/`.
+- **Credentials:** `~/.tackOS/credentials` exists with mode 600. Every repo under `~/.tackOS/` has an https `origin`, has the helper set as bootstrap step 3 sets it, and passes `GIT_TERMINAL_PROMPT=0 git ls-remote origin HEAD`, so success proves the token and nothing prompts.
+- **External Sets:** every `skills-lock.json` under an `external/<set>/` folder anywhere in a layer (Ruleset folders included) has a folder in that set's `.agents/skills/` for every entry. Every entry has a `ref`, or its upstream publishes no tags (`git ls-remote --tags https://github.com/<source>` returns nothing).
+- **Skills:** every Personal Skill's `SKILL.md` opens with frontmatter that parses as strict YAML (quote a value that holds `: `), whose `name` equals its folder name and which has a `description`. Every **pointer** it holds exists, relative to its own folder: a relative Markdown link target, or a backticked `./…` or `../…` path ending in `.md`, outside code blocks. Other relative paths (code examples, the user's working files) are not pointers. Skill folder names are unique across all layers, counting Personal Skills and External Skills (installed folders, or lock entries where a set is not installed).
+- **MCP:** every entry in a layer's `config/mcp.json` has exactly one of `command` or `url`.
+- **Config:** every layer's `config/claude-settings.json` and `config/opencode.json` parses as JSON. (MCP covers `config/mcp.json`.)
+- **Projects:** every `projects/*/project.md` has `project` and at least one of `repos` or `dirs`. No repo (compared as `host/owner/name`) and no dir appears in two Projects. Every folder under `projects/` is listed in the Loadout.
+- **Freshness** (a warning, never a failure): after `git fetch`, warn for each git layer or git Project behind its remote; the fix is `/tackOS-morning` or `/tackOS-bootstrap`.
+- **Retention** (a warning, never a failure): Claude deletes transcripts at 30 days. Find top-level transcripts in `~/.claude/projects/*/*.jsonl` last modified 25 or more days ago. Split each into stretches at its claims and route each stretch as `../tackOS-harvest/SKILL.md` step 4 does. Warn for each stretch that routes to a Project with no Day Entry for the stretch's last day of activity.
+
+### Wiring
+
+With `--sources`, only the unmanaged-name check runs, as `Collisions`: bootstrap must stop before it overwrites such an entry.
+
+A gap that a bootstrap run would close (a missing or stale managed link, a managed set not yet applied) after the layers changed shape is **stale**: report it as one warning, `Wiring: stale, run /tackOS-bootstrap`, not as failures. Any other gap fails.
+
+- Every symlink the target state names exists, and each one resolves.
+- No managed symlink (one pointing into `~/.tackOS/`) remains that the target state does not name.
+- No unmanaged entry in a wired agent's skills folder shares a name with a Loadout skill.
+- When opencode is wired, the shell profile exports `OPENCODE_DISABLE_CLAUDE_CODE=1` (as bootstrap step 1 checks it).
+- Every config output parses and holds each leaf of its current managed set, and `~/.tackOS/applied/` records that set. A leaf the owner has changed is a conflict: its fix is to edit the fragment or the output. A fragment kind that no layer has is not applied, so it is not checked.
+
+### Drift
+
+`--drift` lists **Drift**: what a wired agent holds that no layer declares. It reads, never fails, and always exits 0; the Retro turns each line into a proposal. One `drift` line per item:
+
+- **Config:** each part of `~/.claude/settings.json`, the `mcpServers` key of `~/.claude.json`, or `~/.config/opencode/opencode.json` that its ownership record does not hold, with its path and its value as JSON. A whole object or array that holds nothing recorded is one item; inside a recorded one, each unrecorded scalar or array element is one item, so a managed leaf the owner changed shows with its current value. Empty objects and arrays are not drift.
+- **Skill:** each entry in a wired agent's skills folder that is not a managed link, except hidden names and the folders an agent writes itself (Claude's `synced`).

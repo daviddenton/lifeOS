@@ -6,7 +6,7 @@ If you use AI agents on more than one machine, you already know the pain. The ru
 
 tackOS sorts all of that out. It's just the machinery, though - it has no opinions about how you work. Those go in your own **Base Layer**, and you add more layers and Projects as and when you need them. If any of the words below are new, the [GLOSSARY](GLOSSARY.md) has you covered.
 
-Want the five-minute version first? Open [presentation/index.html](presentation/index.html) in a browser for a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it.
+Want the five-minute version first? Open [docs/index.html](docs/index.html) in a browser for a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it.
 
 ## How it all fits together
 
@@ -201,7 +201,7 @@ Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only workin
 
 The Retro does exactly the same from your sessions: it proposes edits, then commits and pushes each one you approve.
 
-If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. And if you add, remove or rename a tackOS skill, or change what one does, update the tour in `presentation/index.html` to match.
+If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. And if you add, remove or rename a tackOS skill, or change what one does, update the tour in `docs/index.html` to match.
 
 ## Naming conventions
 

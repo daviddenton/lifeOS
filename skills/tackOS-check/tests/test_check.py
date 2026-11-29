@@ -572,3 +572,34 @@ def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None
     machine.write(".tackOS/projects/tackos/project.md", f"---\nproject: tackos\nrepos:\n  - {GITHUB}tackOS-layer-work\ndirs:\n  - ~/.tackOS\n---\n")
     draft = machine.write("draft.md", "Layer: work\nA fault in the tackOS machinery, in tackOS-layer-work.\n")
     assert machine.run("--private", str(draft)) == (0, ["Private: none"])
+
+
+def test_overview_lists_each_layer_with_its_skills_and_sets_then_each_project(machine: Machine) -> None:
+    assert machine.run("--overview") == (0, [
+        "Layers, in Loadout order",
+        f"  tackOS  {GITHUB}tackOS",
+        "    rules   AGENTS.md",
+        "    skills  alpha, morning",
+        f"  work  {GITHUB}tackOS-layer-work",
+        "    rules   AGENTS.md",
+        "    set     acme (acme/skills, v1): ext",
+        "Projects",
+        "  demo",
+        "    repos   github.com/acme/app",
+        "    dirs    ~/work/demo",
+        "    latest  none",
+    ])
+
+
+def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
+    machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
+    machine.write(".tackOS/projects/demo/activity/2026/2026-11-28--ann--box.md", "---\n---\n")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-11-29--bob--lap.md", "---\n---\n")
+
+    status, lines = machine.run("--overview")
+
+    assert status == 0
+    assert f"  work  {GITHUB}tackOS-layer-work  read-only" in lines
+    assert lines[lines.index("    Ruleset kotlin") + 1] == "      skills  kotlin-style"
+    assert "    latest  2026-11-29 bob@lap" in lines

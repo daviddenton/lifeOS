@@ -65,6 +65,8 @@ class Layer:
     name: str
     path: Path
     is_git: bool
+    source: str = ""
+    read_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -247,7 +249,10 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     loadout = Loadout(
         author=data["author"],
         machine=machine_name(),
-        layers=tuple(Layer(name, LAYERS / name, is_git) for name, is_git in map(layer_name, layers)),
+        layers=tuple(
+            Layer(name, LAYERS / name, is_git, entry.get("url", "folder"), entry.get("read-only", False))
+            for entry in layers for name, is_git in [layer_name(entry)]
+        ),
         projects=tuple(
             ProjectRef(name, LIFE / "projects" / name, is_git)
             for name, is_git in (project_name(entry) for entry in projects)
@@ -853,6 +858,68 @@ def private_report(loadout: Loadout, draft: Path) -> int:
     return 1 if hits else 0
 
 
+def owner_part(layer: Layer, folder: Path) -> str:
+    """The Ruleset a skills or external folder sits in, by its folder below the layer, or "" for the layer itself."""
+    relative = folder.parent.relative_to(layer.path)
+    return "" if relative == Path(".") else str(relative)
+
+
+def set_summary(external_set: ExternalSet) -> str:
+    entries = lock_entries(external_set)
+    sources = sorted({str(entry.get("source", "?")) for entry in entries.values()})
+    refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or ["unpinned"]
+    return f"{external_set.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
+
+
+def layer_overview(layer: Layer, skills: list[Skill], sets: list[ExternalSet]) -> list[str]:
+    personal = [(owner_part(layer, s.path.parent), s.name) for s in skills if not s.external and s.path.is_relative_to(layer.path)]
+    own_sets = [(owner_part(layer, s.path.parent), set_summary(s)) for s in sets if s.path.is_relative_to(layer.path)]
+
+    def part_lines(part: str, indent: str) -> list[str]:
+        names = [name for owner, name in personal if owner == part]
+        return [*([f"{indent}skills  {', '.join(names)}"] if names else []),
+                *(f"{indent}set     {summary}" for owner, summary in own_sets if owner == part)]
+
+    rulesets = sorted({owner for owner, _ in [*personal, *own_sets] if owner})
+    return [
+        f"  {layer.name}  {layer.source}" + ("  read-only" if layer.read_only else ""),
+        *(["    rules   AGENTS.md"] if (layer.path / "AGENTS.md").is_file() else []),
+        *part_lines("", "    "),
+        *(line for ruleset in rulesets for line in [f"    Ruleset {ruleset}", *part_lines(ruleset, "      ")]),
+    ]
+
+
+def latest_entry(project: Project) -> str:
+    entries = sorted(path.stem for path in (project.path / "activity").glob("*/*.md"))
+    if not entries:
+        return "none"
+    day, author, machine = entries[-1].split("--")
+    return f"{day} {author}@{machine}"
+
+
+def project_overview(project: Project) -> list[str]:
+    return [
+        f"  {project.name}",
+        *([f"    repos   {', '.join(sorted(project.repos))}"] if project.repos else []),
+        *([f"    dirs    {', '.join(project.dirs)}"] if project.dirs else []),
+        f"    latest  {latest_entry(project)}",
+    ]
+
+
+def overview_report(loadout: Loadout) -> int:
+    sets = find_sets(loadout)
+    skills = find_skills(loadout, sets)
+    projects, _ = read_projects(loadout)
+    lines = [
+        "Layers, in Loadout order",
+        *(line for layer in loadout.layers for line in layer_overview(layer, skills, sets)),
+        "Projects",
+        *(line for project in projects for line in project_overview(project)),
+    ]
+    print("\n".join(lines))
+    return 0
+
+
 def put(node: Any, path: tuple[str, ...], value: Any) -> Any:
     """`node` with `value` set at `path`, appended when the path ends in an array element; containers are made as needed."""
     if not path:
@@ -1066,6 +1133,8 @@ def main(argv: list[str]) -> int:
     loadout, loadout_problems = read_loadout()
     if "--drift" in argv and loadout is not None:
         return drift_report(loadout)
+    if "--overview" in argv and loadout is not None:
+        return overview_report(loadout)
     if "--private" in argv and loadout is not None:
         return private_report(loadout, Path(argv[argv.index("--private") + 1]))
     if ("--plan" in argv or "--apply" in argv) and loadout is not None:

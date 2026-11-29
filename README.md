@@ -82,6 +82,7 @@ Content is linked, not copied. When you edit a skill in its layer, every agent s
 | `tackOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
 | `/tackOS-retro` | Finds friction in recent sessions, and **Drift** (a permission, setting, MCP server or skill you added in the agent itself), and proposes changes to your layers. Drift goes to your Machine Layer unless it is right for every machine. Each change lands only when you approve it. |
 | `/tackOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
+| `/tackOS-overview` | Shows the Loadout: each layer with its rules, skills and External Sets, and each Project with its repos, dirs and latest Day Entry. |
 | `tackOS-check` | Proves the Loadout is sound, in about two seconds, and gives the fix for each failure. |
 
 tackOS also brings the two External Skills that the Retro loads: `skill-creator` from Anthropic, and `writing-for-agents` from Matt Pocock's skills. Every other skill is a choice, so it goes in a layer.

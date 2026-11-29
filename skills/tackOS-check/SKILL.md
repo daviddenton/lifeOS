@@ -60,6 +60,10 @@ A gap that a sync run would close (a missing or stale managed link, a managed se
 - **Config:** each part of `~/.claude/settings.json`, the `mcpServers` key of `~/.claude.json`, or `~/.config/opencode/opencode.json` that its ownership record does not hold, with its path and its value as JSON. A whole object or array that holds nothing recorded is one item; inside a recorded one, each unrecorded scalar or array element is one item, so a managed leaf the owner changed shows with its current value. Empty objects and arrays are not drift.
 - **Skill:** each entry in a wired agent's skills folder that is not a managed link, except hidden names and the folders an agent writes itself (Claude's `synced`).
 
+### Overview
+
+`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `read-only` when it is, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Set (`<set> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. A Loadout that fails to load gives the full check report instead.
+
 ### Private
 
 `--private <file>` lists each line of a draft that names a Project, as `private  line <n>: <name>`, and exits 1 when there is one. The Retro runs it on its proposals before it shows them. A Project's names are its name, each repo's owner and name, and each of its dirs' folders below the first under the home folder (the first is a generic root, such as `dev`). A name is matched whole and in any case. A name that a layer also has is not counted, since a proposal names its layer.

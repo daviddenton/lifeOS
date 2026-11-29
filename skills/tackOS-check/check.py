@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 from itertools import groupby
 from functools import reduce
 from pathlib import Path
-from typing import NamedTuple, Any, Callable, Iterable
+from typing import NamedTuple, Any, Callable, Iterable, Mapping
 
 import yaml
 
@@ -864,28 +864,43 @@ def owner_part(layer: Layer, folder: Path) -> str:
     return "" if relative == Path(".") else str(relative)
 
 
-def set_summary(external_set: ExternalSet) -> str:
+OVERVIEW_STYLES = {"heading": "1", "name": "1;36", "label": "2", "writable": "32", "notice": "33", "ruleset": "35"}
+Paint = Callable[[str, str], str]
+
+
+def painter(environ: Mapping[str, str], is_terminal: bool) -> Paint:
+    """Styles text with ANSI colour on a terminal or under FORCE_COLOR; NO_COLOR always wins."""
+    colour = not environ.get("NO_COLOR") and (bool(environ.get("FORCE_COLOR")) or is_terminal)
+    return (lambda text, style: f"\x1b[{OVERVIEW_STYLES[style]}m{text}\x1b[0m") if colour else (lambda text, _: text)
+
+
+def labelled(paint: Paint, indent: str, label: str, value: str) -> str:
+    return f"{indent}{paint(label, 'label')}{' ' * (8 - len(label))}{value}"
+
+
+def set_summary(external_set: ExternalSet, paint: Paint) -> str:
     entries = lock_entries(external_set)
     sources = sorted({str(entry.get("source", "?")) for entry in entries.values()})
-    refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or ["unpinned"]
+    refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or [paint("unpinned", "notice")]
     return f"{external_set.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
 
 
-def layer_overview(layer: Layer, skills: list[Skill], sets: list[ExternalSet]) -> list[str]:
+def layer_overview(layer: Layer, skills: list[Skill], sets: list[ExternalSet], paint: Paint) -> list[str]:
     personal = [(owner_part(layer, s.path.parent), s.name) for s in skills if not s.external and s.path.is_relative_to(layer.path)]
-    own_sets = [(owner_part(layer, s.path.parent), set_summary(s)) for s in sets if s.path.is_relative_to(layer.path)]
+    own_sets = [(owner_part(layer, s.path.parent), set_summary(s, paint)) for s in sets if s.path.is_relative_to(layer.path)]
 
     def part_lines(part: str, indent: str) -> list[str]:
         names = [name for owner, name in personal if owner == part]
-        return [*([f"{indent}skills  {', '.join(names)}"] if names else []),
-                *(f"{indent}set     {summary}" for owner, summary in own_sets if owner == part)]
+        return [*([labelled(paint, indent, "skills", ", ".join(names))] if names else []),
+                *(labelled(paint, indent, "set", summary) for owner, summary in own_sets if owner == part)]
 
     rulesets = sorted({owner for owner, _ in [*personal, *own_sets] if owner})
+    state = paint("read-only", "notice") if layer.read_only else paint("writable", "writable")
     return [
-        f"  {layer.name}  {layer.source}" + ("  read-only" if layer.read_only else ""),
-        *(["    rules   AGENTS.md"] if (layer.path / "AGENTS.md").is_file() else []),
+        f"  {paint(layer.name, 'name')}  {layer.source}  {state}",
+        *([labelled(paint, "    ", "rules", "AGENTS.md")] if (layer.path / "AGENTS.md").is_file() else []),
         *part_lines("", "    "),
-        *(line for ruleset in rulesets for line in [f"    Ruleset {ruleset}", *part_lines(ruleset, "      ")]),
+        *(line for ruleset in rulesets for line in [f"    Ruleset {paint(ruleset, 'ruleset')}", *part_lines(ruleset, "      ")]),
     ]
 
 
@@ -897,24 +912,25 @@ def latest_entry(project: Project) -> str:
     return f"{day} {author}@{machine}"
 
 
-def project_overview(project: Project) -> list[str]:
+def project_overview(project: Project, paint: Paint) -> list[str]:
     return [
-        f"  {project.name}",
-        *([f"    repos   {', '.join(sorted(project.repos))}"] if project.repos else []),
-        *([f"    dirs    {', '.join(project.dirs)}"] if project.dirs else []),
-        f"    latest  {latest_entry(project)}",
+        f"  {paint(project.name, 'name')}",
+        *([labelled(paint, "    ", "repos", ", ".join(sorted(project.repos)))] if project.repos else []),
+        *([labelled(paint, "    ", "dirs", ", ".join(project.dirs))] if project.dirs else []),
+        labelled(paint, "    ", "latest", latest_entry(project)),
     ]
 
 
 def overview_report(loadout: Loadout) -> int:
+    paint = painter(os.environ, sys.stdout.isatty())
     sets = find_sets(loadout)
     skills = find_skills(loadout, sets)
     projects, _ = read_projects(loadout)
     lines = [
-        "Layers, in Loadout order",
-        *(line for layer in loadout.layers for line in layer_overview(layer, skills, sets)),
-        "Projects",
-        *(line for project in projects for line in project_overview(project)),
+        paint("Layers, in Loadout order", "heading"),
+        *(line for layer in loadout.layers for line in layer_overview(layer, skills, sets, paint)),
+        paint("Projects", "heading"),
+        *(line for project in projects for line in project_overview(project, paint)),
     ]
     print("\n".join(lines))
     return 0

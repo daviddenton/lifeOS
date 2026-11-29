@@ -62,7 +62,7 @@ A gap that a sync run would close (a missing or stale managed link, a managed se
 
 ### Overview
 
-`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `read-only` when it is, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Set (`<set> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. A Loadout that fails to load gives the full check report instead.
+`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `writable` or `read-only`, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Set (`<set> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. The output has ANSI colour when stdout is a terminal or `FORCE_COLOR` is set, and never when `NO_COLOR` is set. A Loadout that fails to load gives the full check report instead.
 
 ### Private
 

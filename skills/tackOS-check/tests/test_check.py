@@ -47,7 +47,7 @@ class Machine:
 
     def env(self) -> dict[str, str]:
         return {
-            **os.environ,
+            **{key: value for key, value in os.environ.items() if key not in ("FORCE_COLOR", "NO_COLOR")},
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.home),
             "GIT_CONFIG_GLOBAL": str(self.root / "gitconfig"),
@@ -87,8 +87,8 @@ class Machine:
         path.write_text(f"#!/bin/sh\n{script}\n")
         path.chmod(0o755)
 
-    def run(self, *args: str) -> tuple[int, list[str]]:
-        result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env=self.env(), capture_output=True, text=True, timeout=120)
+    def run(self, *args: str, env: dict[str, str] | None = None) -> tuple[int, list[str]]:
+        result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env={**self.env(), **(env or {})}, capture_output=True, text=True, timeout=120)
         assert not result.stderr.strip(), result.stderr
         return result.returncode, result.stdout.splitlines()
 
@@ -577,10 +577,10 @@ def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None
 def test_overview_lists_each_layer_with_its_skills_and_sets_then_each_project(machine: Machine) -> None:
     assert machine.run("--overview") == (0, [
         "Layers, in Loadout order",
-        f"  tackOS  {GITHUB}tackOS",
+        f"  tackOS  {GITHUB}tackOS  writable",
         "    rules   AGENTS.md",
         "    skills  alpha, morning",
-        f"  work  {GITHUB}tackOS-layer-work",
+        f"  work  {GITHUB}tackOS-layer-work  writable",
         "    rules   AGENTS.md",
         "    set     acme (acme/skills, v1): ext",
         "Projects",
@@ -589,6 +589,32 @@ def test_overview_lists_each_layer_with_its_skills_and_sets_then_each_project(ma
         "    dirs    ~/work/demo",
         "    latest  none",
     ])
+
+
+def test_overview_colours_its_output_when_forced(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
+    machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
+    machine.write_json(".tackOS/layers/work/external/loose/skills-lock.json", {"version": 2, "skills": {"free": {"source": "loose/skills"}}})
+
+    status, lines = machine.run("--overview", env={"FORCE_COLOR": "1"})
+
+    assert status == 0
+    assert lines[0] == "\x1b[1mLayers, in Loadout order\x1b[0m"
+    assert f"  \x1b[1;36mtackOS\x1b[0m  {GITHUB}tackOS  \x1b[32mwritable\x1b[0m" in lines
+    assert f"  \x1b[1;36mwork\x1b[0m  {GITHUB}tackOS-layer-work  \x1b[33mread-only\x1b[0m" in lines
+    assert "    \x1b[2mrules\x1b[0m   AGENTS.md" in lines
+    assert "    Ruleset \x1b[35mkotlin\x1b[0m" in lines
+    assert "    \x1b[2mset\x1b[0m     loose (loose/skills, \x1b[33munpinned\x1b[0m): free" in lines
+    assert "      \x1b[2mskills\x1b[0m  kotlin-style" in lines
+    assert "  \x1b[1;36mdemo\x1b[0m" in lines
+    assert "    \x1b[2mlatest\x1b[0m  none" in lines
+
+
+def test_overview_is_plain_when_no_color_is_set(machine: Machine) -> None:
+    status, lines = machine.run("--overview", env={"FORCE_COLOR": "1", "NO_COLOR": "1"})
+
+    assert status == 0
+    assert not any("\x1b[" in line for line in lines)
 
 
 def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machine: Machine) -> None:

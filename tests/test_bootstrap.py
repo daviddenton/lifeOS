@@ -1,4 +1,5 @@
-"""bootstrap.sh run as a process: a sandboxed HOME, fake tools first on PATH, and a local bare repo in place of GitHub."""
+"""bootstrap.sh run as a process: a sandboxed HOME, fake tools first on PATH, and local bare repos in place of GitHub."""
+import getpass
 import os
 import select
 import stat
@@ -10,9 +11,18 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "bootstrap.sh"
-OWNER = "someone"
+DEFAULT_TACKOS = "https://github.com/daviddenton/tackOS"
+FORK = "https://github.com/someone/tackOS"
+OPENCODE_PROMPT = "Read skills/tackOS-sync/SKILL.md and follow it."
 # A fake tool that logs its working dir and arguments to $HOME/<name>.log.
 LOGGING_TOOL = '#!/bin/bash\necho "$PWD $*" >> "$HOME/NAME.log"\n'
+
+
+def answers(tackOS: str = "", agents: str = "", installs: tuple[str, ...] = (), token: str = "secret", author: str = "",
+            layers: tuple[str, ...] = (), projects: tuple[str, ...] = ()) -> str:
+    """The lines typed at each question, in the order the script asks them. An empty answer takes the default."""
+    lines = [tackOS, agents, *installs, token, author, *layers, "", *projects, ""]
+    return "".join(f"{line}\n" for line in lines)
 
 
 @dataclass(frozen=True)
@@ -43,6 +53,9 @@ class Machine:
     def credentials(self) -> Path:
         return self.tackOS / "credentials"
 
+    def loadout(self) -> str:
+        return (self.tackOS / "loadout.md").read_text()
+
     def log(self, name: str) -> list[str]:
         path = self.home / f"{name}.log"
         return path.read_text().splitlines() if path.exists() else []
@@ -57,6 +70,16 @@ class Machine:
         path.write_text(LOGGING_TOOL.replace("NAME", name))
         path.chmod(0o755)
 
+    def publish(self, url: str, readme: str) -> None:
+        upstream = self.github / url.removeprefix("https://github.com/")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(upstream)], check=True)
+        work = self.root / "work" / upstream.parent.name
+        subprocess.run(["git", "init", "-q", "-b", "main", str(work)], check=True)
+        (work / "README.md").write_text(readme)
+        for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "first"],
+                     ["push", "-q", str(upstream), "main"]):
+            subprocess.run(["git", "-C", str(work), *args], check=True)
+
     def env(self) -> dict[str, str]:
         return {
             "HOME": str(self.home),
@@ -66,28 +89,23 @@ class Machine:
             "GIT_CONFIG_VALUE_0": "https://github.com/",
         }
 
-    def run(self, answers: str = "", args: tuple[str, ...] = (OWNER,)) -> subprocess.CompletedProcess[str]:
+    def run(self, typed: str = "") -> subprocess.CompletedProcess[str]:
         # No controlling terminal, so the script reads the answers from stdin.
-        return subprocess.run(["bash", str(SCRIPT), *args], env=self.env(), input=answers, start_new_session=True,
+        return subprocess.run(["bash", str(SCRIPT)], env=self.env(), input=typed, start_new_session=True,
                               capture_output=True, text=True, timeout=60)
 
-
-    def run_in_terminal(self, answers: str) -> str:
+    def run_in_terminal(self, typed: str) -> str:
         """As curl | bash runs it: stdin is a pipe, stdout and stderr are a terminal, and the answers are typed there."""
         pid, terminal = os.forkpty()
         if pid == 0:
             os.environ.update(self.env())
-            os.execvp("bash", ["bash", "-c", f'true | bash "{SCRIPT}" {OWNER}'])
-        os.write(terminal, answers.encode())
+            os.execvp("bash", ["bash", "-c", f'true | bash "{SCRIPT}"'])
+        os.write(terminal, typed.encode())
         output, deadline = b"", time.time() + 30
         while time.time() < deadline and not os.waitpid(pid, os.WNOHANG)[0]:
             if select.select([terminal], [], [], 0.2)[0]:
                 output += os.read(terminal, 4096)
         return output.decode(errors="replace")
-
-# The default agent (claude, installed), the token, then the defaults: the owner as author, no other layers, no Projects.
-FIRST_ANSWERS = "\nsecret\n\n\n\n"
-OPENCODE_PROMPT = "Read skills/tackOS-sync/SKILL.md and follow it."
 
 
 @pytest.fixture
@@ -95,14 +113,7 @@ def machine(tmp_path: Path) -> Machine:
     m = Machine(tmp_path)
     for folder in (m.home, m.bin):
         folder.mkdir()
-    upstream = m.github / OWNER / "tackOS"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(upstream)], check=True)
-    work = tmp_path / "work"
-    subprocess.run(["git", "init", "-q", "-b", "main", str(work)], check=True)
-    (work / "README.md").write_text("tackOS\n")
-    for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "first"],
-                 ["push", "-q", str(upstream), "main"]):
-        subprocess.run(["git", "-C", str(work), *args], check=True)
+    m.publish(DEFAULT_TACKOS, "tackOS\n")
     m.fake("uname", "echo Darwin")
     m.fake("node", "exit 0")
     for tool in ("brew", "uv", "claude"):
@@ -116,31 +127,39 @@ def helpers(machine: Machine) -> list[str]:
     return out.split("\n")[:-1]
 
 
+def origin(machine: Machine) -> str:
+    return subprocess.run(["git", "-C", str(machine.clone), "remote", "get-url", "origin"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
 def test_a_blank_machine_ends_in_claude_running_sync_from_the_tackOS_clone(machine: Machine) -> None:
-    result = machine.run(FIRST_ANSWERS)
+    result = machine.run(answers())
 
     assert result.returncode == 0, result.stderr
-    assert machine.credentials.read_text() == f"https://{OWNER}:secret@github.com\n"
+    assert machine.credentials.read_text() == "https://tackOS:secret@github.com\n"
     assert stat.S_IMODE(machine.credentials.stat().st_mode) == 0o600
     assert (machine.clone / "README.md").read_text() == "tackOS\n"
+    assert origin(machine) == DEFAULT_TACKOS
     assert helpers(machine) == ["", "store --file ~/.tackOS/credentials"]
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
 
 
-def test_with_no_owner_given_it_asks_for_one(machine: Machine) -> None:
-    result = machine.run(f"{OWNER}\n{FIRST_ANSWERS}", args=())
+def test_a_fork_given_as_the_tackOS_repo_is_cloned_and_leads_the_loadout(machine: Machine) -> None:
+    machine.publish(FORK, "fork\n")
+
+    result = machine.run(answers(tackOS=FORK))
 
     assert result.returncode == 0, result.stderr
-    assert machine.credentials.read_text() == f"https://{OWNER}:secret@github.com\n"
-    assert (machine.clone / "README.md").read_text() == "tackOS\n"
-    assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
+    assert (machine.clone / "README.md").read_text() == "fork\n"
+    assert origin(machine) == FORK
+    assert f"layers:\n  - url: {FORK}\n" in machine.loadout()
 
 
 def test_piped_through_curl_claude_gets_the_terminal_device_not_dev_tty(machine: Machine) -> None:
     # Bun, which Claude Code runs on, fails with EINVAL on /dev/tty on macOS.
     machine.fake("claude", 'tty >> "$HOME/claude.log"')
 
-    machine.run_in_terminal(FIRST_ANSWERS)
+    machine.run_in_terminal(answers())
 
     assert (machine.tackOS / "loadout.md").exists()
     assert len(machine.log("claude")) == 1
@@ -148,13 +167,13 @@ def test_piped_through_curl_claude_gets_the_terminal_device_not_dev_tty(machine:
 
 
 def test_a_second_run_keeps_the_token_and_the_clone_and_asks_for_nothing(machine: Machine) -> None:
-    machine.run(FIRST_ANSWERS)
+    machine.run(answers())
     (machine.clone / "local-note").write_text("kept\n")
 
     result = machine.run()
 
     assert result.returncode == 0, result.stderr
-    assert machine.credentials.read_text() == f"https://{OWNER}:secret@github.com\n"
+    assert machine.credentials.read_text() == "https://tackOS:secret@github.com\n"
     assert (machine.clone / "local-note").read_text() == "kept\n"
     assert helpers(machine) == ["", "store --file ~/.tackOS/credentials"]
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"] * 2
@@ -172,7 +191,7 @@ def test_on_macOS_missing_tools_are_installed_before_the_clone(machine: Machine)
                          'chmod +x "$HOME/.local/bin/claude"\n')
     machine.fake("curl", f'[[ "$*" == *claude.ai/install.sh* ]] && cat "{installer}"')
 
-    result = machine.run("\n\n" + FIRST_ANSWERS[1:])
+    result = machine.run(answers(installs=("",)))
 
     assert result.returncode == 0, result.stderr
     assert machine.log("brew") == ["install node", "install uv"]
@@ -180,31 +199,41 @@ def test_on_macOS_missing_tools_are_installed_before_the_clone(machine: Machine)
 
 
 def test_the_loadout_lists_tackOS_first_then_the_layers_and_Projects_asked_for(machine: Machine) -> None:
-    answers = "\nsecret\nDave\ntackOS-layer-base\nhttps://github.com/other/tackOS-layer-x\n\ntackOS-project-p\n\n"
+    typed = answers(author="Dave", layers=("https://github.com/someone/tackOS-layer-base", "https://github.com/other/tackOS-layer-x"),
+                    projects=("https://github.com/someone/tackOS-project-p",))
 
-    result = machine.run(answers)
+    result = machine.run(typed)
 
     assert result.returncode == 0, result.stderr
-    assert (machine.tackOS / "loadout.md").read_text() == f"""---
+    assert machine.loadout() == f"""---
 author: Dave
 layers:
-  - url: https://github.com/{OWNER}/tackOS
-  - url: https://github.com/{OWNER}/tackOS-layer-base
+  - url: {DEFAULT_TACKOS}
+  - url: https://github.com/someone/tackOS-layer-base
   - url: https://github.com/other/tackOS-layer-x
 projects:
-  - url: https://github.com/{OWNER}/tackOS-project-p
+  - url: https://github.com/someone/tackOS-project-p
 agents: [claude]
 ---
 """
 
 
-def test_with_every_default_the_loadout_holds_tackOS_alone(machine: Machine) -> None:
-    machine.run(FIRST_ANSWERS)
+def test_a_repo_given_without_its_url_is_refused(machine: Machine) -> None:
+    result = machine.run(answers(layers=("tackOS-layer-base", "https://github.com/someone/tackOS-layer-base")))
 
-    assert (machine.tackOS / "loadout.md").read_text() == f"""---
-author: {OWNER}
+    assert result.returncode == 0, result.stderr
+    assert "Give the full URL" in result.stderr
+    assert "\n  - url: https://github.com/someone/tackOS-layer-base\nprojects" in machine.loadout()
+    assert "  - url: tackOS-layer-base" not in machine.loadout()
+
+
+def test_with_every_default_the_loadout_holds_tackOS_alone(machine: Machine) -> None:
+    machine.run(answers())
+
+    assert machine.loadout() == f"""---
+author: {getpass.getuser()}
 layers:
-  - url: https://github.com/{OWNER}/tackOS
+  - url: {DEFAULT_TACKOS}
 projects: []
 agents: [claude]
 ---
@@ -215,7 +244,7 @@ def test_off_macOS_a_missing_tool_stops_the_run_with_its_install_hint(machine: M
     machine.fake("uname", "echo Linux")
     (machine.bin / "uv").unlink()
 
-    result = machine.run(FIRST_ANSWERS)
+    result = machine.run(answers())
 
     assert result.returncode == 1
     assert "missing: uv (https://docs.astral.sh/uv/)" in result.stderr
@@ -226,10 +255,10 @@ def test_off_macOS_a_missing_tool_stops_the_run_with_its_install_hint(machine: M
 def test_choosing_opencode_wires_it_and_starts_it_on_sync(machine: Machine) -> None:
     machine.logging_fake("opencode")
 
-    result = machine.run("opencode\n" + FIRST_ANSWERS[1:])
+    result = machine.run(answers(agents="opencode"))
 
     assert result.returncode == 0, result.stderr
-    assert "agents: [opencode]" in (machine.tackOS / "loadout.md").read_text()
+    assert "agents: [opencode]" in machine.loadout()
     assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"]
     assert machine.log("claude") == []
 
@@ -237,11 +266,11 @@ def test_choosing_opencode_wires_it_and_starts_it_on_sync(machine: Machine) -> N
 def test_choosing_both_installs_only_the_missing_one_and_starts_claude(machine: Machine) -> None:
     machine.fake("brew", 'echo "$*" >> "$HOME/brew.log"')
 
-    result = machine.run("both\n\n" + FIRST_ANSWERS[1:])
+    result = machine.run(answers(agents="both", installs=("",)))
 
     assert result.returncode == 0, result.stderr
     assert machine.log("brew") == ["install opencode"]
-    assert "agents: [claude, opencode]" in (machine.tackOS / "loadout.md").read_text()
+    assert "agents: [claude, opencode]" in machine.loadout()
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
 
 
@@ -249,19 +278,21 @@ def test_declining_to_install_the_agent_ends_with_the_command_to_run_later(machi
     (machine.bin / "claude").unlink()
     machine.fake("curl", 'echo "$*" >> "$HOME/curl.log"')
 
-    result = machine.run("\nn\n" + FIRST_ANSWERS[1:])
+    result = machine.run(answers(installs=("n",)))
 
     assert result.returncode == 0, result.stderr
     assert machine.log("curl") == []
     assert (machine.clone / "README.md").exists()
-    assert f"cd ~/.tackOS/layers/tackOS && claude /tackOS-sync" in result.stdout
+    assert "cd ~/.tackOS/layers/tackOS && claude /tackOS-sync" in result.stdout
 
 
-def test_a_second_run_takes_the_agents_from_the_loadout(machine: Machine) -> None:
+def test_a_second_run_takes_the_tackOS_repo_and_the_agents_from_the_loadout(machine: Machine) -> None:
+    machine.publish(FORK, "fork\n")
     machine.logging_fake("opencode")
-    machine.run("opencode\n" + FIRST_ANSWERS[1:])
+    machine.run(answers(tackOS=FORK, agents="opencode"))
 
     result = machine.run()
 
     assert result.returncode == 0, result.stderr
+    assert origin(machine) == FORK
     assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"] * 2

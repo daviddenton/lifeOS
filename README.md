@@ -90,13 +90,13 @@ Its `AGENTS.md` holds one rule, "Verify before done", because every tackOS skill
 
 ## Start with tackOS alone
 
-On a new Mac, one line does it all. First make your token (step 2 below), then run this. To use your own fork, replace both `daviddenton`s with the GitHub account that holds your tackOS repos:
+On a new Mac, one line does it all. First make your token (step 2 below), then run this:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash -s -- daviddenton
+curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash
 ```
 
-`bootstrap.sh` installs each missing tool (Homebrew, git, Node and uv). If the line has no account after `--`, it asks for one. It asks which agents you use (Claude Code, opencode or both), and offers to install each one that is missing. It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
+`bootstrap.sh` installs each missing tool (Homebrew, git, Node and uv). It asks for the tackOS repo to use (`https://github.com/daviddenton/tackOS` unless you give your own fork) and which agents you use (Claude Code, opencode or both), and offers to install each one that is missing. It asks for your token, your name and the full URLs of your layer and Project repos, and writes the Loadout. The one token serves every repo it clones. Then it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
 
 To set up by hand:
 

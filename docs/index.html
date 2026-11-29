@@ -791,7 +791,7 @@ dirs:
     <div class="loop">
       <div class="step"><span class="n">1 · morning</span><h3>Brief</h3><code>/tackOS-morning</code><ul class="frags"><li>Pull layers and Projects</li><li>Run Harvest</li><li>Show the brief</li></ul></div>
       <div class="step"><span class="n">2 · work</span><h3>Claim</h3><code>tackOS: working on …</code><ul class="frags"><li>Pick an item by number</li><li>Agent claims the Project</li><li>Work as usual</li></ul></div>
-      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>tackOS-harvest</code><ul class="frags"><li>Yesterday's sessions</li><li>become Day Entries</li><li>pushed per Project</li></ul></div>
+      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>/tackOS-harvest</code><ul class="frags"><li>Yesterday's sessions</li><li>become Day Entries</li><li>pushed per Project</li></ul></div>
       <div class="step"><span class="n">4 · improve</span><h3>Retro</h3><code>/tackOS-retro</code><ul class="frags"><li>Friction and Drift</li><li>become proposed changes</li><li>each one approved by you</li></ul></div>
     </div>
     <p class="note">Approved changes are pushed to the layer repos, and every machine pulls them the next morning. When a change needs a sync, the brief's footer says <code>run /tackOS-sync</code>.</p>
@@ -835,11 +835,11 @@ dirs:
           <tr><td><code>bootstrap.sh</code></td><td>once, new Mac</td><td>Installs tools, writes the Loadout, starts sync</td></tr>
           <tr><td><code>/tackOS-sync</code></td><td>after a change of shape</td><td>Fetches, installs and wires up, once you approve its plan</td></tr>
           <tr><td><code>/tackOS-morning</code></td><td>every morning</td><td>Pulls everything, runs Harvest and shows the brief</td></tr>
-          <tr><td><code>tackOS-harvest</code></td><td>run by the morning</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
+          <tr><td><code>/tackOS-harvest</code></td><td>run by the morning</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
           <tr><td><code>/tackOS-retro</code></td><td>when you like</td><td>Turns friction and Drift into proposed layer changes</td></tr>
           <tr><td><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Sets to their latest release, one at a time</td></tr>
           <tr><td><code>/tackOS-overview</code></td><td>any time</td><td>Every layer, skill and Project on one screen</td></tr>
-          <tr><td><code>tackOS-check</code></td><td>ask your agent</td><td>Checks the Loadout in about 2 seconds, with a fix for each failure</td></tr>
+          <tr><td><code>/tackOS-check</code></td><td>ask your agent</td><td>Checks the Loadout in about 2 seconds, with a fix for each failure</td></tr>
         </tbody>
       </table>
     </div>

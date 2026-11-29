@@ -14,7 +14,7 @@ A set is pinned by **tag**: each entry in its lock carries `"ref": "<tag>"`. A s
 
 Find every `external/<set>/skills-lock.json` under each layer in `~/.tackOS/layers/`. For each set, read its upstream (`source`), its current tag (`ref`) and its skill names. Look up the upstream's latest release with `gh api repos/<source>/releases/latest --jq .tag_name`.
 
-Classify each set as **current** (its tag is the latest release), **behind** (it has a newer release), or **unpinned**.
+Classify each set as **read-only** (its layer's Loadout entry has `read-only: true`, so the set is left as it is), **current** (its tag is the latest release), **behind** (it has a newer release), or **unpinned**. Only a behind set goes on to step 2.
 
 Done when every set is classified.
 
@@ -50,7 +50,7 @@ Done when every yes in a git layer shows that layer level with the remote in `gi
 
 ### 5. Report
 
-List each set as upgraded, declined, current or unpinned, plus any failures. If any skill was added or removed, tell the owner to run `/tackOS-sync` so that every agent picks up the change.
+List each set as upgraded, declined, current, unpinned or read-only (with its upstream's latest tag), plus any failures. If any skill was added or removed, tell the owner to run `/tackOS-sync` so that every agent picks up the change.
 
 Done when the report is shown.
 

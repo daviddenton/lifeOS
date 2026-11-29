@@ -71,7 +71,7 @@ One author's work in one Project on one machine over one day; the unit an Activi
 _Avoid_: session note, log entry, journal entry
 
 **Claim**:
-A line an agent writes, exactly `lifeOS: working on <project>`, when work moves to a Project; Harvest records the rest of the session, up to the next claim, in that Project's Activity Log.
+A line an agent writes, exactly `lifeOS: working on <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log.
 _Avoid_: tag, switch
 
 **Harvest**:

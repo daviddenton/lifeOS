@@ -15,6 +15,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from itertools import groupby
 from functools import reduce
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -458,20 +459,42 @@ def session_records(path: Path) -> list[dict[str, Any]]:
     return [r for r in records if isinstance(r, dict) and r.get("type") in ("user", "assistant") and r.get("timestamp")]
 
 
+def prompted(record: dict[str, Any]) -> bool:
+    """A message the owner typed, as opposed to a tool result the harness sent back."""
+    content = (record.get("message") or {}).get("content", "")
+    return record["type"] == "user" and (isinstance(content, str) or any(
+        isinstance(part, dict) and part.get("type") == "text" for part in content))
+
+
 def transcript_stretches(path: Path, names: set[str]) -> tuple[str, list[tuple[str | None, date]]] | None:
-    """A session's launch dir, and per stretch its claimed Project (None before the first claim) and last day."""
+    """A session's launch dir, and per stretch its claimed Project (None before the first claim) and last day.
+
+    A claim that opens its reply takes the owner's message it answers into its stretch, since that message asks for the move;
+    a claim made later in a reply starts its stretch at the claim."""
     records = session_records(path)
     launch = next((r["cwd"] for r in records if r.get("cwd")), None)
+    Cuts = tuple[tuple[tuple[int, str | None], ...], int | None]
 
-    def step(stretches: list[tuple[str | None, str]], record: dict[str, Any]) -> list[tuple[str | None, str]]:
-        current = stretches[-1][0] if stretches else None
-        claims = [name for name in CLAIM.findall(assistant_text(record)) if name in names] if record["type"] == "assistant" else []
-        claim = claims[-1] if claims else current
-        kept = stretches[:-1] if stretches and claim == current else stretches
-        return [*kept, (claim, record["timestamp"])]
+    def step(state: Cuts, indexed: tuple[int, dict[str, Any]]) -> Cuts:
+        cuts, opening = state
+        index, record = indexed
+        if prompted(record):
+            return cuts, index
+        text = assistant_text(record) if record["type"] == "assistant" else ""
+        unanswered = opening if not text.strip() else None
+        claims = [name for name in CLAIM.findall(text) if name in names]
+        (cut_at, current) = cuts[-1]
+        if not claims or claims[-1] == current:
+            return cuts, unanswered
+        begins = max(opening if opening is not None else index, cut_at)
+        kept = cuts[:-1] if begins == cut_at else cuts
+        return (*kept, (begins, claims[-1])), None
 
-    stretches = reduce(step, records, [])
-    return (launch, [(claim, local_day(last)) for claim, last in stretches]) if launch and stretches else None
+    cuts = reduce(step, enumerate(records), (((0, None),), None))[0]
+    ends = [begins for begins, _ in cuts[1:]] + [len(records)]
+    segments = [(claim, local_day(records[end - 1]["timestamp"])) for (begins, claim), end in zip(cuts, ends) if end > begins]
+    stretches = [list(group)[-1] for _, group in groupby(segments, key=lambda segment: segment[0])]
+    return (launch, stretches) if launch and stretches else None
 
 
 def router(projects: list[Project]) -> Callable[[str], Project | None]:

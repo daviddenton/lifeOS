@@ -234,6 +234,33 @@ def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Mac
     ])
 
 
+def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".lifeOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, at: {"type": kind, "cwd": str(launch), "timestamp": at, "message": {"content": content}}
+    records = [
+        record("user", "Fix the demo.", "2026-10-01T12:00:00Z"),
+        record("assistant", [{"type": "text", "text": "Fixed."}], "2026-10-01T12:30:00Z"),
+        record("user", "Now the other one, please.", "2026-10-02T09:00:00Z"),
+        record("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}], "2026-10-02T09:01:00Z"),
+        record("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}], "2026-10-02T09:02:00Z"),
+        record("assistant", [{"type": "text", "text": "lifeOS: working on other"}], "2026-10-02T09:03:00Z"),
+    ]
+    transcript = machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    old = time.time() - 26 * 86400
+    os.utime(transcript, (old, old))
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        "warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode",
+        "warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode",
+        "Check: ok",
+    ])
+
+
 def test_the_machine_name_falls_back_to_the_short_hostname(machine: Machine) -> None:
     machine.command("scutil", "exit 1")
     machine.command("hostname", '[ "$1" = "-s" ] && echo other')

@@ -56,7 +56,7 @@ A **Project** is a stream of work, such as one product or one client. It is a fo
 
 A Project is usually its own git repo, `lifeOS-project-<name>`, so that its members can share the log. It can also be a plain folder.
 
-A session belongs to the Project whose repos or dirs contain the dir you started the agent in, until the agent writes a **claim**, `lifeOS: working on <project>`. It does so when you pick an item from the morning brief, or when the work moves to another Project. Everything after a claim belongs to the claimed Project. **Harvest** reads the agents' own stored sessions and writes the Day Entries. It is the only thing that writes to an Activity Log. Each stretch of a session reaches only its own Project's log: nothing crosses Projects, and nothing reaches a layer. The brief itself is recorded in no log. Stretches that match no Project are not recorded.
+A session belongs to the Project whose repos or dirs contain the dir you started the agent in, until the agent writes a **claim**, `lifeOS: working on <project>`. It does so when you pick an item from the morning brief, or when the work moves to another Project. From the message the claim answers, everything belongs to the claimed Project. **Harvest** reads the agents' own stored sessions and writes the Day Entries. It is the only thing that writes to an Activity Log. Each stretch of a session reaches only its own Project's log: nothing crosses Projects, and nothing reaches a layer. The brief itself is recorded in no log. Stretches that match no Project are not recorded.
 
 ### Wiring
 

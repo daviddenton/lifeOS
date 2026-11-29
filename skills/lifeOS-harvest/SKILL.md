@@ -36,7 +36,7 @@ Done when you have each session's id, agent and launch dir.
 
 ### 4. Route
 
-A session is cut into **stretches** at each **claim**: a line in assistant text that reads exactly `lifeOS: working on <project>`, naming a Project in `~/.lifeOS/projects/`. A claim naming any other Project is ignored and named in the report. Each stretch belongs to at most one Project. A stretch after a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project its launch dir matches:
+A session is cut into **stretches** at each **claim**: a line in assistant text that reads exactly `lifeOS: working on <project>`, naming a Project in `~/.lifeOS/projects/`. When the claim is in the first text of a reply, its stretch starts at the user message that reply answers, because that message asks for the move. A claim later in a reply starts its stretch at the claim. A claim naming any other Project is ignored: it cuts nothing, and it is named in the report. Each stretch belongs to at most one Project. A stretch that starts at a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project its launch dir matches:
 
 - **Repo match:** the launch dir is inside a git clone (`git -C <dir> rev-parse --show-toplevel`) with any remote (`git -C <dir> remote -v`) whose `host/owner/name` equals an entry in a Project's `repos`. Normalise both sides: ssh and https are equal, drop `.git`, compare case-insensitively.
 - **Dir match:** the launch dir equals, or sits under, an entry in a Project's `dirs`.
@@ -76,6 +76,7 @@ Report, in this order, for the brief to use:
 2. Unmatched launch dirs, with their days. Suggest adding each to a Project's `repos` or `dirs`.
 3. Push failures, per Project.
 4. Lost days (older than 30 days).
+5. Ignored claims, with their sessions and days, and the Project each one named.
 
 Before reporting, verify: every new Day Entry exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
 
@@ -109,4 +110,4 @@ The end state, then the concrete next step.
 - Questions raised but not answered, and blockers.
 ```
 
-Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the launch dir decides the Project for the whole session); `sessions` lists every session folded into the entry.
+Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched); `sessions` lists every session folded into the entry.

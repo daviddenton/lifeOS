@@ -10,4 +10,4 @@ Answer a factual question the same way: "are these the same?", "does it pass?" a
 
 ## Claim the Project you work on
 
-When work moves to a Project other than the one this session is recording for, make the first line of your reply exactly `lifeOS: working on <project>`, with the Project's name as in `~/.lifeOS/projects/`. Harvest records everything after that line in that Project's Activity Log, whatever dir the session started in. Claim again each time the work moves.
+When work moves to a Project other than the one this session is recording for, make the first line of your reply exactly `lifeOS: working on <project>`, with the Project's name as in `~/.lifeOS/projects/`. Harvest records the message you answer and everything after it in that Project's Activity Log, whatever dir the session started in. Claim again each time the work moves.

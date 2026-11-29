@@ -96,9 +96,9 @@ On a new Mac, one line does it all. First make your token (step 2 below), then r
 curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash -s -- daviddenton
 ```
 
-`bootstrap.sh` installs each missing tool (Homebrew, git, Node, uv and Claude Code). If the line has no account after `--`, it asks for one. It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts Claude Code on `/tackOS-sync`. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
+`bootstrap.sh` installs each missing tool (Homebrew, git, Node and uv). If the line has no account after `--`, it asks for one. It asks which agents you use (Claude Code, opencode or both), and offers to install each one that is missing. It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
 
-To set up by hand, or for opencode:
+To set up by hand:
 
 You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew install uv`), and Claude Code, opencode or both.
 
@@ -110,7 +110,7 @@ You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew inst
      clone https://github.com/<owner>/tackOS ~/.tackOS/layers/tackOS
    ```
 4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode reads only what tackOS wires and ignores `~/.claude`.
-5. **Sync.** Run `cd ~/.tackOS/layers/tackOS` and start your agent. In Claude Code, type `/tackOS-sync`. In opencode, send `Load the tackOS-sync skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and sync is what creates them). Sync asks for your name, your layers (just tackOS for now), your Projects (none yet) and the agents to wire. It takes the machine's name from the machine ([Machine name](skills/tackOS-sync/SKILL.md#machine-name)). It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
+5. **Sync.** Run `cd ~/.tackOS/layers/tackOS` and start your agent. In Claude Code, type `/tackOS-sync`. In opencode, send `Read skills/tackOS-sync/SKILL.md and follow it.` (opencode offers only global commands after `/`, and sync is what creates them). Sync asks for your name, your layers (just tackOS for now), your Projects (none yet) and the agents to wire. It takes the machine's name from the machine ([Machine name](skills/tackOS-sync/SKILL.md#machine-name)). It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
 6. **Start each day** with `/tackOS-morning`. Claude Code reminds you when the brief has not run today.
 7. **Start your Base Layer** when you have a rule or skill of your own: see [Add your Base Layer](#add-your-base-layer).
 

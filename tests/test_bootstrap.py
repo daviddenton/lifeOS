@@ -85,8 +85,9 @@ class Machine:
                 output += os.read(terminal, 4096)
         return output.decode(errors="replace")
 
-# The token, then the defaults: the owner as author, no other layers, no Projects.
-FIRST_ANSWERS = "secret\n\n\n\n"
+# The default agent (claude, installed), the token, then the defaults: the owner as author, no other layers, no Projects.
+FIRST_ANSWERS = "\nsecret\n\n\n\n"
+OPENCODE_PROMPT = "Read skills/tackOS-sync/SKILL.md and follow it."
 
 
 @pytest.fixture
@@ -171,7 +172,7 @@ def test_on_macOS_missing_tools_are_installed_before_the_clone(machine: Machine)
                          'chmod +x "$HOME/.local/bin/claude"\n')
     machine.fake("curl", f'[[ "$*" == *claude.ai/install.sh* ]] && cat "{installer}"')
 
-    result = machine.run(FIRST_ANSWERS)
+    result = machine.run("\n\n" + FIRST_ANSWERS[1:])
 
     assert result.returncode == 0, result.stderr
     assert machine.log("brew") == ["install node", "install uv"]
@@ -179,7 +180,7 @@ def test_on_macOS_missing_tools_are_installed_before_the_clone(machine: Machine)
 
 
 def test_the_loadout_lists_tackOS_first_then_the_layers_and_Projects_asked_for(machine: Machine) -> None:
-    answers = "secret\nDave\ntackOS-layer-base\nhttps://github.com/other/tackOS-layer-x\n\ntackOS-project-p\n\n"
+    answers = "\nsecret\nDave\ntackOS-layer-base\nhttps://github.com/other/tackOS-layer-x\n\ntackOS-project-p\n\n"
 
     result = machine.run(answers)
 
@@ -220,3 +221,47 @@ def test_off_macOS_a_missing_tool_stops_the_run_with_its_install_hint(machine: M
     assert "missing: uv (https://docs.astral.sh/uv/)" in result.stderr
     assert machine.log("brew") == []
     assert not machine.clone.exists()
+
+
+def test_choosing_opencode_wires_it_and_starts_it_on_sync(machine: Machine) -> None:
+    machine.logging_fake("opencode")
+
+    result = machine.run("opencode\n" + FIRST_ANSWERS[1:])
+
+    assert result.returncode == 0, result.stderr
+    assert "agents: [opencode]" in (machine.tackOS / "loadout.md").read_text()
+    assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"]
+    assert machine.log("claude") == []
+
+
+def test_choosing_both_installs_only_the_missing_one_and_starts_claude(machine: Machine) -> None:
+    machine.fake("brew", 'echo "$*" >> "$HOME/brew.log"')
+
+    result = machine.run("both\n\n" + FIRST_ANSWERS[1:])
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("brew") == ["install opencode"]
+    assert "agents: [claude, opencode]" in (machine.tackOS / "loadout.md").read_text()
+    assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
+
+
+def test_declining_to_install_the_agent_ends_with_the_command_to_run_later(machine: Machine) -> None:
+    (machine.bin / "claude").unlink()
+    machine.fake("curl", 'echo "$*" >> "$HOME/curl.log"')
+
+    result = machine.run("\nn\n" + FIRST_ANSWERS[1:])
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("curl") == []
+    assert (machine.clone / "README.md").exists()
+    assert f"cd ~/.tackOS/layers/tackOS && claude /tackOS-sync" in result.stdout
+
+
+def test_a_second_run_takes_the_agents_from_the_loadout(machine: Machine) -> None:
+    machine.logging_fake("opencode")
+    machine.run("opencode\n" + FIRST_ANSWERS[1:])
+
+    result = machine.run()
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"] * 2

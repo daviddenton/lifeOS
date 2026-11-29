@@ -42,11 +42,11 @@ Done when every behind set has an answer.
 
 ### 4. Apply
 
-For each yes, inside `external/<set>/`, re-add every kept and newly chosen skill at the new tag, using the same command as step 2. Remove dropped skills with `npx skills remove --skill <name> -y`. Then check that every lock entry has the new `ref`.
+For each yes, inside `external/<set>/`, re-add every kept and newly chosen skill at the new tag, using the same command as step 2. Remove each dropped skill with `npx skills remove --skill <name> -y`, then delete its entry from `skills-lock.json` (`jq 'del(.skills["<name>"])'`), since `remove` leaves the entry and the next sync would install it again. Then check that the lock lists exactly the kept and newly chosen skills, each with the new `ref`.
 
 In a Local Layer, which has no repo, stop after the lock check. Otherwise commit only the lock, with message `Upgrade <set> External Set to <new-tag>`, then run the `tackOS-check` skill (Sources only) and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. A no leaves the set untouched.
 
-Done when every yes in a git layer shows that layer level with the remote in `git status`, or its blocked push is recorded, and every yes in a Local Layer has the new `ref` in its lock.
+Done when every yes in a git layer shows that layer level with the remote in `git status`, or its blocked push is recorded, and every yes in a Local Layer has a lock that lists exactly its kept and newly chosen skills, each with the new `ref`.
 
 ### 5. Report
 

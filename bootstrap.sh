@@ -106,25 +106,34 @@ store_token() {
   (umask 077 && printf 'https://tackOS:%s@github.com\n' "$token" > "$CREDENTIALS")
 }
 
-# Reads repo URLs until an empty line, and prints each as a YAML list item.
-repo_list() {
+# Reads repo URLs until an empty line, and prints them one per line.
+repo_urls() {
   local entry
   while read -r entry && [[ -n "$entry" ]]; do
-    if is_url "$entry"; then printf '  - url: %s\n' "$entry"; else echo "Give the full URL, such as https://github.com/<owner>/<repo>." >&2; fi
+    if is_url "$entry"; then echo "$entry"; else echo "Give the full URL, such as https://github.com/<owner>/<repo>." >&2; fi
   done
 }
 
+# A layer's Loadout entry, read-only when the owner says so: the Retro then proposes nothing to it.
+layer_entry() {
+  local url=$1 answer
+  read -rp "Is $url read-only? [y/N] " answer || answer=""
+  printf '  - url: %s\n' "$url"
+  if [[ "$answer" == [Yy]* ]]; then printf '    read-only: true\n'; fi
+}
+
 write_loadout() {
-  local tackOS=$1 agents=$2 author layers projects
+  local tackOS=$1 agents=$2 author layer_urls layers projects url
   [[ -f "$LOADOUT" ]] && return
   read -rp "Your name, for Day Entries [$(id -un)]: " author || true
   echo "Layer repo URLs after tackOS, one per line, then an empty line:" >&2
-  layers=$(repo_list)
+  layer_urls=$(repo_urls)
+  # shellcheck disable=SC2086 # one URL per word
+  layers=$(for url in "$tackOS" $layer_urls; do layer_entry "$url"; done)
   echo "Project repo URLs, one per line, then an empty line:" >&2
-  projects=$(repo_list)
+  projects=$(repo_urls | sed 's/^/  - url: /')
   {
-    printf -- '---\nauthor: %s\nlayers:\n  - url: %s\n' "${author:-$(id -un)}" "$tackOS"
-    if [[ -n "$layers" ]]; then printf '%s\n' "$layers"; fi
+    printf -- '---\nauthor: %s\nlayers:\n%s\n' "${author:-$(id -un)}" "$layers"
     if [[ -n "$projects" ]]; then printf 'projects:\n%s\n' "$projects"; else echo 'projects: []'; fi
     printf 'agents: [%s]\n---\n' "${agents// /, }"
   } > "$LOADOUT"

@@ -96,7 +96,7 @@ On a new Mac, one line does it all. First make your token (step 2 below), then r
 curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash
 ```
 
-`bootstrap.sh` installs each missing tool (Homebrew, git, Node and uv). It asks for the tackOS repo to use (`https://github.com/daviddenton/tackOS` unless you give your own fork) and which agents you use (Claude Code, opencode or both), and offers to install each one that is missing. It asks for your token, your name and the full URLs of your layer and Project repos, and writes the Loadout. The one token serves every repo it clones. Then it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
+`bootstrap.sh` installs each missing tool (Homebrew, git, Node and uv). It asks for the tackOS repo to use (`https://github.com/daviddenton/tackOS` unless you give your own fork) and which agents you use (Claude Code, opencode or both), and offers to install each one that is missing. It asks for your token, your name and the full URLs of your layer and Project repos, then whether each layer is read-only (tackOS included: say yes for a tackOS you can't push to), and writes the Loadout. The one token serves every repo it clones. Then it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
 
 To set up by hand:
 

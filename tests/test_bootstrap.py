@@ -19,9 +19,11 @@ LOGGING_TOOL = '#!/bin/bash\necho "$PWD $*" >> "$HOME/NAME.log"\n'
 
 
 def answers(tackOS: str = "", agents: str = "", installs: tuple[str, ...] = (), token: str = "secret", author: str = "",
-            layers: tuple[str, ...] = (), projects: tuple[str, ...] = ()) -> str:
-    """The lines typed at each question, in the order the script asks them. An empty answer takes the default."""
-    lines = [tackOS, agents, *installs, token, author, *layers, "", *projects, ""]
+            layers: tuple[str, ...] = (), read_only: tuple[str, ...] | None = None, projects: tuple[str, ...] = ()) -> str:
+    """The lines typed at each question, in the order the script asks them. An empty answer takes the default.
+    read_only answers the read-only question for tackOS, then for each layer."""
+    read_only = ("",) * (1 + len(layers)) if read_only is None else read_only
+    lines = [tackOS, agents, *installs, token, author, *layers, "", *read_only, *projects, ""]
     return "".join(f"{line}\n" for line in lines)
 
 
@@ -225,6 +227,19 @@ def test_a_repo_given_without_its_url_is_refused(machine: Machine) -> None:
     assert "Give the full URL" in result.stderr
     assert "\n  - url: https://github.com/someone/tackOS-layer-base\nprojects" in machine.loadout()
     assert "  - url: tackOS-layer-base" not in machine.loadout()
+
+
+def test_each_layer_answered_read_only_is_marked_so_in_the_loadout(machine: Machine) -> None:
+    typed = answers(layers=("https://github.com/someone/tackOS-layer-base",), read_only=("y", "n"))
+
+    result = machine.run(typed)
+
+    assert result.returncode == 0, result.stderr
+    assert f"""layers:
+  - url: {DEFAULT_TACKOS}
+    read-only: true
+  - url: https://github.com/someone/tackOS-layer-base
+projects: []""" in machine.loadout()
 
 
 def test_with_every_default_the_loadout_holds_tackOS_alone(machine: Machine) -> None:

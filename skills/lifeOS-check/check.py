@@ -711,7 +711,12 @@ def config_targets(loadout: Loadout, skills: list[Skill]) -> list[ConfigTarget]:
     ]
     opencode_out = [ConfigTarget(HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json",
                                  merge(reduce(merge, opencode, {}), generated))]
-    return [*(claude if "claude" in loadout.agents else []), *(opencode_out if "opencode" in loadout.agents else [])]
+
+    def wired(agent: str, targets: list[ConfigTarget]) -> list[ConfigTarget]:
+        """An agent dropped from the Loadout keeps its targets with nothing managed, so its record is released."""
+        return targets if agent in loadout.agents else [ConfigTarget(each.output, each.record, {}) for each in targets]
+
+    return [*wired("claude", claude), *wired("opencode", opencode_out)]
 
 
 def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:

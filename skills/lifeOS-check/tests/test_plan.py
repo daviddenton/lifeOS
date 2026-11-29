@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from test_check import SETTINGS_FRAGMENT, Machine, skill, sound_machine
+from test_check import LOADOUT, SETTINGS_FRAGMENT, Machine, skill, sound_machine
 
 
 @pytest.fixture
@@ -209,3 +209,19 @@ def test_an_output_that_does_not_parse_stops_the_apply_and_is_left_alone(machine
         assert lines[0].startswith("collision  ~/.claude/settings.json does not parse (")
         assert lines[0].endswith(") · fix: fix the file, then plan again")
     assert broken.read_text() == '{"theme": "dark",'
+
+
+def test_an_agent_dropped_from_the_loadout_loses_its_managed_config(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [claude]"))
+    record = read(machine, ".lifeOS/applied/opencode.json")
+    machine.write_json(".lifeOS/applied/opencode.json", {**record, "created": [
+        ["instructions"], ["commands"], ["commands", "morning"], ["mcp"], ["mcp", "servers"],
+        ["mcp", "servers", "playwright"], ["mcp", "servers", "playwright", "command"],
+    ]})
+
+    code, lines = machine.run("--apply")
+    assert (code, lines[-1]) == (0, "Applied: 10 changes")
+    assert 'config  ~/.config/opencode/opencode.json: remove instructions[] "~/.lifeOS/layers/lifeOS/AGENTS.md"' in lines
+    assert read(machine, ".config/opencode/opencode.json") == {"$schema": "https://opencode.ai/config.json"}
+    assert not any((machine.home / ".config" / "opencode" / "skills").iterdir())
+    assert machine.run("--plan") == (0, ["Plan: nothing to do"])

@@ -192,13 +192,6 @@ Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. This is the only worki
 
 The Retro does the same from your sessions: it proposes edits, and it commits and pushes each one you approve.
 
-A machine set up before tackOS was renamed from lifeOS (2026-11-29) needs these steps once, before its next sync:
-
-1. Move the folders: `mv ~/.lifeOS ~/.tackOS`, then `mv ~/.tackOS/layers/lifeOS ~/.tackOS/layers/tackOS`. If the `lifeos` Project is on the machine, also `mv ~/.tackOS/projects/lifeos ~/.tackOS/projects/tackos`. (A Loadout older still, with `~/.lifeOS/os/`, first runs `mv ~/.tackOS/os ~/.tackOS/layers`.)
-2. In `~/.tackOS/loadout.md`, change each URL's `lifeOS` to `tackOS`, and `lifeOS-project-lifeos` to `tackOS-project-tackos`.
-3. Remove the old managed links, which point into `~/.lifeOS`: `find ~/.claude/rules ~/.claude/skills ~/.config/opencode/skills -maxdepth 1 -type l -lname "$HOME/.lifeOS/*" -delete`.
-4. Run `/tackOS-sync` from a new session. Its step 3 points each repo at its new URL.
-
 If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`.
 
 ## Naming standard

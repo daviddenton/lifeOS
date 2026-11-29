@@ -450,8 +450,7 @@ def freshness_findings(loadout: Loadout) -> list[Finding]:
     return [finding for finding in parallel(behind, [repo for repo in repos if repo.is_dir()]) if finding]
 
 
-# lifeOS was the old name: its Claims stay in transcripts until they expire, 30 days after the rename (2026-11-29).
-CLAIM = re.compile(r"^(?:tackOS|lifeOS): working on (\S+)\s*$", re.MULTILINE)
+CLAIM = re.compile(r"^tackOS: working on (\S+)\s*$", re.MULTILINE)
 
 
 def assistant_text(record: dict[str, Any]) -> str:

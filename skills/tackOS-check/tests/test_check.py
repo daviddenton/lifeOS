@@ -208,8 +208,7 @@ def test_a_loadout_that_names_its_machine_fails(machine: Machine) -> None:
     assert "FAIL  Loadout: ~/.tackOS/loadout.md: machine is taken from the machine · fix: remove the machine line" in lines
 
 
-@pytest.mark.parametrize("prefix", ["tackOS", "lifeOS"], ids=["claim", "claim-from-before-the-rename"])
-def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Machine, prefix: str) -> None:
+def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Machine) -> None:
     machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
     launch = machine.home / "work" / "demo" / "api"
@@ -218,8 +217,8 @@ def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Mac
                              "message": {"content": [{"type": "text", "text": text}]}}
     records = [
         {"type": "user", "cwd": str(launch), "timestamp": "2026-10-01T12:00:00Z"},
-        said(f"Here is the plan.\n{prefix}: working on nowhere", "2026-10-01T12:30:00Z"),
-        said(f"{prefix}: working on other\nStarting on it.", "2026-10-02T09:00:00Z"),
+        said("Here is the plan.\ntackOS: working on nowhere", "2026-10-01T12:30:00Z"),
+        said("tackOS: working on other\nStarting on it.", "2026-10-02T09:00:00Z"),
         {"type": "user", "cwd": str(launch), "timestamp": "2026-10-02T12:00:00Z"},
     ]
     transcript = machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))

@@ -433,21 +433,45 @@ def freshness_findings(loadout: Loadout) -> list[Finding]:
     return [finding for finding in parallel(behind, [repo for repo in repos if repo.is_dir()]) if finding]
 
 
-def transcript_summary(path: Path) -> tuple[str, date] | None:
-    launch, last = None, None
+CLAIM = re.compile(r"^lifeOS: working on (\S+)\s*$", re.MULTILINE)
+
+
+def assistant_text(record: dict[str, Any]) -> str:
+    content = (record.get("message") or {}).get("content", "")
+    if isinstance(content, str):
+        return content
+    return "\n".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
+
+
+def local_day(timestamp: str) -> date:
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone().date()
+
+
+def session_records(path: Path) -> list[dict[str, Any]]:
+    def parse(line: str) -> Any:
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError:
+            return None
     with path.open(encoding="utf-8", errors="replace") as lines:
-        for line in lines:
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if not isinstance(record, dict) or record.get("type") not in ("user", "assistant"):
-                continue
-            launch = launch or record.get("cwd")
-            last = record.get("timestamp") or last
-    if not launch or not last:
-        return None
-    return launch, datetime.fromisoformat(last.replace("Z", "+00:00")).astimezone().date()
+        records = [parse(line) for line in lines]
+    return [r for r in records if isinstance(r, dict) and r.get("type") in ("user", "assistant") and r.get("timestamp")]
+
+
+def transcript_stretches(path: Path, names: set[str]) -> tuple[str, list[tuple[str | None, date]]] | None:
+    """A session's launch dir, and per stretch its claimed Project (None before the first claim) and last day."""
+    records = session_records(path)
+    launch = next((r["cwd"] for r in records if r.get("cwd")), None)
+
+    def step(stretches: list[tuple[str | None, str]], record: dict[str, Any]) -> list[tuple[str | None, str]]:
+        current = stretches[-1][0] if stretches else None
+        claims = [name for name in CLAIM.findall(assistant_text(record)) if name in names] if record["type"] == "assistant" else []
+        claim = claims[-1] if claims else current
+        kept = stretches[:-1] if stretches and claim == current else stretches
+        return [*kept, (claim, record["timestamp"])]
+
+    stretches = reduce(step, records, [])
+    return (launch, [(claim, local_day(last)) for claim, last in stretches]) if launch and stretches else None
 
 
 def router(projects: list[Project]) -> Callable[[str], Project | None]:
@@ -480,9 +504,10 @@ def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Findin
     old = sorted(path for path in root.glob("*/*.jsonl") if path.stat().st_mtime <= cutoff) if root.is_dir() else []
     route = router(projects)
     gaps: dict[str, set[date]] = {}
-    for summary in filter(None, map(transcript_summary, old)):
-        launch, day = summary
-        project = route(launch)
+    named = {project.name: project for project in projects}
+    sessions = filter(None, (transcript_stretches(path, set(named)) for path in old))
+    for launch, claim, day in ((launch, claim, day) for launch, stretches in sessions for claim, day in stretches):
+        project = named[claim] if claim else route(launch)
         entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
         if project and not entry.is_file():
             gaps[project.name] = gaps.get(project.name, set()) | {day}

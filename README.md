@@ -56,7 +56,7 @@ A **Project** is a stream of work, such as one product or one client. It is a fo
 
 A Project is usually its own git repo, `lifeOS-project-<name>`, so that its members can share the log. It can also be a plain folder.
 
-A session belongs to the Project whose repos or dirs contain the dir you started the agent in. **Harvest** reads the agents' own stored sessions and writes the Day Entries. It is the only thing that writes to an Activity Log. A session's content reaches only its own Project's log: nothing crosses Projects, and nothing reaches a layer. Sessions that match no Project are not recorded.
+A session belongs to the Project whose repos or dirs contain the dir you started the agent in, until the agent writes a **claim**, `lifeOS: working on <project>`. It does so when you pick an item from the morning brief, or when the work moves to another Project. Everything after a claim belongs to the claimed Project. **Harvest** reads the agents' own stored sessions and writes the Day Entries. It is the only thing that writes to an Activity Log. Each stretch of a session reaches only its own Project's log: nothing crosses Projects, and nothing reaches a layer. The brief itself is recorded in no log. Stretches that match no Project are not recorded.
 
 ### Wiring
 
@@ -126,7 +126,7 @@ Each step below ends the same way: change the Loadout or a layer, then run `/lif
    ```
    `repos` match any clone of that repo, over https or ssh. `dirs` match that dir and everything under it. Give each repo and dir to one Project only.
 
-From the next morning, Harvest records the Project's sessions, and the brief shows it. Each machine and member writes its own Day Entries, so several can share a Project: the morning brief pulls every Project and shows all of them. Start the agent inside one of the Project's repos or dirs, or its sessions are not recorded.
+From the next morning, Harvest records the Project's sessions, and the brief shows it. Each machine and member writes its own Day Entries, so several can share a Project: the morning brief pulls every Project and shows all of them. Start the agent inside one of the Project's repos or dirs, or pick the Project's item from the brief, or its work is not recorded.
 
 ### Add your Base Layer
 

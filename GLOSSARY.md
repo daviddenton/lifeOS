@@ -70,8 +70,12 @@ _Avoid_: journal, history, notes
 One author's work in one Project on one machine over one day; the unit an Activity Log is made of, never rewritten once written.
 _Avoid_: session note, log entry, journal entry
 
+**Claim**:
+A line an agent writes, exactly `lifeOS: working on <project>`, when work moves to a Project; Harvest records the rest of the session, up to the next claim, in that Project's Activity Log.
+_Avoid_: tag, switch
+
 **Harvest**:
-The daily step that reads the agents' own past sessions and turns each into an Activity Log entry in the one Project it belongs to. The only thing that writes to an Activity Log.
+The daily step that reads the agents' own past sessions and turns each stretch of one (split at claims) into an Activity Log entry in the one Project it belongs to. The only thing that writes to an Activity Log.
 _Avoid_: capture, sync, import
 
 **Retro**:

@@ -36,28 +36,29 @@ Done when you have each session's id, agent and launch dir.
 
 ### 4. Route
 
-A session belongs to at most one Project, decided by its launch dir for the whole session:
+A session is cut into **stretches** at each **claim**: a line in assistant text that reads exactly `lifeOS: working on <project>`, naming a Project in `~/.lifeOS/projects/`. A claim naming any other Project is ignored and named in the report. Each stretch belongs to at most one Project. A stretch after a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project its launch dir matches:
 
 - **Repo match:** the launch dir is inside a git clone (`git -C <dir> rev-parse --show-toplevel`) with any remote (`git -C <dir> remote -v`) whose `host/owner/name` equals an entry in a Project's `repos`. Normalise both sides: ssh and https are equal, drop `.git`, compare case-insensitively.
 - **Dir match:** the launch dir equals, or sits under, an entry in a Project's `dirs`.
 
-A session matching nothing is **unmatched**: record its launch dir and days for the report, and read nothing more of it.
+A stretch matching nothing is **unmatched**: record its launch dir and days for the report, and read nothing more of it.
 
-Done when every collected session is routed or unmatched.
+Done when every stretch of every collected session is routed or unmatched.
 
 ### 5. Read
 
-For each routed session, for each pending day of its Project, read only the records whose timestamp falls on that local day. A session spanning midnight contributes to each day it touched.
+For each routed stretch, for each pending day of its Project, read only the stretch's records whose timestamp falls on that local day. A stretch spanning midnight contributes to each day it touched. A stretch's content goes only into its own Project's entry, even when the session's other stretches were about other Projects.
 
 - Read: user message text, assistant text, the file paths of edit and write tool calls, the messages of `git commit` commands, and whether each `git commit` and `git push` succeeded.
+- Skip the morning brief: the user message that runs `/lifeOS-morning` (or loads the `lifeOS-morning` skill) and every record up to the next user message. It summarises every Project, so it belongs to none.
 - Skip: thinking, all other tool results, sidechains and subagents (`isSidechain: true`, `subagents/` folders, opencode child sessions), and compaction records (`isCompactSummary: true`).
-- Keep a session-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
+- Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 
 Done when every routed session-day is read or dropped.
 
 ### 6. Write Day Entries
 
-Write one Day Entry per Project per pending day that has any kept session-day, folding all of them together. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
+Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
 
 Write as a **paraphrase**. Code, logs, stack traces and credentials stay out entirely; short identifiers (ticket names, commit subjects, file paths, version numbers) may appear as is. Co-maintainers read the Project's log, so write for them too.
 

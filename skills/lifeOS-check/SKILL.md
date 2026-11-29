@@ -38,7 +38,7 @@ Every check runs, even after one fails. When the Loadout itself fails, skip the 
 - **MCP:** every entry in a layer's `config/mcp.json` has exactly one of `command` or `url`.
 - **Projects:** every `projects/*/project.md` has `project` and at least one of `repos` or `dirs`. No repo (compared as `host/owner/name`) and no dir appears in two Projects. Every folder under `projects/` is listed in the Loadout.
 - **Freshness** (a warning, never a failure): after `git fetch`, warn for each layer or Project behind its remote; the fix is `/lifeOS-morning` or `/lifeOS-bootstrap`.
-- **Retention** (a warning, never a failure): Claude deletes transcripts at 30 days. Find top-level transcripts in `~/.claude/projects/*/*.jsonl` last modified 25 or more days ago. Warn for each one whose launch dir routes to a Project (`../lifeOS-harvest/SKILL.md` step 4) that has no Day Entry for its last day of activity.
+- **Retention** (a warning, never a failure): Claude deletes transcripts at 30 days. Find top-level transcripts in `~/.claude/projects/*/*.jsonl` last modified 25 or more days ago. Split each into stretches at its claims and route each stretch as `../lifeOS-harvest/SKILL.md` step 4 does. Warn for each stretch that routes to a Project with no Day Entry for the stretch's last day of activity.
 
 ### Wiring
 

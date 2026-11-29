@@ -208,6 +208,32 @@ def test_a_loadout_that_names_its_machine_fails(machine: Machine) -> None:
     assert "FAIL  Loadout: ~/.lifeOS/loadout.md: machine is taken from the machine · fix: remove the machine line" in lines
 
 
+def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".lifeOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    said = lambda text, at: {"type": "assistant", "cwd": str(launch), "timestamp": at,
+                             "message": {"content": [{"type": "text", "text": text}]}}
+    records = [
+        {"type": "user", "cwd": str(launch), "timestamp": "2026-10-01T12:00:00Z"},
+        said("Here is the plan.\nlifeOS: working on nowhere", "2026-10-01T12:30:00Z"),
+        said("lifeOS: working on other\nStarting on it.", "2026-10-02T09:00:00Z"),
+        {"type": "user", "cwd": str(launch), "timestamp": "2026-10-02T12:00:00Z"},
+    ]
+    transcript = machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    old = time.time() - 26 * 86400
+    os.utime(transcript, (old, old))
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        "warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode",
+        "warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode",
+        "Check: ok",
+    ])
+
+
 def test_the_machine_name_falls_back_to_the_short_hostname(machine: Machine) -> None:
     machine.command("scutil", "exit 1")
     machine.command("hostname", '[ "$1" = "-s" ] && echo other')

@@ -37,16 +37,17 @@ Show it in this shape, Projects with the most recent activity first:
 
 ## <project> · last touched <weekday> <date> (<n> days)
 **Left at:** <the latest entry's end state>
-**Next:** <its next step>
+**Next:** <n>. <its next step>
 **Open:** <its open threads, separated by ·>
 
 ## Still open, oldest first
-- <date> <thread or untaken next step> (<project>)
+- <n>. <date> <thread or untaken next step> (<project>)
 
 ---
 Layers: <current | updated | updated, run /lifeOS-bootstrap | left alone: layers> · Projects: <current | pulled: projects | left alone: projects> · Unmatched dirs: <dirs> (add to a Project?) · Pushes: <ok | failed: projects> · Retro: <n> days since last · Check: <ok | n failures: first one>
 ```
 
+- **Numbers:** number every **Next:** and every **Still open** line 1, 2, 3… down the page, so the owner can pick one by number.
 - **Card:** built from the Project's latest Day Entry. When entries from more than one author or machine share the latest day, fold them together and name each author. Leave out the **Open:** line when that entry has no open threads.
 - **Still open:** threads and next steps from older entries that no later entry has resolved. Judge resolution from what the later entries say was done. Leave the list out when it is empty.
 - **Footer:** `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in `~/.lifeOS/credentials`. Retro days count from the date in `~/.lifeOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.lifeOS/layers/lifeOS/skills/lifeOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too.
@@ -59,3 +60,9 @@ Done when every gathered Project has a card and every older unresolved thread is
 Write today's date to `~/.lifeOS/morning-ran`. The session-start nudge reads it.
 
 Done when reading the file back gives today's date.
+
+### 6. Pick up
+
+End the brief with one line: `Pick an item by number, or name a Project.` When the owner picks one, make the first line of your next reply the **claim** for its Project, exactly `lifeOS: working on <project>`, then start on the item. Harvest records everything after the claim in that Project's log, whatever dir the session was started in, and records the brief itself in no log.
+
+Done when the owner has picked, and the claim line opens your reply; or the owner has moved on without picking.

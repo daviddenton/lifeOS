@@ -88,6 +88,16 @@ Its `AGENTS.md` holds one rule, "Verify before done", because every tackOS skill
 
 ## Start with tackOS alone
 
+On a new Mac, one line does it all. First make your token (step 2 below), then run this, with `<owner>` as the GitHub account that holds your tackOS repos:
+
+```
+curl -fsSL https://raw.githubusercontent.com/<owner>/tackOS/main/bootstrap.sh | bash -s -- <owner>
+```
+
+`bootstrap.sh` installs each missing tool (Homebrew, git, Node, uv and Claude Code). It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts Claude Code on `/tackOS-sync`. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.
+
+To set up by hand, or for opencode:
+
 You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew install uv`), and Claude Code, opencode or both.
 
 1. **Host tackOS.** Put tackOS in a GitHub repo you can push to, for example your own copy named `tackOS`. The Retro and your own edits push to it.
@@ -189,7 +199,7 @@ A machine set up before tackOS was renamed from lifeOS (2026-11-29) needs these 
 3. Remove the old managed links, which point into `~/.lifeOS`: `find ~/.claude/rules ~/.claude/skills ~/.config/opencode/skills -maxdepth 1 -type l -lname "$HOME/.lifeOS/*" -delete`.
 4. Run `/tackOS-sync` from a new session. Its step 3 points each repo at its new URL.
 
-If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`.
+If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`.
 
 ## Naming standard
 

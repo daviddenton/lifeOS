@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 The **Retro** reads recent sessions for **friction**, and the agents' config for **Drift** (what an agent holds that no layer declares), and turns both into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories; the only harness change it makes is removing a skill folder it adopted into a layer. Vocabulary: `GLOSSARY.md` in the lifeOS layer.
 
-Layers hold nothing private. Every proposal, diff and commit message is written so that no Project, client, person or repo could be identified from it. Transcripts are read locally and stay there.
+Layers hold nothing private. Every proposal, diff and commit message is written so that no Project, client, person or repo could be identified from it. The one exception is a **Local Layer**, which is never committed or pushed: it can hold a value that names a repo, person or client. Transcripts are read locally and stay there.
 
 ## Steps
 
@@ -50,7 +50,7 @@ Load `writing-for-agents` for how to write any rule. Prefer the strongest fix: a
 
 Turn signals and drift into **proposals**. Each proposal has:
 
-- **Target layer:** the Loadout layer (or one of its Rulesets) whose **scope line** covers the friction: the first paragraph under the title of its `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`. Scopes run from every domain, through one domain (such as building software or personal life), to this machine only. For friction, choose the narrowest scope it belongs to, but put something in a this-machine-only layer only when it would be wrong on any other machine. For drift, propose the layer whose scope line says this machine only, since the change was made on this machine; propose a wider layer instead only when the item is plainly right for every machine (or for one domain on every machine), and say so in the reason. With no this-machine-only layer in the Loadout, propose the narrowest layer that fits and say that a Machine Layer would hold it. Target lifeOS only for a fault in the machinery itself. Never choose by a layer's name or position.
+- **Target layer:** the Loadout layer (or one of its Rulesets) whose **scope line** covers the friction: the first paragraph under the title of its `AGENTS.md`, or of its `README.md` when it has no `AGENTS.md`. Scopes run from every domain, through one domain (such as building software or personal life), to this machine only. For friction, choose the narrowest scope it belongs to, but put something in a this-machine-only layer only when it would be wrong on any other machine. For drift, a value that names a repo, person or client goes only to a layer whose scope line says it is never pushed (a Local Layer), copied exactly; with no such layer in the Loadout, put it on the For you list with the hint to add one. For other drift, propose the pushed layer whose scope line says this machine only, since the change was made on this machine; propose a wider layer instead only when the item is plainly right for every machine (or for one domain on every machine), and say so in the reason. With no this-machine-only layer in the Loadout, propose the narrowest layer that fits and say that a Machine Layer would hold it. Target lifeOS only for a fault in the machinery itself. Never choose by a layer's name or position.
 - **Kind**, exactly one of:
   - **Rule:** an edit to the layer's `AGENTS.md`.
   - **Skill edit:** a change to a Personal Skill in the layer.
@@ -73,8 +73,8 @@ Done when every proposal has a yes or a no.
 
 ### 7. Apply
 
-For each yes, in its layer's checkout `~/.lifeOS/layers/<layer>`: apply the diff, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again. A declined drift item stays drift: it comes back at every Retro until it is adopted into a layer or the owner removes it from the agent's config.
+For each yes, in its layer's folder `~/.lifeOS/layers/<layer>`: apply the diff. A Local Layer stops there, since it has no repo. In any other layer, commit it alone with the reason as the message, run the `lifeOS-check` skill (Sources only, since a New skill is wired only by the next bootstrap), and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. Declined proposals are not recorded anywhere; if the friction recurs, the next Retro proposes it again. A declined drift item stays drift: it comes back at every Retro until it is adopted into a layer or the owner removes it from the agent's config.
 
 Write the window's end, the time the Retro started reading, to `~/.lifeOS/retro-since` as an ISO 8601 local time.
 
-Done when `git status` in each touched layer shows it level with its remote (or the blocked push is recorded) and `retro-since` holds the window's end time. If any New skill, Adopt skill or Config landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.
+Done when each touched Local Layer reads back with its diff applied, `git status` in each other touched layer shows it level with its remote (or the blocked push is recorded), and `retro-since` holds the window's end time. If any New skill, Adopt skill or Config landed, tell the owner to run `/lifeOS-bootstrap` so that every wired agent can see it.

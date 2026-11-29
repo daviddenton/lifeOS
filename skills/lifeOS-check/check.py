@@ -64,6 +64,7 @@ def stale(detail: str) -> Finding:
 class Layer:
     name: str
     path: Path
+    is_git: bool
 
 
 @dataclass(frozen=True)
@@ -190,16 +191,21 @@ def normalise_repo(url: str) -> str:
     return text.rstrip("/").removesuffix(".git")
 
 
-def layer_name(url: str) -> str:
-    return repo_name(url).removeprefix("lifeOS-layer-")
-
-
-def project_name(entry: Any) -> tuple[str, bool] | None:
+def entry_name(entry: Any, prefix: str) -> tuple[str, bool] | None:
+    """A Loadout entry's folder name, and whether it is a git repo: a URL, or a {folder: name} entry."""
     if isinstance(entry, str):
-        return repo_name(entry).removeprefix("lifeOS-project-"), True
+        return repo_name(entry).removeprefix(prefix), True
     if isinstance(entry, dict) and isinstance(entry.get("folder"), str):
         return entry["folder"], False
     return None
+
+
+def layer_name(entry: Any) -> tuple[str, bool] | None:
+    return entry_name(entry, "lifeOS-layer-")
+
+
+def project_name(entry: Any) -> tuple[str, bool] | None:
+    return entry_name(entry, "lifeOS-project-")
 
 
 def read_loadout() -> tuple[Loadout | None, list[Finding]]:
@@ -214,8 +220,9 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     problems = [
         *([] if isinstance(data.get("author"), str) and data["author"] else [("no author", edit)]),
         *([("machine is taken from the machine", "remove the machine line")] if "machine" in data else []),
-        *([] if isinstance(layers, list) and layers and all(isinstance(url, str) for url in layers)
-          and repo_name(layers[0]) == "lifeOS" else [("layers must be a list of URLs starting with lifeOS", edit)]),
+        *([] if isinstance(layers, list) and layers and all(layer_name(entry) for entry in layers)
+          and layer_name(layers[0]) == ("lifeOS", True)
+          else [("layers must be a list of URLs or {folder: name} entries, starting with the lifeOS URL", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
           else [("projects must be a list of URLs or {folder: name} entries", edit)]),
         *([] if isinstance(agents, list) and agents and set(agents) <= set(AGENTS)
@@ -226,7 +233,7 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     loadout = Loadout(
         author=data["author"],
         machine=machine_name(),
-        layers=tuple(Layer(name, LAYERS / name) for name in map(layer_name, layers)),
+        layers=tuple(Layer(name, LAYERS / name, is_git) for name, is_git in map(layer_name, layers)),
         projects=tuple(
             ProjectRef(name, LIFE / "projects" / name, is_git)
             for name, is_git in (project_name(entry) for entry in projects)
@@ -430,7 +437,7 @@ def behind(repo: Path) -> Finding | None:
 
 
 def freshness_findings(loadout: Loadout) -> list[Finding]:
-    repos = [layer.path for layer in loadout.layers] + [ref.path for ref in loadout.projects if ref.is_git]
+    repos = [entry.path for entry in (*loadout.layers, *loadout.projects) if entry.is_git]
     return [finding for finding in parallel(behind, [repo for repo in repos if repo.is_dir()]) if finding]
 
 

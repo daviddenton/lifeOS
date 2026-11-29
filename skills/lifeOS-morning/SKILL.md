@@ -10,11 +10,11 @@ Start the day: run Harvest, then show the **brief**, a page per Project that say
 
 ### 1. Update the layers and Projects
 
-Run `git pull --ff-only` in every layer in `~/.lifeOS/layers/`. Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/lifeOS-bootstrap` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
+Run `git pull --ff-only` in every git layer in `~/.lifeOS/layers/` (a Local Layer has no repo). Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/lifeOS-bootstrap` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
 
 Then run `git pull --rebase` in every git Project in `~/.lifeOS/projects/`, so the brief sees Day Entries from other machines and members. Each writer has its own files, so the rebase never conflicts. Leave a Project whose pull fails as it is.
 
-Done when every layer and git Project is pulled or named as left alone.
+Done when every git layer and git Project is pulled or named as left alone.
 
 ### 2. Harvest
 

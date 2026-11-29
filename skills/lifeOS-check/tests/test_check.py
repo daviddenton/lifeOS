@@ -194,7 +194,7 @@ def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> Non
     machine.write(".lifeOS/loadout.md", LOADOUT.replace(f"{GITHUB}lifeOS\n", f"{GITHUB}notlife\n"))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.lifeOS/loadout.md: layers must be a list of URLs starting with lifeOS · fix: fix the file" in lines
+    assert "FAIL  Loadout: ~/.lifeOS/loadout.md: layers must be a list of URLs or {folder: name} entries, starting with the lifeOS URL · fix: fix the file" in lines
     assert [line for line in lines if line.startswith("skip")] == [
         f"skip  {name}: needs a sound Loadout"
         for name in ("External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
@@ -360,6 +360,23 @@ def test_drift_lists_what_the_harness_holds_and_no_layer_declares(machine: Machi
         "drift  ~/.claude/skills/mine: unmanaged skill",
         "Drift: 3 items",
     ])
+
+
+def add_local_layer(machine: Machine) -> None:
+    machine.write(".lifeOS/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
+    machine.write_json(".lifeOS/layers/local/config/claude-settings.json", {"theme": "dark"})
+    record = json.loads((machine.life / "applied" / "claude-settings.json").read_text())
+    machine.write_json(".lifeOS/applied/claude-settings.json", {**record, "leaves": [
+        *record["leaves"], {"path": ["theme"], "value": "dark", "prior": {"found": True}}]})
+
+
+def test_a_local_layer_declares_a_setting_without_a_remote(machine: Machine) -> None:
+    add_local_layer(machine)
+    assert machine.run() == (0, [
+        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
+        "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
+    ])
+    assert 'drift  ~/.claude/settings.json: theme "dark"' not in machine.run("--drift")[1]
 
 
 def test_drift_finds_harness_additions_and_owner_edits_but_not_agent_owned_entries(machine: Machine) -> None:

@@ -44,9 +44,9 @@ Done when every behind set has an answer.
 
 For each yes, inside `external/<set>/`, re-add every kept and newly chosen skill at the new tag, using the same command as step 2. Remove dropped skills with `npx skills remove --skill <name> -y`. Then check that every lock entry has the new `ref`.
 
-Commit only the lock, with message `Upgrade <set> External Set to <new-tag>`, then run the `lifeOS-check` skill (Sources only) and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. A no leaves the set untouched.
+In a Local Layer, which has no repo, stop after the lock check. Otherwise commit only the lock, with message `Upgrade <set> External Set to <new-tag>`, then run the `lifeOS-check` skill (Sources only) and push only if it reports `Check: ok`. A failed check leaves the commit local and goes in the report with its fixes. A no leaves the set untouched.
 
-Done when every yes shows its layer level with the remote in `git status`, or its blocked push is recorded.
+Done when every yes in a git layer shows that layer level with the remote in `git status`, or its blocked push is recorded, and every yes in a Local Layer has the new `ref` in its lock.
 
 ### 5. Report
 

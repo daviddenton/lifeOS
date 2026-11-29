@@ -22,8 +22,12 @@ _Avoid_: core, defaults, personal layer
 An OS Layer for one area of life or work, stacked on lifeOS, and listed only by the Loadouts that need it. The owner's are **lifeOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **lifeOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
 
 **Machine Layer**:
-An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Any name works; `lifeOS-layer-<machine>`, after the name the machine reports and last in its Loadout, is the convention.
+An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Any name works; `lifeOS-layer-<machine>`, after the name the machine reports and last of its Loadout's pushed layers, is the convention.
 _Avoid_: host layer, local config
+
+**Local Layer**:
+An OS Layer that is a folder on one machine, never committed or pushed, listed in the Loadout as `folder: <name>`. Its scope line says so. It is the only layer that can hold a setting that names a repo, person or client.
+_Avoid_: private layer, ignore list
 
 
 **Scope line**:

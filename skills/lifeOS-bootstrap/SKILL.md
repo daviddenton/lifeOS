@@ -38,7 +38,8 @@ git config --add credential.helper 'store --file ~/.lifeOS/credentials'
 
 Then:
 
-- Each layer: `~/.lifeOS/layers/<layer>`, where `<layer>` is the repo name without the `lifeOS-layer-` prefix (`lifeOS` stays `lifeOS`). Clone if absent; otherwise `git pull --ff-only`.
+- Each git layer: `~/.lifeOS/layers/<layer>`, where `<layer>` is the repo name without the `lifeOS-layer-` prefix (`lifeOS` stays `lifeOS`). Clone if absent; otherwise `git pull --ff-only`.
+- Each folder layer (a Local Layer): `~/.lifeOS/layers/<name>` must already exist.
 - Each git Project: `~/.lifeOS/projects/<name>`, where `<name>` is the repo name without the `lifeOS-project-` prefix. Clone if absent; otherwise `git pull --rebase`.
 - Each folder Project: `~/.lifeOS/projects/<name>` must already exist.
 
@@ -89,7 +90,8 @@ layers:                  # order matters: later layers win config scalars
   - https://github.com/daviddenton/lifeOS
   - https://github.com/daviddenton/lifeOS-layer-work
   - https://github.com/daviddenton/lifeOS-layer-home
-  - https://github.com/daviddenton/lifeOS-layer-dirtyM2   # the Machine Layer, last
+  - https://github.com/daviddenton/lifeOS-layer-dirtyM2   # the Machine Layer
+  - folder: local        # a Local Layer: ~/.lifeOS/layers/local, never committed or pushed
 projects:
   - https://github.com/daviddenton/lifeOS-project-http4k
   - folder: garden       # folder-backed: ~/.lifeOS/projects/garden
@@ -118,7 +120,7 @@ When the token expires, fetches and pushes fail: replace the token in its one li
 
 ### Layer anatomy
 
-Everything is optional except that a layer is a git repo:
+Everything is optional except that a layer is a git repo, or a folder for a Local Layer:
 
 - `AGENTS.md`: the layer's rules.
 - `skills/<name>/SKILL.md`: Personal Skills. A Ruleset is a folder in its layer with its own `skills/` and `external/`.

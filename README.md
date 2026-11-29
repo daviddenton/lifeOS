@@ -8,7 +8,7 @@ lifeOS is the machinery only: it holds no one's choices. Your ways of working go
 
 ### OS Layers
 
-An **OS Layer** is a git repo of agent instructions and skills. Every layer is optional except lifeOS, which is always first. Later layers stack on top of it:
+An **OS Layer** is a git repo of agent instructions and skills (or, for a Local Layer, a folder). Every layer is optional except lifeOS, which is always first. Later layers stack on top of it:
 
 ```
 lifeOS                        the machinery, with no one's choices in it
@@ -16,7 +16,10 @@ lifeOS                        the machinery, with no one's choices in it
   lifeOS-layer-<name>         your own layer, for example how you build software
     lifeOS-layer-<area>       a layer for one area, installed only where you list it
       lifeOS-layer-<machine>  the Machine Layer: what is true of one machine only
+        local                 a Local Layer: a folder on this machine, never pushed
 ```
+
+A **Local Layer** holds what can go in no pushed layer: a setting that names a repo, person or client. List it last in the Loadout as `- folder: local`, and make its folder `~/.lifeOS/layers/local` with a scope line that says it is never pushed. Nothing backs it up, so copy `~/.lifeOS` across when you rebuild the machine.
 
 A layer can hold any of these:
 
@@ -40,7 +43,7 @@ A **Loadout** is what one machine carries: its layers, its Projects and the agen
 ~/.lifeOS/
   loadout.md              the Loadout (private to this machine, never committed)
   credentials             the token that reaches your lifeOS repos
-  layers/<layer>/         one checkout per layer, the only working copy; <layer> is the repo name without lifeOS-layer-
+  layers/<layer>/         one checkout per layer, the only working copy; <layer> is the repo name without lifeOS-layer-, or a Local Layer's folder
   projects/<name>/        one folder per Project
   applied/                what bootstrap wrote into each agent's config
 ```
@@ -192,6 +195,7 @@ If you change `skills/lifeOS-check/check.py`, change the check list in its skill
 | Shared OS Layer | `lifeOS-layer-<name>` | your GitHub | `lifeOS-layer-work` |
 | Area OS Layer (installed only where a Loadout lists it) | `lifeOS-layer-<area>` | wherever that area's people are | `lifeOS-layer-home`, `lifeOS-layer-acme` |
 | Machine Layer (one machine only) | `lifeOS-layer-<machine>` | your GitHub | `lifeOS-layer-dirtyM2` |
+| Local Layer (one machine, never pushed) | no repo: a folder | this machine only | `local` |
 | Project | `lifeOS-project-<name>` | wherever that Project's members are | `lifeOS-project-http4k` |
 
 `<name>` is the Project's lowercase slug, and its folder is `~/.lifeOS/projects/<name>/`. A layer's folder is `~/.lifeOS/layers/<name>/`, its repo name without `lifeOS-layer-`. `<machine>` is the machine's name exactly as it reports it ([Machine name](skills/lifeOS-bootstrap/SKILL.md#machine-name)). Layer names are conventions: the machinery finds a layer's role by its scope line, never by its name.

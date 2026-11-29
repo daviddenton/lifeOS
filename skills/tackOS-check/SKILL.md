@@ -59,3 +59,7 @@ A gap that a sync run would close (a missing or stale managed link, a managed se
 
 - **Config:** each part of `~/.claude/settings.json`, the `mcpServers` key of `~/.claude.json`, or `~/.config/opencode/opencode.json` that its ownership record does not hold, with its path and its value as JSON. A whole object or array that holds nothing recorded is one item; inside a recorded one, each unrecorded scalar or array element is one item, so a managed leaf the owner changed shows with its current value. Empty objects and arrays are not drift.
 - **Skill:** each entry in a wired agent's skills folder that is not a managed link, except hidden names and the folders an agent writes itself (Claude's `synced`).
+
+### Private
+
+`--private <file>` lists each line of a draft that names a Project, as `private  line <n>: <name>`, and exits 1 when there is one. The Retro runs it on its proposals before it shows them. A Project's names are its name, each repo's owner and name, and each of its dirs' folders below the first under the home folder (the first is a generic root, such as `dev`). A name is matched whole and in any case. A name that a layer also has is not counted, since a proposal names its layer.

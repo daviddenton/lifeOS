@@ -817,6 +817,42 @@ def drift_report(loadout: Loadout) -> int:
     return 0
 
 
+def dir_names(directory: str) -> list[str]:
+    """The folders that name a Project: all below the first under home, which is a generic root such as dev."""
+    path = Path(os.path.expanduser(directory))
+    if not path.is_relative_to(HOME):
+        return [path.name]
+    parts = path.relative_to(HOME).parts
+    return list(parts[1:] or parts)
+
+
+def private_names(loadout: Loadout, projects: list[Project]) -> list[str]:
+    """Every name that identifies a Project, except one a layer also has, since proposals name their layer."""
+    layer_names = {name for layer in loadout.layers for name in (layer.name.lower(), f"tackos-layer-{layer.name.lower()}")}
+    names = {
+        name.lstrip(".").lower()
+        for project in projects
+        for name in [project.name, *(part for repo in project.repos for part in repo.split("/")[1:]), *(n for d in project.dirs for n in dir_names(d))]
+    }
+    return sorted((name for name in names if name and name not in layer_names), key=len, reverse=True)
+
+
+def private_report(loadout: Loadout, draft: Path) -> int:
+    projects, _ = read_projects(loadout)
+    names = private_names(loadout, projects)
+    alternatives = "|".join(map(re.escape, names)) or "(?!)"
+    pattern = re.compile(rf"(?<![\w-])({alternatives})(?![\w-])", re.IGNORECASE)
+    hits = [
+        (number, name)
+        for number, line in enumerate(draft.read_text().splitlines(), start=1)
+        for name in dict.fromkeys(match.lower() for match in pattern.findall(line))
+    ]
+    for number, name in hits:
+        print(f"private  line {number}: {name}")
+    print(f"Private: {len(hits)} item{'' if len(hits) == 1 else 's'}" if hits else "Private: none")
+    return 1 if hits else 0
+
+
 def put(node: Any, path: tuple[str, ...], value: Any) -> Any:
     """`node` with `value` set at `path`, appended when the path ends in an array element; containers are made as needed."""
     if not path:
@@ -1030,6 +1066,8 @@ def main(argv: list[str]) -> int:
     loadout, loadout_problems = read_loadout()
     if "--drift" in argv and loadout is not None:
         return drift_report(loadout)
+    if "--private" in argv and loadout is not None:
+        return private_report(loadout, Path(argv[argv.index("--private") + 1]))
     if ("--plan" in argv or "--apply" in argv) and loadout is not None:
         return plan_report(loadout, apply="--apply" in argv)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]

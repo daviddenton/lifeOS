@@ -555,3 +555,20 @@ def test_values_left_from_an_emptied_fragment_are_stale(machine: Machine) -> Non
         "warn  Wiring: stale, run /tackOS-sync (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
         "~/.claude/settings.json: statusLine.command is no longer managed; ~/.claude/settings.json: permissions.allow[] is no longer managed)",
     ])
+
+
+def test_private_lists_each_line_that_names_a_project(machine: Machine) -> None:
+    draft = machine.write("draft.md", "Layer: work\nRun the tests in demo first.\nThe ACME/app build broke.\nA demo-style example and an apple.\n")
+    assert machine.run("--private", str(draft)) == (1, [
+        "private  line 2: demo",
+        "private  line 3: acme",
+        "private  line 3: app",
+        "Private: 3 items",
+    ])
+
+
+def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace("agents:", "  - folder: tackos\nagents:"))
+    machine.write(".tackOS/projects/tackos/project.md", f"---\nproject: tackos\nrepos:\n  - {GITHUB}tackOS-layer-work\ndirs:\n  - ~/.tackOS\n---\n")
+    draft = machine.write("draft.md", "Layer: work\nA fault in the tackOS machinery, in tackOS-layer-work.\n")
+    assert machine.run("--private", str(draft)) == (0, ["Private: none"])

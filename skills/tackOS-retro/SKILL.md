@@ -63,7 +63,9 @@ Turn signals and drift into **proposals**. Each proposal has:
 
 When friction comes from an External Skill, never edit its files. Propose instead a wrapper Personal Skill under a different name, or an upstream note the owner can send. A friction whose fix belongs in a development Repository (a lint rule, a CI job, a repo doc) goes on a separate **For you** list with no diff.
 
-Done when every signal from step 3 and every drift item from step 4 has become a proposal, gone on the For you list, or been set aside with a one-line reason.
+Then write every proposal for a layer other than a Local Layer (its layer, reason, severity and diff, not the For you list) to a file in a temporary folder, and run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --private <file>`. Reword each line it lists, and run it again.
+
+Done when every signal from step 3 and every drift item from step 4 has become a proposal, gone on the For you list, or been set aside with a one-line reason, and `--private` prints `Private: none`.
 
 ### 6. Approve
 

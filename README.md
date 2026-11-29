@@ -90,10 +90,10 @@ Its `AGENTS.md` holds one rule, "Verify before done", because every tackOS skill
 
 ## Start with tackOS alone
 
-On a new Mac, one line does it all. First make your token (step 2 below), then run this, with `<owner>` as the GitHub account that holds your tackOS repos:
+On a new Mac, one line does it all. First make your token (step 2 below), then run this. To use your own fork, replace both `daviddenton`s with the GitHub account that holds your tackOS repos:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/<owner>/tackOS/main/bootstrap.sh | bash -s -- <owner>
+curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash -s -- daviddenton
 ```
 
 `bootstrap.sh` installs each missing tool (Homebrew, git, Node, uv and Claude Code). It asks for your token, your name and your layer and Project repos (a repo name or a URL), and writes the Loadout. Then it clones tackOS and starts Claude Code on `/tackOS-sync`. On other systems it installs nothing: it names each missing tool and stops. It skips each step that is already done, so you can run it again.

@@ -45,7 +45,7 @@ A **Loadout** is what one machine carries: its layers, its Projects and the agen
   credentials             the token that reaches your tackOS repos
   layers/<layer>/         one checkout per layer, the only working copy; <layer> is the repo name without tackOS-layer-, or a Local Layer's folder
   projects/<name>/        one folder per Project
-  applied/                what bootstrap wrote into each agent's config
+  applied/                what sync wrote into each agent's config
 ```
 
 Your development repos stay where you keep them. tackOS never clones, moves or edits them.
@@ -63,11 +63,11 @@ A session belongs to the Project whose repos or dirs contain the dir you started
 
 ### Wiring
 
-`/tackOS-bootstrap` builds the Loadout and connects each agent to it:
+`/tackOS-sync` builds the Loadout and connects each agent to it:
 
 - **Claude Code:** a link per layer in `~/.claude/rules/` to its `AGENTS.md`, and a link per skill in `~/.claude/skills/`.
 - **opencode:** each `AGENTS.md` in the `instructions` of `~/.config/opencode/opencode.json`, a link per skill in `~/.config/opencode/skills/`, and a command for each skill you invoke yourself.
-- **Config:** each layer's fragments, merged into the agent's own files. Bootstrap changes only the entries it owns and records them in `~/.tackOS/applied/`. It never overwrites an entry you changed: it reports it as a conflict.
+- **Config:** each layer's fragments, merged into the agent's own files. Sync changes only the entries it owns and records them in `~/.tackOS/applied/`. It never overwrites an entry you changed: it reports it as a conflict.
 
 Content is linked, not copied. When you edit a skill in its layer, every agent sees the change at once.
 
@@ -75,7 +75,7 @@ Content is linked, not copied. When you edit a skill in its layer, every agent s
 
 | Skill | What it does |
 |---|---|
-| `/tackOS-bootstrap` | Builds or refreshes the Loadout. Safe to run again at any time. |
+| `/tackOS-sync` | Builds or refreshes the Loadout. Safe to run again at any time. |
 | `/tackOS-morning` | Pulls every layer and Project, runs Harvest, and shows the brief: per Project, where you left it, the next step and what is still open. |
 | `tackOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
 | `/tackOS-retro` | Finds friction in recent sessions, and **Drift** (a permission, setting, MCP server or skill you added in the agent itself), and proposes changes to your layers. Drift goes to your Machine Layer unless it is right for every machine. Each change lands only when you approve it. |
@@ -98,7 +98,7 @@ You need: git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew inst
      clone https://github.com/<owner>/tackOS ~/.tackOS/layers/tackOS
    ```
 4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode reads only what tackOS wires and ignores `~/.claude`.
-5. **Bootstrap.** Run `cd ~/.tackOS/layers/tackOS` and start your agent. In Claude Code, type `/tackOS-bootstrap`. In opencode, send `Load the tackOS-bootstrap skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and bootstrap is what creates them). Bootstrap asks for your name, your layers (just tackOS for now), your Projects (none yet) and the agents to wire. It takes the machine's name from the machine ([Machine name](skills/tackOS-bootstrap/SKILL.md#machine-name)). It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
+5. **Sync.** Run `cd ~/.tackOS/layers/tackOS` and start your agent. In Claude Code, type `/tackOS-sync`. In opencode, send `Load the tackOS-sync skill with your skill tool and follow it.` (opencode offers only global commands after `/`, and sync is what creates them). Sync asks for your name, your layers (just tackOS for now), your Projects (none yet) and the agents to wire. It takes the machine's name from the machine ([Machine name](skills/tackOS-sync/SKILL.md#machine-name)). It writes the Loadout, shows you a plan, and changes nothing until you say yes. It ends with `Check: ok`.
 6. **Start each day** with `/tackOS-morning`. Claude Code reminds you when the brief has not run today.
 7. **Start your Base Layer** when you have a rule or skill of your own: see [Add your Base Layer](#add-your-base-layer).
 
@@ -106,13 +106,13 @@ If something seems wrong at any time, ask your agent to check tackOS: that runs 
 
 ## Grow from there
 
-Each step below ends the same way: change the Loadout or a layer, then run `/tackOS-bootstrap`.
+Each step below ends the same way: change the Loadout or a layer, then run `/tackOS-sync`.
 
 ### Add a Project
 
 1. Create a private repo named `tackOS-project-<name>`, and add it to your token.
 2. Add its URL under `projects:` in `~/.tackOS/loadout.md`. For a Project without git, add `- folder: <name>` instead.
-3. Run `/tackOS-bootstrap`. It clones the repo to `~/.tackOS/projects/<name>/`.
+3. Run `/tackOS-sync`. It clones the repo to `~/.tackOS/projects/<name>/`.
 4. Write `project.md` there, then commit and push it:
    ```markdown
    ---
@@ -138,14 +138,14 @@ Your **Base Layer** holds your ways of working for every domain: rules such as h
 1. Create a repo, and add it to your token. Any name works; `tackOS-layer-base` is the convention, and its checkout is then `~/.tackOS/layers/base`.
 2. Give it an `AGENTS.md` whose scope line says it is for every domain, then `skills/`, `config/` fragments or External Sets, as in the table above.
 3. Add its URL under `layers:` in the Loadout, straight after tackOS.
-4. Run `/tackOS-bootstrap`.
+4. Run `/tackOS-sync`.
 
 ### Add your own layer
 
 1. Create a repo named `tackOS-layer-<name>`, for example `tackOS-layer-work`, and add it to your token. Its checkout is `~/.tackOS/layers/<name>`.
 2. Give it an `AGENTS.md` whose scope line names its area, then `skills/`, `config/` fragments or External Sets, as in the table above. Put only what that area needs in it.
 3. Add its URL under `layers:` in the Loadout, after your Base Layer. Order matters: when two layers set the same config value, the later layer wins.
-4. Run `/tackOS-bootstrap`.
+4. Run `/tackOS-sync`.
 
 tackOS holds nothing private, so that every Loadout can carry it. Keep personal and client matters in your own layers, and keep work records in Projects.
 
@@ -157,37 +157,37 @@ A **Machine Layer** holds what is true of one machine only: a local tool's permi
 2. Create a private repo, and add it to your token. Any name works; `tackOS-layer-<machine>`, for example `tackOS-layer-dirtyM2`, is the convention.
 3. Give it a `README.md` (or an `AGENTS.md`, if it has rules) whose scope line says it is for this machine only.
 4. Add its URL as the last entry under `layers:`, so that its settings win.
-5. Run `/tackOS-bootstrap`.
+5. Run `/tackOS-sync`.
 
 Put a setting here only when it would be wrong on another machine. Anything that every machine needs belongs in the layer for its domain.
 
 ### Add a Ruleset
 
-A Ruleset is a folder inside a layer, for example `tackOS-layer-work/rulesets/kotlin/`, with its own `skills/` and `external/`. Bootstrap finds its skills like any other.
+A Ruleset is a folder inside a layer, for example `tackOS-layer-work/rulesets/kotlin/`, with its own `skills/` and `external/`. Sync finds its skills like any other.
 
 ### Add External Skills
 
-Create `external/<set>/` in the layer (or Ruleset) that should own the skills, and follow "Adding a set" in [the upgrade skill](skills/tackOS-upgrade-skills/SKILL.md). Commit only `skills-lock.json`. Bootstrap installs the skills from it on every machine. To use your own version of an External Skill, write a Personal Skill that wraps it.
+Create `external/<set>/` in the layer (or Ruleset) that should own the skills, and follow "Adding a set" in [the upgrade skill](skills/tackOS-upgrade-skills/SKILL.md). Commit only `skills-lock.json`. Sync installs the skills from it on every machine. To use your own version of an External Skill, write a Personal Skill that wraps it.
 
 ### Add MCP servers
 
-Add an entry to the layer's `config/mcp.json`: `command`, `args` and `env` for a local server, or `url` and `headers` for a remote one. Bootstrap writes it into each agent. Never put a secret in a layer.
+Add an entry to the layer's `config/mcp.json`: `command`, `args` and `env` for a local server, or `url` and `headers` for a remote one. Sync writes it into each agent. Never put a secret in a layer.
 
 ## Change tackOS
 
 Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. This is the only working copy, so link to it from elsewhere if you want. Then commit and push. Every machine picks the change up at its next `/tackOS-morning`, which pulls every layer:
 
 - A content edit is live at once, because every link points into the checkout.
-- A change of shape (a skill or an `AGENTS.md` added or removed, a config fragment, an External Set) shows in the brief's footer as `run /tackOS-bootstrap`.
+- A change of shape (a skill or an `AGENTS.md` added or removed, a config fragment, an External Set) shows in the brief's footer as `run /tackOS-sync`.
 
 The Retro does the same from your sessions: it proposes edits, and it commits and pushes each one you approve.
 
-A machine set up before tackOS was renamed from lifeOS (2026-11-29) needs these steps once, before its next bootstrap:
+A machine set up before tackOS was renamed from lifeOS (2026-11-29) needs these steps once, before its next sync:
 
 1. Move the folders: `mv ~/.lifeOS ~/.tackOS`, then `mv ~/.tackOS/layers/lifeOS ~/.tackOS/layers/tackOS`. If the `lifeos` Project is on the machine, also `mv ~/.tackOS/projects/lifeos ~/.tackOS/projects/tackos`. (A Loadout older still, with `~/.lifeOS/os/`, first runs `mv ~/.tackOS/os ~/.tackOS/layers`.)
 2. In `~/.tackOS/loadout.md`, change each URL's `lifeOS` to `tackOS`, and `lifeOS-project-lifeos` to `tackOS-project-tackos`.
 3. Remove the old managed links, which point into `~/.lifeOS`: `find ~/.claude/rules ~/.claude/skills ~/.config/opencode/skills -maxdepth 1 -type l -lname "$HOME/.lifeOS/*" -delete`.
-4. Run `/tackOS-bootstrap` from a new session. Its step 3 points each repo at its new URL.
+4. Run `/tackOS-sync` from a new session. Its step 3 points each repo at its new URL.
 
 If you change `skills/tackOS-check/check.py`, change the check list in its skill to match, and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`.
 
@@ -203,4 +203,4 @@ If you change `skills/tackOS-check/check.py`, change the check list in its skill
 | Local Layer (one machine, never pushed) | no repo: a folder | this machine only | `local` |
 | Project | `tackOS-project-<name>` | wherever that Project's members are | `tackOS-project-http4k` |
 
-`<name>` is the Project's lowercase slug, and its folder is `~/.tackOS/projects/<name>/`. A layer's folder is `~/.tackOS/layers/<name>/`, its repo name without `tackOS-layer-`. `<machine>` is the machine's name exactly as it reports it ([Machine name](skills/tackOS-bootstrap/SKILL.md#machine-name)). Layer names are conventions: the machinery finds a layer's role by its scope line, never by its name.
+`<name>` is the Project's lowercase slug, and its folder is `~/.tackOS/projects/<name>/`. A layer's folder is `~/.tackOS/layers/<name>/`, its repo name without `tackOS-layer-`. `<machine>` is the machine's name exactly as it reports it ([Machine name](skills/tackOS-sync/SKILL.md#machine-name)). Layer names are conventions: the machinery finds a layer's role by its scope line, never by its name.

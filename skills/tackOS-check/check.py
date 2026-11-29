@@ -27,8 +27,8 @@ LIFE = HOME / ".tackOS"
 LAYERS = LIFE / "layers"
 HELPER = ["", "store --file ~/.tackOS/credentials"]
 AGENTS = ("claude", "opencode")
-BOOTSTRAP = "/tackOS-bootstrap"
-TOKEN = "the token, per bootstrap's Credentials section"
+SYNC = "/tackOS-sync"
+TOKEN = "the token, per sync's Credentials section"
 PROFILES = (".zshrc", ".bashrc", ".profile")
 OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
 FRONT = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
@@ -211,7 +211,7 @@ def project_name(entry: Any) -> tuple[str, bool] | None:
 def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     path = LIFE / "loadout.md"
     if not path.is_file():
-        return None, [fail("~/.tackOS/loadout.md is missing", BOOTSTRAP)]
+        return None, [fail("~/.tackOS/loadout.md is missing", SYNC)]
     data, error = frontmatter(path)
     if data is None:
         return None, [fail(f"~/.tackOS/loadout.md: {error}", "fix the file")]
@@ -241,21 +241,21 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
         agents=tuple(agents),
     )
     missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
-    nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per bootstrap's Machine name section")]
+    nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per sync's Machine name section")]
     return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing)]
 
 
 def missing_fix(entry: Layer | ProjectRef) -> str:
-    """Bootstrap clones a git entry but never makes a folder one, so the owner makes it."""
+    """Sync clones a git entry but never makes a folder one, so the owner makes it."""
     if entry.is_git:
-        return BOOTSTRAP
+        return SYNC
     if isinstance(entry, Layer):
-        return "make the folder, since bootstrap never makes a Local Layer"
-    return "make the folder with a project.md, since bootstrap never makes a folder Project"
+        return "make the folder, since sync never makes a Local Layer"
+    return "make the folder with a project.md, since sync never makes a folder Project"
 
 
 def machine_name() -> str:
-    """The name Day Entries carry, per bootstrap's Machine name section."""
+    """The name Day Entries carry, per sync's Machine name section."""
     asked = (["scutil", "--get", "LocalHostName"], ["hostname", "-s"])
     return next((name for name in (run(args).stdout.strip() for args in asked) if name), "")
 
@@ -270,8 +270,8 @@ def repo_credentials(repo: Path) -> list[Finding]:
     helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.split("\n")[:-1]
     reachable = git(repo, "ls-remote", "origin", "HEAD").returncode == 0
     return [
-        *([] if origin.startswith("https://") else [fail(f"{tilde(repo)}: origin is not https ({origin or 'none'})", BOOTSTRAP)]),
-        *([] if helpers == HELPER else [fail(f"{tilde(repo)}: credential helper is not set", BOOTSTRAP)]),
+        *([] if origin.startswith("https://") else [fail(f"{tilde(repo)}: origin is not https ({origin or 'none'})", SYNC)]),
+        *([] if helpers == HELPER else [fail(f"{tilde(repo)}: credential helper is not set", SYNC)]),
         *([] if reachable else [fail(f"{tilde(repo)}: cannot reach origin", TOKEN)]),
     ]
 
@@ -339,7 +339,7 @@ def external_findings(sets: list[ExternalSet]) -> list[Finding]:
     return [
         *(fail(error, "fix the lock file") for error in (s.lock_error for s in sets) if error),
         *(
-            fail(f"{tilde(s.path)}: {name} is not installed", BOOTSTRAP)
+            fail(f"{tilde(s.path)}: {name} is not installed", SYNC)
             for s in sets for name in lock_entries(s) if not (s.installed / name).is_dir()
         ),
         *(
@@ -442,7 +442,7 @@ def behind(repo: Path) -> Finding | None:
     if git(repo, "fetch", "--quiet", "origin", timeout=60).returncode != 0:
         return warn(f"{tilde(repo)}: could not fetch", TOKEN)
     count = git(repo, "rev-list", "--count", "HEAD..@{u}").stdout.strip()
-    return warn(f"{tilde(repo)} is {count} commit{'' if count == '1' else 's'} behind", "/tackOS-morning or /tackOS-bootstrap") if count not in ("", "0") else None
+    return warn(f"{tilde(repo)} is {count} commit{'' if count == '1' else 's'} behind", "/tackOS-morning or /tackOS-sync") if count not in ("", "0") else None
 
 
 def freshness_findings(loadout: Loadout) -> list[Finding]:
@@ -583,7 +583,7 @@ def managed(entry: Path) -> bool:
 
 @dataclass(frozen=True)
 class Change:
-    """One step of bootstrap's plan: the line the owner reads, and the action that makes it so.
+    """One step of sync's plan: the line the owner reads, and the action that makes it so.
 
     A step with no action is a collision: it blocks the whole apply until the owner clears it."""
     line: str
@@ -609,7 +609,7 @@ def link_changes(targets: dict[Path, Path]) -> list[Change]:
                           stale(f"missing {tilde(link)}"))
         if not managed(link):
             return Change(f"collision  {tilde(link)} is not a managed link · fix: move it aside, then plan again", (9, tilde(link)), None,
-                          fail(f"unmanaged {tilde(link)} holds a Loadout name", f"move it aside, then run {BOOTSTRAP}"), collision=True)
+                          fail(f"unmanaged {tilde(link)} holds a Loadout name", f"move it aside, then run {SYNC}"), collision=True)
         if os.path.realpath(link) != os.path.realpath(target):
             return Change(f"link  repoint {tilde(link)} -> {tilde(target)}", (1, tilde(link)), make(link, target),
                           stale(f"{tilde(link)} points elsewhere"))
@@ -697,7 +697,7 @@ def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class ConfigTarget:
-    """One agent config file bootstrap merges into, its ownership record, and the managed set it should hold."""
+    """One agent config file sync merges into, its ownership record, and the managed set it should hold."""
     output: Path
     record: Path
     wanted: dict[str, Any]
@@ -737,7 +737,7 @@ def config_targets(loadout: Loadout, skills: list[Skill]) -> list[ConfigTarget]:
 
 
 def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
-    """The Wiring check's config findings: the gaps in bootstrap's own plan, so the two never disagree."""
+    """The Wiring check's config findings: the gaps in sync's own plan, so the two never disagree."""
     def findings(target: ConfigTarget) -> list[Finding]:
         if not target.output.exists() and leaves(target.wanted):
             return [stale(f"{tilde(target.output)} is not applied")]
@@ -887,13 +887,13 @@ def new_step(path: tuple[str, ...], value: Any, before: dict[str, Any]) -> Step:
 
 
 def renewed(leaf: Leaf, value: Any) -> Leaf:
-    """A kept leaf after its fragment value changed: a found value becomes one bootstrap replaced."""
+    """A kept leaf after its fragment value changed: a found value becomes one sync replaced."""
     before = {"replaced": leaf["value"]} if "found" in leaf["prior"] else leaf["prior"]
     return {**leaf, "value": value, "prior": before}
 
 
 def tidy(document: Any, created: list[tuple[str, ...]]) -> Any:
-    """`document` without the containers bootstrap created that are now empty, deepest first."""
+    """`document` without the containers sync created that are now empty, deepest first."""
     def drop_empty(doc: Any, container: tuple[str, ...]) -> Any:
         return cut(doc, container, None) if lookup(doc, container) in ({}, []) else doc
     return reduce(drop_empty, sorted(created, key=len, reverse=True), document)
@@ -901,7 +901,7 @@ def tidy(document: Any, created: list[tuple[str, ...]]) -> Any:
 
 @dataclass(frozen=True)
 class Merge:
-    """Bootstrap's record algorithm applied to one output: the steps it takes, the leaves in conflict, and what it writes."""
+    """Sync's record algorithm applied to one output: the steps it takes, the leaves in conflict, and what it writes."""
     steps: list[Step]
     conflicts: list[Leaf]
     document: Any
@@ -948,7 +948,7 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
     record, record_error = read_json(target.record)
     broken = [error for error in (output_error, record_error) if error]
     if broken:
-        fixes = {output_error: "fix the file", record_error: BOOTSTRAP}
+        fixes = {output_error: "fix the file", record_error: SYNC}
         return [Change(f"collision  {error} · fix: fix the file, then plan again", (9, error), None, fail(error, fixes[error]), collision=True)
                 for error in broken], []
     merged = merge_plan({} if document is MISSING else document, {"leaves": [], "created": []} if record is MISSING else record, target.wanted)
@@ -1006,7 +1006,7 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
             print(f"{LABELS[finding.level]}  {name}: {finding.detail}" + (f" · fix: {finding.fix}" if finding.fix else ""))
         if gaps:
             listed = "; ".join(gaps[:4]) + ("; …" if len(gaps) > 4 else "")
-            print(f"warn  {name}: stale, run {BOOTSTRAP} ({len(gaps)} gap{'' if len(gaps) == 1 else 's'}: {listed})")
+            print(f"warn  {name}: stale, run {SYNC} ({len(gaps)} gap{'' if len(gaps) == 1 else 's'}: {listed})")
     failures = sum(finding.level == "fail" for _, findings in sections for finding in findings)
     print("Check: ok" if not failures else f"Check: {failures} failure{'s' if failures > 1 else ''}")
     return 1 if failures else 0

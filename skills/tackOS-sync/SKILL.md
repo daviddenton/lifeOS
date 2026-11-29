@@ -1,5 +1,5 @@
 ---
-name: tackOS-bootstrap
+name: tackOS-sync
 description: Build or refresh this machine's Loadout from ~/.tackOS/loadout.md.
 disable-model-invocation: true
 ---
@@ -17,7 +17,7 @@ Check, never install:
 - Node at least 22.20 (`node --version`). Hint: `nvm install --lts && nvm alias default 'lts/*'`.
 - `git`, and a token in `~/.tackOS/credentials` that reaches every Loadout repo: `git -c credential.helper= -c credential.helper='store --file ~/.tackOS/credentials' ls-remote <url> HEAD` per repo. Hint: [Credentials](#credentials).
 - `uv`, which runs the `tackOS-check` script (and any `uvx` server in `config/mcp.json`). Hint: `brew install uv`.
-- When the Loadout names opencode (or names no agents): the shell profile (`~/.zshrc`, `~/.bashrc` or `~/.profile`) exports `OPENCODE_DISABLE_CLAUDE_CODE=1`, so that opencode reads only what tackOS wires and ignores `~/.claude`. Check the profile, not this shell: opencode reads the variable when it starts, and the shell running bootstrap may predate it. Hint: add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to the profile and open a new terminal before starting opencode.
+- When the Loadout names opencode (or names no agents): the shell profile (`~/.zshrc`, `~/.bashrc` or `~/.profile`) exports `OPENCODE_DISABLE_CLAUDE_CODE=1`, so that opencode reads only what tackOS wires and ignores `~/.claude`. Check the profile, not this shell: opencode reads the variable when it starts, and the shell running sync may predate it. Hint: add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to the profile and open a new terminal before starting opencode.
 
 Done when every check passes, or you have stopped and listed each failure with its hint.
 
@@ -95,11 +95,11 @@ layers:                  # order matters: later layers win config scalars
 projects:
   - https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
-agents: [claude, opencode]  # the agents bootstrap wires; both when absent. Harvest reads every agent's sessions regardless
+agents: [claude, opencode]  # the agents sync wires; both when absent. Harvest reads every agent's sessions regardless
 ---
 ```
 
-`~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and bootstrapped again.
+`~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and synced again.
 
 ### Machine name
 
@@ -144,9 +144,9 @@ Wire only the agents in the Loadout's `agents` (both when absent). An agent drop
 
 Merge each fragment kind across layers in Loadout order: objects merge deeply, arrays concatenate and dedupe, later scalars win. Each output's **managed set** is built from the sources the table below gives it.
 
-Each output file is shared with other writers: iTerm and other tools add hooks, and the agents write their own settings. So bootstrap changes only what it owns, and keeps an **ownership record** per output in `~/.tackOS/applied/<record>`, named in the table below.
+Each output file is shared with other writers: iTerm and other tools add hooks, and the agents write their own settings. So sync changes only what it owns, and keeps an **ownership record** per output in `~/.tackOS/applied/<record>`, named in the table below.
 
-Work in **leaves**: a scalar at an object path, or one element of an array (an object element is compared whole). Values are equal when they are equal as JSON: types must match, and key order inside objects is ignored. The record is JSON: a list of leaves, each with its `path` (a list of object keys, ending in `"[]"` for an array element, such as `["instructions", "[]"]`; never an index), the `value` applied, and its **prior**: `{"absent": true}` (bootstrap added it), `{"replaced": <old value>}`, or `{"found": true}` (the output already held the same value, so the owner keeps it). It also lists the containers bootstrap `created`.
+Work in **leaves**: a scalar at an object path, or one element of an array (an object element is compared whole). Values are equal when they are equal as JSON: types must match, and key order inside objects is ignored. The record is JSON: a list of leaves, each with its `path` (a list of object keys, ending in `"[]"` for an array element, such as `["instructions", "[]"]`; never an index), the `value` applied, and its **prior**: `{"absent": true}` (sync added it), `{"replaced": <old value>}`, or `{"found": true}` (the output already held the same value, so the owner keeps it). It also lists the containers sync `created`.
 
 Compute every change in memory, then write the output and its record once:
 
@@ -155,7 +155,7 @@ Compute every change in memory, then write the output and its record once:
 3. **New:** for each managed leaf not yet recorded: if the output already holds the same value, record it as `found` and change nothing. If the path holds a different value, replace it and record that value as the prior. If absent, add it (append, for an array) and record `absent`.
 4. **Tidy:** remove an object or array that step 1 emptied, if the record lists it as `created`. Dropped leaves, including dropped conflicts, leave the record.
 
-A **conflict** (the owner changed or removed a leaf bootstrap applied, or a path's shape does not fit, such as a scalar where the fragment needs an object) is never overwritten or re-added. The plan lists each one on every run until the owner settles it by editing the fragment or the output. Leaves bootstrap does not own are never touched. Keys keep their order; an edited array element moves to the end, since it is dropped and added. Between layers, a later layer's value replaces an earlier one of a different shape. An empty `{}` or `[]` in a fragment has no effect. Write JSON with two-space indentation, in the file's existing key order. Write every path bootstrap puts into a config or record under the home folder as `~/…`, so that `~/.tackOS/` stays free of absolute paths. Lasting tweaks belong in a fragment.
+A **conflict** (the owner changed or removed a leaf sync applied, or a path's shape does not fit, such as a scalar where the fragment needs an object) is never overwritten or re-added. The plan lists each one on every run until the owner settles it by editing the fragment or the output. Leaves sync does not own are never touched. Keys keep their order; an edited array element moves to the end, since it is dropped and added. Between layers, a later layer's value replaces an earlier one of a different shape. An empty `{}` or `[]` in a fragment has no effect. Write JSON with two-space indentation, in the file's existing key order. Write every path sync puts into a config or record under the home folder as `~/…`, so that `~/.tackOS/` stays free of absolute paths. Lasting tweaks belong in a fragment.
 
 Each output belongs to its agent, so it is applied only when that agent is wired.
 
@@ -167,7 +167,7 @@ Each output belongs to its agent, so it is applied only when that agent is wired
 
 ### MCP servers
 
-`config/mcp.json` maps each server name to one agent-neutral entry, in the shape most MCP servers document: a local server has `command`, optional `args` and optional `env`; a remote server has `url` and optional `headers`. Secrets stay out of it, since layers are committed. Bootstrap writes each entry in every agent's form:
+`config/mcp.json` maps each server name to one agent-neutral entry, in the shape most MCP servers document: a local server has `command`, optional `args` and optional `env`; a remote server has `url` and optional `headers`. Secrets stay out of it, since layers are committed. Sync writes each entry in every agent's form:
 
 | Agent | Local | Remote |
 |---|---|---|
@@ -178,4 +178,4 @@ Omit a key whose source is absent. opencode 2.x nests servers under `mcp.servers
 
 ### Projects
 
-A Project is `~/.tackOS/projects/<name>/`: `project.md` (its Project Definition) and `activity/` (its Activity Log). Bootstrap fetches and validates Projects only. It never writes to them; only Harvest writes to an Activity Log.
+A Project is `~/.tackOS/projects/<name>/`: `project.md` (its Project Definition) and `activity/` (its Activity Log). Sync fetches and validates Projects only. It never writes to them; only Harvest writes to an Activity Log.

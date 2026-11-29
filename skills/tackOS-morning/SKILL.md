@@ -10,7 +10,7 @@ Start the day: run Harvest, then show the **brief**, a page per Project that say
 
 ### 1. Update the layers and Projects
 
-Run `git pull --ff-only` in every git layer in `~/.tackOS/layers/` (a Local Layer has no repo). Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/tackOS-bootstrap` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
+Run `git pull --ff-only` in every git layer in `~/.tackOS/layers/` (a Local Layer has no repo). Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/tackOS-sync` applies a shape change. Leave a layer with local changes, or one that cannot fast-forward, as it is.
 
 Then run `git pull --rebase` in every git Project in `~/.tackOS/projects/`, so the brief sees Day Entries from other machines and members. Each writer has its own files, so the rebase never conflicts. Leave a Project whose pull fails as it is.
 
@@ -44,7 +44,7 @@ Show it in this shape, Projects with the most recent activity first:
 - <n>. <date> <thread or untaken next step> (<project>)
 
 ---
-Layers: <current | updated | updated, run /tackOS-bootstrap | left alone: layers> · Projects: <current | pulled: projects | left alone: projects> · Unmatched dirs: <dirs> (add to a Project?) · Pushes: <ok | failed: projects> · Retro: <n> days since last · Check: <ok | n failures: first one>
+Layers: <current | updated | updated, run /tackOS-sync | left alone: layers> · Projects: <current | pulled: projects | left alone: projects> · Unmatched dirs: <dirs> (add to a Project?) · Pushes: <ok | failed: projects> · Retro: <n> days since last · Check: <ok | n failures: first one>
 ```
 
 - **Numbers:** number every **Next:** and every **Still open** line 1, 2, 3… down the page, so the owner can pick one by number.

@@ -161,7 +161,7 @@ def test_a_changed_fragment_value_is_set_in_place(machine: Machine) -> None:
     assert machine.run("--plan") == (0, ["Plan: nothing to do"])
 
 
-def test_containers_bootstrap_made_go_when_their_last_leaf_goes(machine: Machine) -> None:
+def test_containers_sync_made_go_when_their_last_leaf_goes(machine: Machine) -> None:
     before = read(machine, ".claude/settings.json")
     settings_fragment(machine, {**SETTINGS_FRAGMENT, "hooks": {"Stop": [NUDGE]}})
     assert machine.run("--apply")[0] == 0
@@ -174,7 +174,7 @@ def test_containers_bootstrap_made_go_when_their_last_leaf_goes(machine: Machine
     assert read(machine, ".tackOS/applied/claude-settings.json")["created"] == []
 
 
-def test_deleting_the_last_fragment_still_releases_what_bootstrap_applied(machine: Machine) -> None:
+def test_deleting_the_last_fragment_still_releases_what_sync_applied(machine: Machine) -> None:
     (machine.life / "layers" / "tackOS" / "config" / "claude-settings.json").unlink()
     plan = [
         'config  ~/.claude/settings.json: remove statusLine.type "command"',

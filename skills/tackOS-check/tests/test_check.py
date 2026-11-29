@@ -275,7 +275,7 @@ def test_a_machine_without_a_name_fails(machine: Machine) -> None:
     machine.command("hostname", "exit 1")
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: this machine has no name · fix: set one, per bootstrap's Machine name section" in lines
+    assert "FAIL  Loadout: this machine has no name · fix: set one, per sync's Machine name section" in lines
 
 
 def loosen_credentials(machine: Machine) -> None:
@@ -341,22 +341,22 @@ def list_absent_folder_project(machine: Machine) -> None:
 
 
 FAILURES: list[tuple[Callable[[Machine], None], str]] = [
-    (list_absent_git_layer, "FAIL  Loadout: ~/.tackOS/layers/gone is missing · fix: /tackOS-bootstrap"),
-    (list_absent_local_layer, "FAIL  Loadout: ~/.tackOS/layers/local is missing · fix: make the folder, since bootstrap never makes a Local Layer"),
-    (list_absent_folder_project, "FAIL  Loadout: ~/.tackOS/projects/garden is missing · fix: make the folder with a project.md, since bootstrap never makes a folder Project"),
+    (list_absent_git_layer, "FAIL  Loadout: ~/.tackOS/layers/gone is missing · fix: /tackOS-sync"),
+    (list_absent_local_layer, "FAIL  Loadout: ~/.tackOS/layers/local is missing · fix: make the folder, since sync never makes a Local Layer"),
+    (list_absent_folder_project, "FAIL  Loadout: ~/.tackOS/projects/garden is missing · fix: make the folder with a project.md, since sync never makes a folder Project"),
 
     (loosen_credentials, "FAIL  Credentials: ~/.tackOS/credentials has mode 644 · fix: chmod 600 ~/.tackOS/credentials"),
-    (drop_helper, "FAIL  Credentials: ~/.tackOS/layers/work: credential helper is not set · fix: /tackOS-bootstrap"),
+    (drop_helper, "FAIL  Credentials: ~/.tackOS/layers/work: credential helper is not set · fix: /tackOS-sync"),
     (break_frontmatter, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),
     (rename_skill, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
     (drop_pointer_target, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: pointer ./guide.md does not exist · fix: fix the pointer"),
     (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.tackOS/layers/tackOS/skills/alpha, ~/.tackOS/layers/work/skills/alpha · fix: rename one"),
-    (uninstall_external, "FAIL  External Sets: ~/.tackOS/layers/work/external/acme: ext is not installed · fix: /tackOS-bootstrap"),
+    (uninstall_external, "FAIL  External Sets: ~/.tackOS/layers/work/external/acme: ext is not installed · fix: /tackOS-sync"),
     (ambiguous_server, "FAIL  MCP: ~/.tackOS/layers/work/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
     (unlisted_project, "FAIL  Projects: ~/.tackOS/projects/other is not in the Loadout · fix: add it to the Loadout or remove it"),
     (unlisted_project, "FAIL  Projects: github.com/acme/app is in more than one Project · fix: keep it in one Project"),
     (owner_edits_setting, "FAIL  Wiring: conflict in ~/.claude/settings.json: statusLine.command no longer holds bash status.sh · fix: edit the fragment or the output"),
-    (unmanaged_collision, "FAIL  Wiring: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /tackOS-bootstrap"),
+    (unmanaged_collision, "FAIL  Wiring: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /tackOS-sync"),
     (drop_profile_export, "FAIL  Wiring: no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1 · fix: add the export to the profile and open a new terminal"),
 ]
 
@@ -442,26 +442,26 @@ def test_a_collision_stops_a_sources_only_run(machine: Machine) -> None:
     unmanaged_collision(machine)
     code, lines = machine.run("--sources")
     assert code == 1
-    assert "FAIL  Collisions: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /tackOS-bootstrap" in lines
+    assert "FAIL  Collisions: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /tackOS-sync" in lines
 
 
-def test_gaps_that_bootstrap_closes_are_one_stale_warning(machine: Machine) -> None:
+def test_gaps_that_sync_closes_are_one_stale_warning(machine: Machine) -> None:
     (machine.home / ".claude" / "skills" / "alpha").unlink()
     machine.write(".tackOS/layers/work/skills/fresh/SKILL.md", skill("fresh"))
     code, lines = machine.run()
     assert code == 0
     assert problems(lines) == [
-        "warn  Wiring: stale, run /tackOS-bootstrap (3 gaps: missing ~/.claude/skills/alpha; "
+        "warn  Wiring: stale, run /tackOS-sync (3 gaps: missing ~/.claude/skills/alpha; "
         "missing ~/.claude/skills/fresh; missing ~/.config/opencode/skills/fresh)",
         "Check: ok",
     ]
 
 
-def test_a_new_managed_setting_is_stale_until_bootstrap_applies_it(machine: Machine) -> None:
+def test_a_new_managed_setting_is_stale_until_sync_applies_it(machine: Machine) -> None:
     machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Wiring: stale, run /tackOS-bootstrap (1 gap: ~/.claude/settings.json: tui not applied)", "Check: ok",
+        "warn  Wiring: stale, run /tackOS-sync (1 gap: ~/.claude/settings.json: tui not applied)", "Check: ok",
     ])
 
 
@@ -474,7 +474,7 @@ def test_a_layer_behind_its_remote_warns(machine: Machine) -> None:
     machine.git(clone, "push", "-q")
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Freshness: ~/.tackOS/layers/work is 1 commit behind · fix: /tackOS-morning or /tackOS-bootstrap", "Check: ok",
+        "warn  Freshness: ~/.tackOS/layers/work is 1 commit behind · fix: /tackOS-morning or /tackOS-sync", "Check: ok",
     ])
 
 
@@ -518,6 +518,6 @@ def test_values_left_from_an_emptied_fragment_are_stale(machine: Machine) -> Non
     machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", {})
     code, lines = machine.run()
     assert (code, [line for line in lines if "Wiring" in line]) == (0, [
-        "warn  Wiring: stale, run /tackOS-bootstrap (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
+        "warn  Wiring: stale, run /tackOS-sync (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
         "~/.claude/settings.json: statusLine.command is no longer managed; ~/.claude/settings.json: permissions.allow[] is no longer managed)",
     ])

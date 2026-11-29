@@ -50,7 +50,7 @@ Done when every yes in a git layer shows that layer level with the remote in `gi
 
 ### 5. Report
 
-List each set as upgraded, declined, current or unpinned, plus any failures. If any skill was added or removed, tell the owner to run `/tackOS-bootstrap` so that every agent picks up the change.
+List each set as upgraded, declined, current or unpinned, plus any failures. If any skill was added or removed, tell the owner to run `/tackOS-sync` so that every agent picks up the change.
 
 Done when the report is shown.
 

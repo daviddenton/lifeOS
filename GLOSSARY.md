@@ -1,6 +1,6 @@
 # tackOS
 
-A portable, self-improving agent setup that composes layered rules, skills and a daily loop, and runs the same way in Claude Code and opencode.
+A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in Claude Code and opencode.
 
 ## Language
 
@@ -11,7 +11,7 @@ A version-controlled bundle of agent instructions and skills that stacks with ot
 _Avoid_: config, dotfiles, harness
 
 **tackOS**:
-The machinery: the daily loop, skill management, Loadout composition, agent portability, and the one rule they need (verify before done). First in every Loadout, so it holds nothing private and none of any owner's choices.
+The machinery: the loop, skill management, Loadout composition, agent portability, and the one rule they need (verify before done). First in every Loadout, so it holds nothing private and none of any owner's choices.
 _Avoid_: core
 
 **Base Layer**:
@@ -73,6 +73,10 @@ _Avoid_: journal, history, notes
 **Day Entry**:
 One author's work in one Project on one machine over one day, harvested up to its `through` time; the unit an Activity Log is made of, and extended only by Harvest while it is that author and machine's newest.
 _Avoid_: session note, log entry, journal entry
+
+**Loop**:
+The cycle tackOS runs on any machine: start with the recap, work under a claimed Project, record with Harvest and improve with the Retro. It runs whenever the owner sits down at a machine, not on a schedule.
+_Avoid_: daily loop
 
 **Claim**:
 A line an agent writes, exactly `tackOS: working on <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log.

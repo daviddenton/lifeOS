@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="tackOS">
+  <path d="M16 68 L50 81 L84 68 L84 74 L50 87 L16 74 Z" fill="#8fa1ff"/>
+  <path d="M16 68 L50 55 L84 68 L50 81 Z" fill="#1f2950" stroke="#8fa1ff" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M16 52 L50 65 L84 52 L84 58 L50 71 L16 58 Z" fill="#55cdb9"/>
+  <path d="M16 52 L50 39 L84 52 L50 65 Z" fill="#143a35" stroke="#55cdb9" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M16 36 L50 49 L84 36 L84 42 L50 55 L16 42 Z" fill="#e2ae5c"/>
+  <path d="M16 36 L50 23 L84 36 L50 49 Z" fill="#3a2d17" stroke="#e2ae5c" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M50 9 V36" stroke="#e6ebf2" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="50" cy="9" r="6.5" fill="#8fa1ff"/>
+</svg>

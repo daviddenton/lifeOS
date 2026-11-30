@@ -1,3 +1,5 @@
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo.svg" width="96" height="96" alt="The tackOS logo: three layers pinned together"></picture></p>
+
 # tackOS
 
 > **TL;DR** tackOS keeps your Claude Code and opencode setup (rules, skills, settings and MCP servers) in git, stacks it in layers and wires it into every agent on every machine in the same way. A daily loop also records what you did, right up to now, and tells you where you left each piece of work.

@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tackOS Tour</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22 width=%2232%22 height=%2232%22 role=%22img%22 aria-label=%22tackOS%22%3E %3Cstyle%3E .base-side %7B fill: #1d2f8f; %7D .base %7B fill: #2b44c6; %7D .top-side %7B fill: #7a4c08; %7D .top %7B fill: #a1660f; %7D .pin %7B stroke: #121a27; %7D %40media %28prefers-color-scheme: dark%29 %7B .base-side %7B fill: #5f75e8; %7D .base %7B fill: #8fa1ff; %7D .top-side %7B fill: #b8843a; %7D .top %7B fill: #e2ae5c; %7D .pin %7B stroke: #e6ebf2; %7D %7D %3C/style%3E %3Cpath class=%22base-side%22 d=%22M10 62 L50 78 L90 62 L90 72 L50 88 L10 72 Z%22/%3E %3Cpath class=%22base%22 d=%22M10 62 L50 46 L90 62 L50 78 Z%22/%3E %3Cpath class=%22top-side%22 d=%22M10 40 L50 56 L90 40 L90 50 L50 66 L10 50 Z%22/%3E %3Cpath class=%22top%22 d=%22M10 40 L50 24 L90 40 L50 56 Z%22/%3E %3Cpath class=%22pin%22 d=%22M50 10 V40%22 fill=%22none%22 stroke-width=%228%22 stroke-linecap=%22round%22/%3E %3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: one 16:9 slide at a time on a wide screen, scaled with container units;
    below 761px wide or 461px tall, every slide stacks into one scrolling page.
@@ -28,7 +29,7 @@
   --l3: #a1660f; --l3-bg: #f5e9d4;
   --l4: #7146ba; --l4-bg: #ebe3f7;
   --l5: #616b7e; --l5-bg: #e5e8ee;
-  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Sora", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -126,10 +127,11 @@ h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m);
 .title { justify-content: space-between; }
 .title .cols { align-items: center; flex: 1; }
 .title h1 {
-  font-family: var(--font-display); font-weight: 800; font-size: var(--fs-hero);
-  letter-spacing: -.045em; line-height: .9;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-hero);
+  letter-spacing: -.035em; line-height: .9;
 }
 .title h1 span { color: var(--accent); }
+.title h1 .logo { display: block; width: .85em; height: .85em; margin: 0 0 .08em -.1em; }
 .title .tagline { font-family: var(--font-display); font-weight: 500; font-size: var(--fs-m); line-height: 1.25; max-width: 26ch; text-wrap: balance; }
 .title .copy { display: flex; flex-direction: column; gap: calc(var(--gap) * 1.2); }
 .stack-art { width: 100%; max-width: 520px; height: auto; justify-self: center; }
@@ -266,7 +268,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 
 /* ---------- statement ---------- */
 .statement .body { justify-content: center; gap: calc(var(--gap) * .8); }
-.statement .big { font-family: var(--font-display); font-weight: 800; font-size: calc(var(--fs-h) * 1.5); line-height: 1; letter-spacing: -.03em; text-wrap: balance; }
+.statement .big { font-family: var(--font-display); font-weight: 700; font-size: calc(var(--fs-h) * 1.5); line-height: 1; letter-spacing: -.03em; text-wrap: balance; }
 .statement .sub { font-size: var(--fs-m); color: var(--muted); max-width: 52ch; }
 
 /* ---------- recipe ---------- */
@@ -299,7 +301,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 /* ---------- why tack ---------- */
 .centred .body { justify-content: center; }
 .entry { display: flex; flex-direction: column; gap: calc(var(--gap) * .6); }
-.headword { font-family: var(--font-display); font-weight: 800; font-size: calc(var(--fs-h) * 1.1); letter-spacing: -.02em; line-height: 1; }
+.headword { font-family: var(--font-display); font-weight: 700; font-size: calc(var(--fs-h) * 1.1); letter-spacing: -.02em; line-height: 1; }
 .headword .pron { font-family: var(--font-mono); font-weight: 400; font-size: var(--fs-s); color: var(--muted); letter-spacing: 0; }
 .headword i { font-family: var(--font-body); font-weight: 400; font-size: var(--fs-s); color: var(--muted); }
 .senses { display: flex; flex-direction: column; gap: .5em; padding-left: 1.4em; font-size: var(--fs-s); }
@@ -518,7 +520,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
   <div class="meta"><span><b>tackOS</b></span><span>01 / 21</span></div>
   <div class="cols">
     <div class="copy">
-      <h1>tack<span>OS</span></h1>
+      <h1><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><path style="fill:var(--l1)" d="M16 68 L50 81 L84 68 L84 74 L50 87 L16 74 Z"/><path style="fill:var(--l1-bg);stroke:var(--l1)" stroke-width="2.5" stroke-linejoin="round" d="M16 68 L50 55 L84 68 L50 81 Z"/><path style="fill:var(--l2)" d="M16 52 L50 65 L84 52 L84 58 L50 71 L16 58 Z"/><path style="fill:var(--l2-bg);stroke:var(--l2)" stroke-width="2.5" stroke-linejoin="round" d="M16 52 L50 39 L84 52 L50 65 Z"/><path style="fill:var(--l3)" d="M16 36 L50 49 L84 36 L84 42 L50 55 L16 42 Z"/><path style="fill:var(--l3-bg);stroke:var(--l3)" stroke-width="2.5" stroke-linejoin="round" d="M16 36 L50 23 L84 36 L50 49 Z"/><path style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round" d="M50 9 V36"/><circle style="fill:var(--accent)" cx="50" cy="9" r="6.5"/></svg>tack<span>OS</span></h1>
       <p class="tagline">One agent setup,<br>on every machine.</p>
       <p class="lead">Rules, skills and config for Claude Code and opencode, kept in git, stacked in layers and linked into every agent.</p>
     </div>
@@ -747,7 +749,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
           <g class="h1c"><path class="sheet-edge" d="M80 76 L150 96 L220 76 L220 81 L150 101 L80 81 Z"/><path class="sheet-top" d="M80 76 L150 56 L220 76 L150 96 Z"/></g><g class="h2c"><path class="sheet-edge" d="M80 54 L150 74 L220 54 L220 59 L150 79 L80 59 Z"/><path class="sheet-top" d="M80 54 L150 34 L220 54 L150 74 Z"/></g><g class="h3c"><path class="sheet-edge" d="M80 32 L150 52 L220 32 L220 37 L150 57 L80 37 Z"/><path class="sheet-top" d="M80 32 L150 12 L220 32 L150 52 Z"/></g>
         </svg>
         <p>Each layer has one job, from general to specific, and the later one wins.</p></div>
-      <div class="pillar"><h3>Linked into each agent</h3>
+      <div class="pillar"><h3>In every agent</h3>
         <svg class="viz mini" viewBox="0 0 300 100" role="img" aria-label="A layer linked into two agents">
           <use class="ico-in h2c" href="#i-layer" x="34" y="24" width="52" height="52"/>
           <path class="flow" d="M96 50 C150 50 160 24 212 24"/><path class="flow" d="M96 50 C150 50 160 78 212 78"/>

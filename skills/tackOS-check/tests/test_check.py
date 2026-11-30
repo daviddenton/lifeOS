@@ -328,7 +328,23 @@ def drop_profile_export(machine: Machine) -> None:
     machine.write(".zshrc", "")
 
 
+def list_absent_git_layer(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", f"  - {GITHUB}tackOS-layer-gone\nprojects:"))
+
+
+def list_absent_local_layer(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
+
+
+def list_absent_folder_project(machine: Machine) -> None:
+    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: garden\n"))
+
+
 FAILURES: list[tuple[Callable[[Machine], None], str]] = [
+    (list_absent_git_layer, "FAIL  Loadout: ~/.tackOS/layers/gone is missing · fix: /tackOS-bootstrap"),
+    (list_absent_local_layer, "FAIL  Loadout: ~/.tackOS/layers/local is missing · fix: make the folder, since bootstrap never makes a Local Layer"),
+    (list_absent_folder_project, "FAIL  Loadout: ~/.tackOS/projects/garden is missing · fix: make the folder with a project.md, since bootstrap never makes a folder Project"),
+
     (loosen_credentials, "FAIL  Credentials: ~/.tackOS/credentials has mode 644 · fix: chmod 600 ~/.tackOS/credentials"),
     (drop_helper, "FAIL  Credentials: ~/.tackOS/layers/work: credential helper is not set · fix: /tackOS-bootstrap"),
     (break_frontmatter, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),

@@ -240,9 +240,18 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
         ),
         agents=tuple(agents),
     )
-    missing = [entry.path for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
+    missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
     nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per bootstrap's Machine name section")]
-    return loadout, [*nameless, *(fail(f"{tilde(entry)} is missing", BOOTSTRAP) for entry in missing)]
+    return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing)]
+
+
+def missing_fix(entry: Layer | ProjectRef) -> str:
+    """Bootstrap clones a git entry but never makes a folder one, so the owner makes it."""
+    if entry.is_git:
+        return BOOTSTRAP
+    if isinstance(entry, Layer):
+        return "make the folder, since bootstrap never makes a Local Layer"
+    return "make the folder with a project.md, since bootstrap never makes a folder Project"
 
 
 def machine_name() -> str:

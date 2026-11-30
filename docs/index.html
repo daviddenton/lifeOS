@@ -477,23 +477,23 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <div class="machine device laptop">
         <h3>Laptop <span>4 copies</span></h3>
         <p class="agents">Claude Code</p>
-        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
-        <div class="copyrow"><code>api/CLAUDE.md</code><span class="chip old">prose rule v3</span></div>
-        <div class="copyrow"><code>web/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
+        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
+        <div class="copyrow"><code>api/CLAUDE.md</code><span class="chip old">git rule v3</span></div>
+        <div class="copyrow"><code>web/CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
         <div class="copyrow"><code>~/.claude/settings.json</code><span class="chip old">12 permissions</span></div>
       </div>
       <div class="machine device desktop">
         <h3>Desktop <span>4 copies</span></h3>
         <p class="agents">opencode</p>
-        <div class="copyrow"><code>~/.config/opencode/<wbr>AGENTS.md</code><span class="chip old">prose rule v3</span></div>
+        <div class="copyrow"><code>~/.config/opencode/<wbr>AGENTS.md</code><span class="chip old">git rule v3</span></div>
         <div class="copyrow"><code>opencode.json</code><span class="chip old">2 of 5 MCP servers</span></div>
-        <div class="copyrow"><code>web/AGENTS.md</code><span class="chip old">prose rule v1</span></div>
+        <div class="copyrow"><code>web/AGENTS.md</code><span class="chip old">git rule v1</span></div>
         <div class="copyrow"><code>~/.config/opencode/<wbr>skills/</code><span class="chip old">3 skills stale</span></div>
       </div>
       <div class="machine device laptop">
         <h3>Client Mac <span>3 copies</span></h3>
         <p class="agents">Claude Code</p>
-        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip old">prose rule v2</span></div>
+        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip old">git rule v2</span></div>
         <div class="copyrow"><code>client/CLAUDE.md</code><span class="chip old">client rule + v2</span></div>
         <div class="copyrow"><code>~/.claude/skills/</code><span class="chip old">2 skills stale</span></div>
       </div>
@@ -508,12 +508,12 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <h2>Fixes don't travel</h2>
   <div class="body">
     <div class="viz-wrap">
-      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="On Friday you fix the prose rule on the laptop, version 4. On Monday the desktop still has version 3 and makes the same mistake. There's no path between them.">
+      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="On Friday you fix the git rule on the laptop, version 4. On Monday the desktop still has version 3 and makes the same mistake. There's no path between them.">
         <rect class="bezel" x="60" y="14" width="240" height="150" rx="8"/><rect class="box" x="68" y="22" width="224" height="134" rx="4"/><path class="bezel" d="M38 164 H322 L308 176 H52 Z"/>
         <path class="page-cur" d="M92 44 h42 l14 14 v56 h-56 Z"/><path class="ln" d="M134 44 v14 h14"/><text class="t-d" x="120.0" y="91.0" text-anchor="middle">v4</text>
         <rect class="sunk" x="168" y="54" width="108" height="9" rx="4"/><rect class="sunk" x="168" y="74" width="84" height="9" rx="4"/><rect class="sunk" x="168" y="94" width="96" height="9" rx="4"/>
         <text class="t-s t-m" x="180" y="214" text-anchor="middle">FRIDAY · LAPTOP</text>
-        <text class="t-b" x="180" y="238" text-anchor="middle">You fix the prose rule</text>
+        <text class="t-b" x="180" y="238" text-anchor="middle">You fix the git rule</text>
         <rect class="bezel" x="700" y="14" width="240" height="150" rx="8"/><rect class="box" x="708" y="22" width="224" height="134" rx="4"/><rect class="bezel" x="806.0" y="164" width="28" height="16"/><rect class="bezel" x="772.0" y="180" width="96" height="7" rx="3"/>
         <path class="page-old" d="M732 44 h42 l14 14 v56 h-56 Z"/><path class="ln" d="M774 44 v14 h14"/><text class="t-d" x="760.0" y="91.0" text-anchor="middle">v3</text>
         <rect class="sunk" x="808" y="54" width="108" height="9" rx="4"/><rect class="sunk" x="808" y="74" width="84" height="9" rx="4"/><rect class="sunk" x="808" y="94" width="96" height="9" rx="4"/>
@@ -536,19 +536,19 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <p class="lead">The same intent, written into different files in different shapes.</p>
   <div class="body">
     <div class="viz-wrap">
-      <svg class="viz" viewBox="0 0 1000 300" role="img" aria-label="One rule, write prose in British English, becomes a markdown line in Claude Code's CLAUDE.md and an AGENTS.md listed in opencode's opencode.json.">
+      <svg class="viz" viewBox="0 0 1000 300" role="img" aria-label="One rule, never commit straight to main, becomes a markdown line in Claude Code's CLAUDE.md and an AGENTS.md listed in opencode's opencode.json.">
         <rect class="box accent-box" x="0" y="95" width="290" height="110" rx="12"/>
         <text class="t-s t-acc" x="24" y="127">ONE RULE</text>
-        <text class="t-d" x="24" y="157">Write prose in</text>
-        <text class="t-d" x="24" y="183">British English.</text>
+        <text class="t-d" x="24" y="157">Never commit</text>
+        <text class="t-d" x="24" y="183">straight to main.</text>
         <path class="flow" d="M300 150 C370 150 370 65 440 65"/>
         <path class="flow" d="M300 150 C370 150 370 235 440 235"/>
         <rect class="box" x="450" y="10" width="550" height="110" rx="12"/>
         <text class="t-d" x="472" y="42">Claude Code</text>
         <text class="t-s t-m" x="980" y="42" text-anchor="end">~/.claude/CLAUDE.md</text>
         <rect class="sunk" x="466" y="56" width="518" height="52" rx="6"/>
-        <text x="482" y="78">## Prose</text>
-        <text x="482" y="98">- Write prose in British English.</text>
+        <text x="482" y="78">## Git</text>
+        <text x="482" y="98">- Never commit straight to main.</text>
         <rect class="box" x="450" y="180" width="550" height="110" rx="12"/>
         <text class="t-d" x="472" y="212">opencode</text>
         <text class="t-s t-m" x="980" y="212" text-anchor="end">~/.config/opencode/opencode.json</text>

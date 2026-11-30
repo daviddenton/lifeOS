@@ -333,7 +333,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   .hint { display: block; }
   .slide.roomy { --fs-xs: 1.22cqw; --fs-s: 1.62cqw; --fs-b: 1.85cqw; --fs-m: 2.25cqw; --gap: 2cqw; }
   .cols { grid-template-columns: 1fr 1fr; }
-  .title .cols { grid-template-columns: 1.05fr 1fr; }
+  .title .cols { grid-template-columns: .9fr 1.25fr; }
   .cols.wide-left { grid-template-columns: 1.25fr 1fr; }
   .machines { grid-template-columns: repeat(3, 1fr); }
   .issues { grid-template-columns: 1fr 1fr; }
@@ -364,9 +364,89 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 @media (prefers-reduced-motion: reduce) {
   .nav .bar i { transition: none; }
 }
+
+/* ---------- drawings: SVG in the layer hues; wide drawings scroll inside their box on a phone ---------- */
+.viz-wrap { overflow-x: auto; }
+.viz { display: block; width: 100%; min-width: 640px; height: auto; overflow: visible; }
+.viz text { font-family: var(--font-mono); font-size: 14px; fill: var(--ink); }
+.viz .t-d { font-family: var(--font-display); font-weight: 700; font-size: 19px; }
+.viz .t-b { font-family: var(--font-body); font-size: 15px; }
+.viz .t-s { font-size: 12.5px; letter-spacing: .02em; }
+.viz .t-m { fill: var(--muted); }
+.viz .t-acc { fill: var(--accent); }
+.viz .t-warn { fill: var(--warn); }
+.viz .big-x { font-size: 34px; }
+.viz .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.viz .accent-box { stroke: var(--accent); }
+.viz .sunk { fill: var(--sunk); }
+.viz .bezel { fill: var(--sunk); stroke: var(--muted); stroke-width: 2; }
+.viz .ln { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.viz .flow { fill: none; stroke: var(--accent); stroke-width: 2; marker-end: url(#arrow); }
+.viz .flow.merge { stroke-dasharray: 6 5; }
+.viz .lost { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 6; }
+.viz .zone { fill: var(--warn-bg); fill-opacity: .5; stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.viz .page-cur { fill: var(--l1-bg); stroke: var(--l1); stroke-width: 1.5; }
+.viz .page-old { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.5; }
+.viz .dot { fill: var(--accent); }
+.viz .lane { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 2 6; }
+.viz .q-ring { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 2; }
+.arrowhead { fill: var(--accent); }
+.tie { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.sheet-hatch { fill: url(#hatch); stroke: none; }
+.hatch-line { stroke: var(--l3); stroke-width: 1.4; }
+.slab.local .sheet-top { stroke-dasharray: 6 4; }
+.stack-art.iso { max-width: none; }
+.stack-art .sheet-note { fill: var(--muted); font-size: 11px; }
+.stack-art .iso-caption { font-family: var(--font-display); font-weight: 700; font-size: 19px; fill: var(--ink); }
+@keyframes settle { from { transform: translateY(-24px); opacity: 0; } }
+.title.is-current .slab, .title.is-current .pin { animation: settle .7s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@media (prefers-reduced-motion: reduce) { .title.is-current .slab, .title.is-current .pin { animation: none; } }
+
+/* small icons */
+.ico { width: 1.25em; height: 1.25em; vertical-align: -.25em; margin-right: .45em; flex: none; }
+.ico.big { width: 2.2em; height: 2.2em; display: block; margin: 0 0 .35em; }
+.tile h3 .ico.big { display: inline-block; width: 1.3em; height: 1.3em; margin: 0 .4em 0 0; vertical-align: -.22em; }
+.ico .s { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .s.ink { stroke: var(--ink); }
+.ico .f { fill: var(--accent); }
+.ico .f1 { fill: var(--l1-bg); stroke: var(--l1); stroke-width: 1.5; stroke-linejoin: round; }
+.ico .f3 { fill: var(--l3-bg); stroke: var(--l3); stroke-width: 1.5; stroke-linejoin: round; }
+
+/* one bucket: each line carries its owner's colour */
+.fline.own-personal { box-shadow: inset 4px 0 var(--l2); }
+.fline.own-work { box-shadow: inset 4px 0 var(--l3); }
+.fline.own-client { box-shadow: inset 4px 0 var(--warn); }
+.fline.own-machine { box-shadow: inset 4px 0 var(--l4); }
+
+/* machines drawn as devices */
+.machine.device { border: 2px solid var(--muted); border-bottom-width: .7em; border-radius: .7em .7em .35em .35em; position: relative; margin-bottom: 1em; }
+.machine.device.laptop::after { content: ""; position: absolute; left: -3%; right: -3%; bottom: -1.15em; height: .45em; background: var(--muted); border-radius: 0 0 .6em .6em; }
+.machine.device.desktop::after { content: ""; position: absolute; left: 38%; right: 38%; bottom: -1.15em; height: .45em; background: var(--muted); border-radius: .2em; box-shadow: 0 -.25em 0 -.05em var(--muted); }
+
+/* the brief in a terminal window */
+.term { min-width: 0; }
+.term-bar { display: flex; align-items: center; gap: .45em; padding: .5em .9em; border-radius: calc(var(--r) * .7) calc(var(--r) * .7) 0 0; background: var(--line); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
+.term-bar i { width: .75em; height: .75em; border-radius: 50%; background: var(--l5); }
+.term-bar i:nth-child(1) { background: var(--warn); }
+.term-bar i:nth-child(2) { background: var(--l3); }
+.term-bar i:nth-child(3) { background: var(--l2); }
+.term-bar span { margin-left: .6em; }
+.term .code { border-radius: 0 0 calc(var(--r) * .7) calc(var(--r) * .7); }
+
+@media (min-width: 761px) and (min-height: 461px) {
+  .viz { min-width: 0; }
+  .viz-wrap { overflow: visible; }
+}
 </style>
 </head>
 <body>
+
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 Z"/></marker>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch-line" x1="0" y1="0" x2="0" y2="7"/></pattern>
+  </defs>
+</svg>
 
 <main class="deck" id="deck" aria-label="tackOS tour">
 
@@ -379,40 +459,9 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <p class="tagline">One agent setup,<br>on every machine.</p>
       <p class="lead">Rules, skills and config for Claude Code and opencode, kept in git, stacked in layers and linked into every agent.</p>
     </div>
-    <svg class="stack-art" viewBox="0 0 520 380" role="img" aria-label="Five layers stacked and pinned together: tackOS at the bottom, then base, work, machine and local at the top">
-      <g class="h1c">
-        <path class="sheet-edge" d="M40 300 L190 360 L340 300 L340 307 L190 367 L40 307 Z"/>
-        <path class="sheet-top" d="M40 300 L190 240 L340 300 L190 360 Z"/>
-        <line class="sheet-tick" x1="346" y1="300" x2="404" y2="300"/>
-        <text class="sheet-label" x="410" y="305">tackOS</text>
-      </g>
-      <g class="h2c">
-        <path class="sheet-edge" d="M40 250 L190 310 L340 250 L340 257 L190 317 L40 257 Z"/>
-        <path class="sheet-top" d="M40 250 L190 190 L340 250 L190 310 Z"/>
-        <line class="sheet-tick" x1="346" y1="250" x2="404" y2="250"/>
-        <text class="sheet-label" x="410" y="255">base</text>
-      </g>
-      <g class="h3c">
-        <path class="sheet-edge" d="M40 200 L190 260 L340 200 L340 207 L190 267 L40 207 Z"/>
-        <path class="sheet-top" d="M40 200 L190 140 L340 200 L190 260 Z"/>
-        <line class="sheet-tick" x1="346" y1="200" x2="404" y2="200"/>
-        <text class="sheet-label" x="410" y="205">work</text>
-      </g>
-      <g class="h4c">
-        <path class="sheet-edge" d="M40 150 L190 210 L340 150 L340 157 L190 217 L40 157 Z"/>
-        <path class="sheet-top" d="M40 150 L190 90 L340 150 L190 210 Z"/>
-        <line class="sheet-tick" x1="346" y1="150" x2="404" y2="150"/>
-        <text class="sheet-label" x="410" y="155">machine</text>
-      </g>
-      <g class="h5c">
-        <path class="sheet-edge" d="M40 100 L190 160 L340 100 L340 107 L190 167 L40 107 Z"/>
-        <path class="sheet-top" d="M40 100 L190 40 L340 100 L190 160 Z" stroke-dasharray="6 4"/>
-        <line class="sheet-tick" x1="346" y1="100" x2="404" y2="100"/>
-        <text class="sheet-label" x="410" y="105">local</text>
-      </g>
-      <ellipse class="pin-hole" cx="190" cy="100" rx="5" ry="2.5"/>
-      <line class="pin-shaft" x1="190" y1="14" x2="190" y2="100"/>
-      <circle class="pin-head" cx="190" cy="14" r="11"/>
+    <svg class="stack-art iso" viewBox="0 80 640 405" role="img" aria-label="Two machines, each a pinned stack of layers. Personal: tackOS, base, home, desktop and local. Work: tackOS, base, work, acme (read-only), myteam, me, laptop and local. Both share the same tackOS and base layers." data-stacks="{&quot;shared&quot;:{&quot;a&quot;:88,&quot;b&quot;:35,&quot;t&quot;:7,&quot;step&quot;:34,&quot;base&quot;:400,&quot;pin&quot;:true},&quot;stacks&quot;:[{&quot;cx&quot;:200,&quot;side&quot;:&quot;left&quot;,&quot;caption&quot;:&quot;Personal&quot;,&quot;layers&quot;:[{&quot;name&quot;:&quot;tackOS&quot;,&quot;hue&quot;:1},{&quot;name&quot;:&quot;base&quot;,&quot;hue&quot;:2},{&quot;name&quot;:&quot;home&quot;,&quot;hue&quot;:3},{&quot;name&quot;:&quot;desktop&quot;,&quot;hue&quot;:4},{&quot;name&quot;:&quot;local&quot;,&quot;hue&quot;:5,&quot;local&quot;:true}]},{&quot;cx&quot;:440,&quot;side&quot;:&quot;right&quot;,&quot;caption&quot;:&quot;Work&quot;,&quot;layers&quot;:[{&quot;name&quot;:&quot;tackOS&quot;,&quot;hue&quot;:1},{&quot;name&quot;:&quot;base&quot;,&quot;hue&quot;:2},{&quot;name&quot;:&quot;work&quot;,&quot;hue&quot;:3},{&quot;name&quot;:&quot;acme&quot;,&quot;hue&quot;:3,&quot;ro&quot;:true,&quot;note&quot;:&quot;read-only&quot;},{&quot;name&quot;:&quot;myteam&quot;,&quot;hue&quot;:3},{&quot;name&quot;:&quot;me&quot;,&quot;hue&quot;:3},{&quot;name&quot;:&quot;laptop&quot;,&quot;hue&quot;:4},{&quot;name&quot;:&quot;local&quot;,&quot;hue&quot;:5,&quot;local&quot;:true}]}]}">
+      <line class="tie" x1="294" y1="400" x2="346" y2="400"/>
+      <line class="tie" x1="294" y1="366" x2="346" y2="366"/>
     </svg>
   </div>
   <p class="hint"><kbd>←</kbd> <kbd>→</kbd> to move</p>
@@ -425,7 +474,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <p class="lead">Spread across every machine, and most of the checkouts on each one.</p>
   <div class="body">
     <div class="machines">
-      <div class="machine">
+      <div class="machine device laptop">
         <h3>Laptop <span>4 copies</span></h3>
         <p class="agents">Claude Code</p>
         <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
@@ -433,7 +482,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
         <div class="copyrow"><code>web/CLAUDE.md</code><span class="chip cur">prose rule v4</span></div>
         <div class="copyrow"><code>~/.claude/settings.json</code><span class="chip old">12 permissions</span></div>
       </div>
-      <div class="machine">
+      <div class="machine device desktop">
         <h3>Desktop <span>4 copies</span></h3>
         <p class="agents">opencode</p>
         <div class="copyrow"><code>~/.config/opencode/<wbr>AGENTS.md</code><span class="chip old">prose rule v3</span></div>
@@ -441,7 +490,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
         <div class="copyrow"><code>web/AGENTS.md</code><span class="chip old">prose rule v1</span></div>
         <div class="copyrow"><code>~/.config/opencode/<wbr>skills/</code><span class="chip old">3 skills stale</span></div>
       </div>
-      <div class="machine">
+      <div class="machine device laptop">
         <h3>Client Mac <span>3 copies</span></h3>
         <p class="agents">Claude Code</p>
         <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip old">prose rule v2</span></div>
@@ -458,26 +507,24 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="meta"><span><b>The problem</b> · drift</span><span>03 / 21</span></div>
   <h2>Fixes don't travel</h2>
   <div class="body">
-    <div class="travel">
-      <div class="tbox">
-        <span class="when">Friday · Laptop</span>
-        <h3>Agent ignores the prose rule</h3>
-        <p>Fix it in <code>~/.claude/CLAUDE.md</code></p>
-        <span class="chip cur">v4</span>
-      </div>
-      <div class="tarrow" aria-hidden="true"><span class="x">✗</span><span>no path</span></div>
-      <div class="tbox">
-        <span class="when">Monday · Desktop</span>
-        <h3>Same mistake, again</h3>
-        <p>Still reading <code>AGENTS.md</code></p>
-        <span class="chip old">v3</span>
-      </div>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="On Friday you fix the prose rule on the laptop, version 4. On Monday the desktop still has version 3 and makes the same mistake. There's no path between them.">
+        <rect class="bezel" x="60" y="14" width="240" height="150" rx="8"/><rect class="box" x="68" y="22" width="224" height="134" rx="4"/><path class="bezel" d="M38 164 H322 L308 176 H52 Z"/>
+        <path class="page-cur" d="M92 44 h42 l14 14 v56 h-56 Z"/><path class="ln" d="M134 44 v14 h14"/><text class="t-d" x="120.0" y="91.0" text-anchor="middle">v4</text>
+        <rect class="sunk" x="168" y="54" width="108" height="9" rx="4"/><rect class="sunk" x="168" y="74" width="84" height="9" rx="4"/><rect class="sunk" x="168" y="94" width="96" height="9" rx="4"/>
+        <text class="t-s t-m" x="180" y="214" text-anchor="middle">FRIDAY · LAPTOP</text>
+        <text class="t-b" x="180" y="238" text-anchor="middle">You fix the prose rule</text>
+        <rect class="bezel" x="700" y="14" width="240" height="150" rx="8"/><rect class="box" x="708" y="22" width="224" height="134" rx="4"/><rect class="bezel" x="806.0" y="164" width="28" height="16"/><rect class="bezel" x="772.0" y="180" width="96" height="7" rx="3"/>
+        <path class="page-old" d="M732 44 h42 l14 14 v56 h-56 Z"/><path class="ln" d="M774 44 v14 h14"/><text class="t-d" x="760.0" y="91.0" text-anchor="middle">v3</text>
+        <rect class="sunk" x="808" y="54" width="108" height="9" rx="4"/><rect class="sunk" x="808" y="74" width="84" height="9" rx="4"/><rect class="sunk" x="808" y="94" width="96" height="9" rx="4"/>
+        <text class="t-s t-m" x="820" y="214" text-anchor="middle">MONDAY · DESKTOP</text>
+        <text class="t-b" x="820" y="238" text-anchor="middle">Same mistake, again</text>
+        <path class="lost" d="M335 90 H470"/><path class="lost" d="M530 90 H665"/>
+        <text class="t-d t-warn big-x" x="500" y="102" text-anchor="middle">✗</text>
+        <text class="t-s t-warn" x="500" y="132" text-anchor="middle">no path</text>
+      </svg>
     </div>
-    <ul class="frags">
-      <li>Every fix is local to one file, on one machine</li>
-      <li>The other copies only change when you remember to copy</li>
-      <li>You find out when the agent gets it wrong</li>
-    </ul>
+    <p class="note">Every fix stays on the machine you made it on, and you find out when the agent gets it wrong.</p>
     <p class="punch">Welcome to CopyPasteOps™!</p>
   </div>
 </section>
@@ -488,21 +535,29 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <h2>Two agents, two dialects</h2>
   <p class="lead">The same intent, written into different files in different shapes.</p>
   <div class="body">
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th></th><th>Claude Code</th><th>opencode</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Rules</strong></td><td><code>~/.claude/CLAUDE.md</code>, <code>~/.claude/rules/</code></td><td><code>instructions</code> in <code>opencode.json</code></td></tr>
-          <tr><td><strong>Skills</strong></td><td><code>~/.claude/skills/</code></td><td><code>~/.config/opencode/skills/</code>, plus commands</td></tr>
-          <tr><td><strong>Settings</strong></td><td><code>~/.claude/settings.json</code></td><td><code>~/.config/opencode/opencode.json</code></td></tr>
-          <tr><td><strong>MCP</strong></td><td>Claude Code's own MCP config</td><td><code>mcp</code> in <code>opencode.json</code></td></tr>
-        </tbody>
-      </table>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 300" role="img" aria-label="One rule, write prose in British English, becomes a markdown line in Claude Code's CLAUDE.md and an AGENTS.md listed in opencode's opencode.json.">
+        <rect class="box accent-box" x="0" y="95" width="290" height="110" rx="12"/>
+        <text class="t-s t-acc" x="24" y="127">ONE RULE</text>
+        <text class="t-d" x="24" y="157">Write prose in</text>
+        <text class="t-d" x="24" y="183">British English.</text>
+        <path class="flow" d="M300 150 C370 150 370 65 440 65"/>
+        <path class="flow" d="M300 150 C370 150 370 235 440 235"/>
+        <rect class="box" x="450" y="10" width="550" height="110" rx="12"/>
+        <text class="t-d" x="472" y="42">Claude Code</text>
+        <text class="t-s t-m" x="980" y="42" text-anchor="end">~/.claude/CLAUDE.md</text>
+        <rect class="sunk" x="466" y="56" width="518" height="52" rx="6"/>
+        <text x="482" y="78">## Prose</text>
+        <text x="482" y="98">- Write prose in British English.</text>
+        <rect class="box" x="450" y="180" width="550" height="110" rx="12"/>
+        <text class="t-d" x="472" y="212">opencode</text>
+        <text class="t-s t-m" x="980" y="212" text-anchor="end">~/.config/opencode/opencode.json</text>
+        <rect class="sunk" x="466" y="226" width="518" height="52" rx="6"/>
+        <text x="482" y="248">"instructions": ["~/.config/opencode/AGENTS.md"]</text>
+        <text class="t-m" x="482" y="268">and the rule itself, in that AGENTS.md</text>
+      </svg>
     </div>
-    <ul class="frags">
-      <li>Using both means maintaining both, by hand</li>
-      <li>Switching agents means starting again</li>
-    </ul>
+    <p class="note">It's the same story for skills, settings and MCP servers, so using both agents means keeping both in step by hand, and switching means starting again.</p>
   </div>
 </section>
 
@@ -514,15 +569,12 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="body">
     <div class="file">
       <div class="fname">~/.claude/CLAUDE.md</div>
-      <div class="fline"><span>Write prose in British English.</span><span class="chip own-personal">personal</span></div>
-      <div class="fline"><span>Test first. Kotlin, JUnit.</span><span class="chip own-work">work</span></div>
-      <div class="fline"><span>The Acme repo is github.com/acme/billing.</span><span class="chip own-client">client</span></div>
-      <div class="fline"><span>No Docker on this machine.</span><span class="chip own-machine">machine</span></div>
+      <div class="fline own-personal"><span>Write prose in British English.</span><span class="chip own-personal">personal</span></div>
+      <div class="fline own-work"><span>Test first. Kotlin, JUnit.</span><span class="chip own-work">work</span></div>
+      <div class="fline own-client"><span>The Acme repo is github.com/acme/billing.</span><span class="chip own-client">client</span></div>
+      <div class="fline own-machine"><span>No Docker on this machine.</span><span class="chip own-machine">machine</span></div>
     </div>
-    <ul class="frags">
-      <li>Sharing the team rules means sharing the client's details too</li>
-      <li>A new machine needs some of these lines, but which ones?</li>
-    </ul>
+    <p class="note">Share your team's rules and you share the client's details too. And a new machine needs some of these lines - but which ones?</p>
   </div>
 </section>
 
@@ -532,15 +584,28 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <h2>Drift nobody wrote down</h2>
   <p class="lead">Config added in the agent itself, mid-session, on one machine.</p>
   <div class="body">
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>You did</th><th>Left behind</th></tr></thead>
-        <tbody>
-          <tr><td>"Yes, and don't ask again"</td><td>A permission only this machine has</td></tr>
-          <tr><td><code>claude mcp add …</code></td><td>An MCP server only this machine has</td></tr>
-          <tr><td>Copied a skill into <code>~/.config/opencode/skills/</code></td><td>A skill no repo knows about</td></tr>
-        </tbody>
-      </table>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 290" role="img" aria-label="Three things done mid-session on a laptop: answering yes and don't ask again, adding an MCP server, and copying a skill into opencode's folder. Each leaves something behind that no repo holds.">
+        <rect class="bezel" x="40" y="30" width="270" height="190" rx="8"/><rect class="box" x="48" y="38" width="254" height="174" rx="4"/><path class="bezel" d="M18 220 H332 L318 232 H32 Z"/>
+        <text class="t-s t-m" x="66" y="66">SESSION</text>
+        <text x="66" y="100">&gt; Yes, and don't ask again</text>
+        <text x="66" y="140">&gt; claude mcp add playwright</text>
+        <text x="66" y="180">&gt; cp -r deploy …/skills/</text>
+        <rect class="zone" x="520" y="6" width="480" height="278" rx="16"/>
+        <text class="t-s t-warn" x="544" y="34">IN NO REPO</text>
+        <path class="lost" d="M300 96 C410 96 420 82 540 82"/>
+        <path class="lost" d="M300 136 C410 136 420 157 540 157"/>
+        <path class="lost" d="M300 176 C410 176 420 232 540 232"/>
+        <rect class="box" x="545" y="50" width="430" height="64" rx="10"/>
+        <text class="t-d" x="567" y="78">A permission</text>
+        <text class="t-b t-m" x="567" y="101">that only this machine has</text>
+        <rect class="box" x="545" y="125" width="430" height="64" rx="10"/>
+        <text class="t-d" x="567" y="153">An MCP server</text>
+        <text class="t-b t-m" x="567" y="176">that only this machine has</text>
+        <rect class="box" x="545" y="200" width="430" height="64" rx="10"/>
+        <text class="t-d" x="567" y="228">A skill</text>
+        <text class="t-b t-m" x="567" y="251">that no repo knows about</text>
+      </svg>
     </div>
     <p class="note">All useful, but none of it is written down anywhere, so it disappears with the machine.</p>
   </div>
@@ -552,20 +617,15 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <h2>Where was I?</h2>
   <p class="lead">Last week, across three machines:</p>
   <div class="body">
-    <div class="table-wrap">
-      <table class="week">
-        <tbody>
-          <tr><td>Tue</td><td><code>kettle-api</code></td><td>Laptop</td><td>token refresh, half done</td></tr>
-          <tr><td>Wed</td><td><code>kettle-web</code></td><td>Desktop</td><td>login page, done?</td></tr>
-          <tr><td>Thu</td><td><code>client/billing</code></td><td>Client Mac</td><td>flaky test, parked</td></tr>
-          <tr><td>Fri</td><td><code>~/notes</code></td><td>Laptop</td><td>a plan for… something</td></tr>
-        </tbody>
-      </table>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 260" role="img" aria-label="Tuesday on the laptop, kettle-api, token refresh half done. Wednesday on the desktop, kettle-web, login page done? Thursday on the client Mac, client/billing, flaky test parked. Friday on the laptop, notes, a plan for something. Then Monday: where was I?">
+        <text class="t-s t-m" x="200" y="30" text-anchor="middle">TUE</text><text class="t-s t-m" x="380" y="30" text-anchor="middle">WED</text><text class="t-s t-m" x="560" y="30" text-anchor="middle">THU</text><text class="t-s t-m" x="740" y="30" text-anchor="middle">FRI</text><text class="t-s t-m" x="930" y="30" text-anchor="middle">MON</text><line class="lane" x1="130" y1="86" x2="1000" y2="86"/><text class="t-b" x="0" y="91">Laptop</text><line class="lane" x1="130" y1="156" x2="1000" y2="156"/><text class="t-b" x="0" y="161">Desktop</text><line class="lane" x1="130" y1="226" x2="1000" y2="226"/><text class="t-b" x="0" y="231">Client Mac</text><circle class="dot" cx="200" cy="86" r="8"/><text x="216" y="83">kettle-api</text><text class="t-b t-m" x="216" y="104">token refresh, half done</text><circle class="dot" cx="380" cy="156" r="8"/><text x="396" y="153">kettle-web</text><text class="t-b t-m" x="396" y="174">login page, done?</text><circle class="dot" cx="560" cy="226" r="8"/><text x="576" y="223">client/billing</text><text class="t-b t-m" x="576" y="244">flaky test, parked</text><circle class="dot" cx="740" cy="86" r="8"/><text x="756" y="83">~/notes</text><text class="t-b t-m" x="756" y="104">a plan for… something</text>
+        <path class="lost" d="M930 44 V250"/>
+        <circle class="q-ring" cx="930" cy="156" r="24"/>
+        <text class="t-d t-warn" x="930" y="164" text-anchor="middle">?</text>
+      </svg>
     </div>
-    <ul class="frags">
-      <li>The agents store every session, but nothing reads them back to you</li>
-      <li>So Monday morning starts with a bit of archaeology…</li>
-    </ul>
+    <p class="note">The agents store every session, but nothing reads them back to you, so Monday morning starts with a bit of archaeology…</p>
   </div>
 </section>
 
@@ -587,9 +647,9 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <div class="entry">
         <p class="headword">tack <span class="pron">/tæk/</span> <i>noun</i></p>
         <ol class="senses">
-          <li>A small, sharp nail with a broad, flat head. Pins things together.</li>
-          <li class="key"><strong>The equipment a horse wears to be ridden:</strong> saddle, bridle, reins. Short for <i>tackle</i>.</li>
-          <li><i>Sailing.</i> A course, and a change of course.</li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="6" r="4"/><path class="s ink" d="M12 10 V22"/></svg>A small, sharp nail with a broad, flat head. Pins things together.</li>
+          <li class="key"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="f3" d="M3 10 C6 7 9 12 12 11 C15 10 17 5 21 7 L20 12 C16 14 8 15 4 13 Z"/><path class="s ink" d="M10 14 V20 M8 20 H12"/></svg><strong>The equipment a horse wears to be ridden:</strong> saddle, bridle, reins. Short for <i>tackle</i>.</li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="s ink" d="M9 3 V19"/><path class="f1" d="M10 4 L19 18 H10 Z"/><path class="s ink" d="M4 20 H20 L18 22 H6 Z"/></svg><i>Sailing.</i> A course, and a change of course.</li>
         </ol>
       </div>
       <div class="centaur">
@@ -612,9 +672,9 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <p class="lead">A set of skills, a little config and one checking script, all kept in git.</p>
   <div class="body">
     <div class="pillars">
-      <div class="pillar"><h3>In git</h3><ul class="frags"><li>Rules, skills, config</li><li>Pulled every morning</li><li>A fix reaches every machine</li></ul></div>
-      <div class="pillar"><h3>In layers</h3><ul class="frags"><li>One job per layer</li><li>General → specific</li><li>Later layer wins</li></ul></div>
-      <div class="pillar"><h3>Linked into each agent</h3><ul class="frags"><li>Agents point at the checkouts</li><li>Each in its own format</li><li>An edit is live straight away</li></ul></div>
+      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="6" cy="5" r="2.5"/><circle class="s" cx="6" cy="19" r="2.5"/><circle class="s" cx="18" cy="8" r="2.5"/><path class="s" d="M6 7.5 V16.5 M18 10.5 C18 15 10 13 6.5 16.6"/></svg><h3>In git</h3><ul class="frags"><li>Rules, skills, config</li><li>Pulled every morning</li><li>A fix reaches every machine</li></ul></div>
+      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 3 L21 8 L12 13 L3 8 Z M3 12 L12 17 L21 12 M3 16 L12 21 L21 16"/></svg><h3>In layers</h3><ul class="frags"><li>One job per layer</li><li>General → specific</li><li>Later layer wins</li></ul></div>
+      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M10 14 a4 4 0 0 1 0-5.6 l3-3 a4 4 0 0 1 5.6 5.6 l-1.5 1.5 M14 10 a4 4 0 0 1 0 5.6 l-3 3 a4 4 0 0 1-5.6-5.6 l1.5-1.5"/></svg><h3>Linked into each agent</h3><ul class="frags"><li>Agents point at the checkouts</li><li>Each in its own format</li><li>An edit is live straight away</li></ul></div>
     </div>
     <p class="strip"><strong>There's also a daily loop:</strong> Harvest records yesterday, the brief starts today, and the Retro suggests improvements when you run it.</p>
   </div>
@@ -625,12 +685,8 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="meta"><span><b>How it works</b> · layers</span><span>11 / 21</span></div>
   <h2>Layers</h2>
   <div class="body">
-    <div class="stack">
-      <div class="layer h1c" style="--step:0"><span class="name">tackOS</span><span class="what">The machinery, with nobody's opinions in it. Always first.</span><span class="repo">tackOS</span></div>
-      <div class="layer h2c" style="--step:1"><span class="name">Base Layer</span><span class="what">How you work, everywhere.</span><span class="repo">tackOS-layer-base</span></div>
-      <div class="layer h3c" style="--step:2"><span class="name">Area Layer</span><span class="what">One area, e.g. building software or a client. Only where listed.</span><span class="repo">tackOS-layer-work</span></div>
-      <div class="layer h4c" style="--step:3"><span class="name">Machine Layer</span><span class="what">True of this machine only.</span><span class="repo">tackOS-layer-&lt;machine&gt;</span></div>
-      <div class="layer h5c local" style="--step:4"><span class="name">Local Layer</span><span class="what">A folder, never pushed. Anything naming a repo, person or client.</span><span class="repo">local</span></div>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 10 1000 320" role="img" aria-label="Five layers stacked from the bottom: tackOS, the machinery, always first; the Base Layer, how you work everywhere; an Area Layer, such as building software or a client; the Machine Layer, true of this machine only; and the Local Layer, never pushed." data-stacks="{&quot;shared&quot;:{&quot;a&quot;:110,&quot;b&quot;:38,&quot;t&quot;:8,&quot;step&quot;:54,&quot;base&quot;:272},&quot;stacks&quot;:[{&quot;cx&quot;:125,&quot;columns&quot;:[{&quot;key&quot;:&quot;name&quot;,&quot;x&quot;:290,&quot;cls&quot;:&quot;sheet-label t-d&quot;},{&quot;key&quot;:&quot;desc&quot;,&quot;x&quot;:445,&quot;cls&quot;:&quot;t-b&quot;},{&quot;key&quot;:&quot;repo&quot;,&quot;x&quot;:1000,&quot;anchor&quot;:&quot;end&quot;,&quot;cls&quot;:&quot;t-s t-m&quot;}],&quot;layers&quot;:[{&quot;name&quot;:&quot;tackOS&quot;,&quot;hue&quot;:1,&quot;desc&quot;:&quot;The machinery, with nobody&#x27;s opinions in it. Always first.&quot;,&quot;repo&quot;:&quot;tackOS&quot;},{&quot;name&quot;:&quot;Base Layer&quot;,&quot;hue&quot;:2,&quot;desc&quot;:&quot;How you work, everywhere.&quot;,&quot;repo&quot;:&quot;tackOS-layer-base&quot;},{&quot;name&quot;:&quot;Area Layer&quot;,&quot;hue&quot;:3,&quot;desc&quot;:&quot;One area, such as building software or a client.&quot;,&quot;repo&quot;:&quot;tackOS-layer-work&quot;},{&quot;name&quot;:&quot;Machine Layer&quot;,&quot;hue&quot;:4,&quot;desc&quot;:&quot;True of this machine only.&quot;,&quot;repo&quot;:&quot;tackOS-layer-&lt;machine&gt;&quot;},{&quot;name&quot;:&quot;Local Layer&quot;,&quot;hue&quot;:5,&quot;local&quot;:true,&quot;desc&quot;:&quot;Never pushed, so it can name repos, people and clients.&quot;,&quot;repo&quot;:&quot;local&quot;}]}]}"></svg>
     </div>
     <div class="cols">
       <p class="note">When two layers set the same value, the later one wins.</p>
@@ -726,19 +782,16 @@ agents: [claude, opencode]
   <h2>Wiring</h2>
   <p class="lead">Everything comes from the layer, and each agent gets it in its own format.</p>
   <div class="body">
-    <div class="table-wrap">
-      <table class="wiring">
-        <thead><tr><th></th><th>In the layer</th><th>Claude Code</th><th>opencode</th></tr></thead>
-        <tbody>
-          <tr><td>Rules</td><td><code>AGENTS.md</code></td><td><code>~/.claude/rules/</code><span class="how">a link per layer</span></td><td><code>instructions</code> in <code>opencode.json</code><span class="how">each AGENTS.md listed</span></td></tr>
-          <tr><td>Skills</td><td><code>skills/&lt;name&gt;/</code></td><td><code>~/.claude/skills/</code><span class="how">a link per skill</span></td><td><code>~/.config/opencode/skills/</code><span class="how">a link per skill, plus a command each</span></td></tr>
-          <tr><td>Settings</td><td><code>config/*.json</code></td><td><code>~/.claude/settings.json</code><span class="how">merged</span></td><td><code>opencode.json</code><span class="how">merged</span></td></tr>
-          <tr><td>MCP</td><td><code>config/mcp.json</code></td><td>Claude Code's MCP config<span class="how">in its own format</span></td><td><code>opencode.json</code><span class="how">in its own format</span></td></tr>
-        </tbody>
-      </table>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 320" role="img" aria-label="Each part of a layer goes to both agents. AGENTS.md becomes a link in Claude's rules and an entry in opencode's instructions. Each skill becomes a link in both agents' skills folders. Config files are merged into each agent's settings, and MCP servers are written in each agent's own form.">
+        <text class="t-d" x="306" y="22" text-anchor="end">Claude Code</text>
+        <text class="t-d t-acc" x="500" y="22" text-anchor="middle">your layer</text>
+        <text class="t-d" x="694" y="22">opencode</text>
+        <rect class="box accent-box" x="390" y="50" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="70" text-anchor="middle">RULES</text><text x="500" y="91" text-anchor="middle">AGENTS.md</text><path class="flow" d="M384 76 H316"/><text x="306" y="73" text-anchor="end">~/.claude/rules/&lt;layer&gt;.md</text><text class="t-s t-m" x="306" y="92" text-anchor="end">a link per layer</text><path class="flow merge" d="M616 76 H684"/><text x="694" y="73">instructions in opencode.json</text><text class="t-s t-m" x="694" y="92">each AGENTS.md listed</text><rect class="box accent-box" x="390" y="120" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="140" text-anchor="middle">SKILLS</text><text x="500" y="161" text-anchor="middle">skills/&lt;name&gt;/</text><path class="flow" d="M384 146 H316"/><text x="306" y="143" text-anchor="end">~/.claude/skills/&lt;name&gt;</text><text class="t-s t-m" x="306" y="162" text-anchor="end">a link per skill</text><path class="flow" d="M616 146 H684"/><text x="694" y="143">~/.config/opencode/skills/&lt;name&gt;</text><text class="t-s t-m" x="694" y="162">a link per skill, plus a command</text><rect class="box accent-box" x="390" y="190" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="210" text-anchor="middle">SETTINGS</text><text x="500" y="231" text-anchor="middle">config/*.json</text><path class="flow merge" d="M384 216 H316"/><text x="306" y="213" text-anchor="end">~/.claude/settings.json</text><text class="t-s t-m" x="306" y="232" text-anchor="end">merged</text><path class="flow merge" d="M616 216 H684"/><text x="694" y="213">opencode.json</text><text class="t-s t-m" x="694" y="232">merged</text><rect class="box accent-box" x="390" y="260" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="280" text-anchor="middle">MCP</text><text x="500" y="301" text-anchor="middle">config/mcp.json</text><path class="flow merge" d="M384 286 H316"/><text x="306" y="283" text-anchor="end">mcpServers in ~/.claude.json</text><text class="t-s t-m" x="306" y="302" text-anchor="end">in Claude's form</text><path class="flow merge" d="M616 286 H684"/><text x="694" y="283">mcp.servers in opencode.json</text><text class="t-s t-m" x="694" y="302">in opencode's form</text>
+      </svg>
     </div>
     <div class="cols">
-      <p class="note">Agents get links into the checkout, so an edited skill is live in both straight away.</p>
+      <p class="note">A solid line is a link into the checkout, so an edited skill is live in both agents straight away. A dashed line is written or merged in.</p>
       <p class="note">Sync only touches the entries it owns, recorded in <code>~/.tackOS/applied/</code>. If you've changed one yourself, it reports a conflict and leaves your change alone.</p>
     </div>
   </div>
@@ -750,36 +803,30 @@ agents: [claude, opencode]
   <h2>Projects</h2>
   <p class="lead">One stream of work, usually in its own repo (<code>tackOS-project-&lt;name&gt;</code>) so that everyone shares the log.</p>
   <div class="body">
-    <div class="cols wide-left">
-      <div class="card">
-<pre class="code">projects/kettle/
-  project.md     <span class="c">which repos and dirs</span>
-  activity/      <span class="c">the Activity Log</span>
-    2026/2026-11-29--sam--laptop.md
-    2026/2026-11-29--ana--studio.md
-
-<span class="c"># project.md</span>
----
-project: kettle
-repos:
-  - github.com/sam/kettle-api
-dirs:
-  - ~/notes/kettle
----</pre>
-      </div>
-      <div class="card">
-        <ul class="frags">
-          <li>A session belongs to the Project that owns the dir you started in</li>
-          <li>When the work moves, the agent writes a <strong>claim</strong>:</li>
-        </ul>
-<pre class="code"><span class="k">tackOS: working on kettle</span></pre>
-        <ul class="frags">
-          <li>One <strong>Day Entry</strong> per author, machine, day</li>
-          <li>Nothing crosses Projects</li>
-          <li>Work outside every Project isn't recorded</li>
-        </ul>
-      </div>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="Sam on the laptop and Ana on the studio machine each write a Day Entry into the kettle Project's Activity Log, and the next morning's brief reads from it.">
+        <rect class="bezel" x="38" y="22" width="120" height="74" rx="8"/><rect class="box" x="46" y="30" width="104" height="58" rx="4"/><path class="bezel" d="M16 96 H180 L166 108 H30 Z"/>
+        <text class="t-d" x="196" y="56">sam</text><text class="t-s t-m" x="196" y="78">laptop</text>
+        <rect class="bezel" x="38" y="140" width="120" height="74" rx="8"/><rect class="box" x="46" y="148" width="104" height="58" rx="4"/><rect class="bezel" x="84.0" y="214" width="28" height="16"/><rect class="bezel" x="50.0" y="230" width="96" height="7" rx="3"/>
+        <text class="t-d" x="196" y="174">ana</text><text class="t-s t-m" x="196" y="196">studio</text>
+        <path class="flow" d="M262 62 C310 62 310 112 352 112"/>
+        <path class="flow" d="M262 180 C310 180 310 167 352 167"/>
+        <path class="box accent-box" d="M360 30 H470 L490 50 H680 V240 H360 Z"/>
+        <text class="t-d" x="382" y="78">kettle</text><text class="t-s t-m" x="660" y="78" text-anchor="end">Activity Log</text>
+        <rect class="sunk" x="380" y="94" width="280" height="38" rx="6"/><text class="t-s" x="394" y="118">2026-11-29--sam--laptop.md</text>
+        <rect class="sunk" x="380" y="148" width="280" height="38" rx="6"/><text class="t-s" x="394" y="172">2026-11-29--ana--studio.md</text>
+        <text class="t-s t-m" x="380" y="222">one Day Entry per author, machine, day</text>
+        <path class="flow" d="M690 135 H762"/>
+        <rect class="box" x="772" y="80" width="228" height="110" rx="12"/>
+        <text class="t-d" x="794" y="122">Morning brief</text>
+        <text class="t-b t-m" x="794" y="148">for sam and ana,</text>
+        <text class="t-b t-m" x="794" y="170">next morning</text>
+      </svg>
     </div>
+    <ul class="frags">
+      <li>A session belongs to the Project that owns the dir you started in, or the one the agent claims: <code>tackOS: working on kettle</code></li>
+      <li>Nothing crosses Projects, and work outside every Project isn't recorded</li>
+    </ul>
   </div>
 </section>
 
@@ -788,13 +835,19 @@ dirs:
   <div class="meta"><span><b>How it works</b> · the daily loop</span><span>17 / 21</span></div>
   <h2>The daily loop</h2>
   <div class="body">
-    <div class="loop">
-      <div class="step"><span class="n">1 · morning</span><h3>Brief</h3><code>/tackOS-morning</code><ul class="frags"><li>Pull layers and Projects</li><li>Run Harvest</li><li>Show the brief</li></ul></div>
-      <div class="step"><span class="n">2 · work</span><h3>Claim</h3><code>tackOS: working on …</code><ul class="frags"><li>Pick an item by number</li><li>Agent claims the Project</li><li>Work as usual</li></ul></div>
-      <div class="step"><span class="n">3 · record</span><h3>Harvest</h3><code>/tackOS-harvest</code><ul class="frags"><li>Yesterday's sessions</li><li>become Day Entries</li><li>pushed per Project</li></ul></div>
-      <div class="step"><span class="n">4 · improve</span><h3>Retro</h3><code>/tackOS-retro</code><ul class="frags"><li>Friction and Drift</li><li>become proposed changes</li><li>each one approved by you</li></ul></div>
+    <div class="viz-wrap">
+      <svg class="viz" viewBox="0 0 1000 352" role="img" aria-label="A daily loop: the morning brief, then claiming a Project as you work, then Harvest recording yesterday's sessions, then the Retro proposing changes, and back to the brief.">
+        <path class="flow" d="M640 52 C760 52 820 80 830 128"/>
+        <path class="flow" d="M830 232 C820 290 760 305 642 305"/>
+        <path class="flow" d="M358 305 C240 305 180 290 170 232"/>
+        <path class="flow" d="M170 128 C180 80 240 52 358 52"/>
+        <rect class="box accent-box" x="365" y="10" width="270" height="90" rx="12"/><text class="t-d" x="383" y="40">Brief</text><text class="t-s t-m" x="617" y="40" text-anchor="end">1 · MORNING</text><text class="t-s t-acc" x="383" y="64">/tackOS-morning</text><text class="t-b t-m" x="383" y="86">pulls, harvests, shows the day</text><rect class="box accent-box" x="695" y="135" width="270" height="90" rx="12"/><text class="t-d" x="713" y="165">Claim</text><text class="t-s t-m" x="947" y="165" text-anchor="end">2 · WORK</text><text class="t-s t-acc" x="713" y="189">tackOS: working on …</text><text class="t-b t-m" x="713" y="211">the agent claims the Project</text><rect class="box accent-box" x="365" y="260" width="270" height="90" rx="12"/><text class="t-d" x="383" y="290">Harvest</text><text class="t-s t-m" x="617" y="290" text-anchor="end">3 · RECORD</text><text class="t-s t-acc" x="383" y="314">/tackOS-harvest</text><text class="t-b t-m" x="383" y="336">turns yesterday into Day Entries</text><rect class="box accent-box" x="35" y="135" width="270" height="90" rx="12"/><text class="t-d" x="53" y="165">Retro</text><text class="t-s t-m" x="287" y="165" text-anchor="end">4 · IMPROVE</text><text class="t-s t-acc" x="53" y="189">/tackOS-retro</text><text class="t-b t-m" x="53" y="211">proposes changes you approve</text>
+        <text class="t-d t-m" x="500" y="176" text-anchor="middle">every day</text>
+        <text class="t-s t-m" x="500" y="200" text-anchor="middle">approved changes reach</text>
+        <text class="t-s t-m" x="500" y="218" text-anchor="middle">every machine next morning</text>
+      </svg>
     </div>
-    <p class="note">Approved changes are pushed to the layer repos, and every machine pulls them the next morning. When a change needs a sync, the brief's footer says <code>run /tackOS-sync</code>.</p>
+    <p class="note">When a change needs a sync, the brief's footer says <code>run /tackOS-sync</code>.</p>
   </div>
 </section>
 
@@ -803,7 +856,7 @@ dirs:
   <div class="meta"><span><b>How it works</b> · the brief</span><span>18 / 21</span></div>
   <h2>The morning brief</h2>
   <div class="body">
-<pre class="code brief"><span class="k"># Morning, Mon 30 Nov · harvested Sat 28 Nov, Sun 29 Nov: 3 entries</span>
+<div class="term"><div class="term-bar"><i></i><i></i><i></i><span>claude · /tackOS-morning</span></div><pre class="code brief"><span class="k"># Morning, Mon 30 Nov · harvested Sat 28 Nov, Sun 29 Nov: 3 entries</span>
 
 <span class="k">## kettle · last touched Sun 29 Nov (1 day)</span>
 <b>Left at:</b> token refresh green; login page still on the old client
@@ -816,9 +869,8 @@ dirs:
 
 <span class="k">## Still open, oldest first</span>
 - 3. 24 Nov  pick a Postgres upgrade window (kettle)
-
 ---
-<span class="c">Layers: updated, run /tackOS-sync · Projects: pulled: kettle · Pushes: ok · Retro: 6 days since last · Check: ok</span></pre>
+<span class="c">Layers: updated, run /tackOS-sync · Projects: pulled: kettle · Pushes: ok · Retro: 6 days since last · Check: ok</span></pre></div>
     <p class="note">Pick an item by its number, and the agent claims that Project and carries on from there.</p>
   </div>
 </section>
@@ -853,12 +905,12 @@ dirs:
   <p class="lead">Each step is the same: change the Loadout or a layer, then run <code>/tackOS-sync</code>.</p>
   <div class="body">
     <div class="tiles">
-      <div class="tile"><h3>Project</h3><p><code>tackOS-project-&lt;name&gt;</code>, then its <code>project.md</code></p></div>
-      <div class="tile"><h3>Base Layer</h3><p>For your first rule or skill, listed straight after tackOS.</p></div>
-      <div class="tile"><h3>Area Layer</h3><p>For work, home, a client or your team, on the machines that need it.</p></div>
-      <div class="tile"><h3>Machine Layer</h3><p>Named after the machine, and the last pushed layer.</p></div>
-      <div class="tile"><h3>Ruleset</h3><p>One technology, e.g. <code>rulesets/kotlin/</code></p></div>
-      <div class="tile"><h3>External Skills</h3><p><code>external/&lt;set&gt;/skills-lock.json</code>, pinned</p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M3 7 H9 L11 9 H21 V19 H3 Z"/></svg>Project</h3><p><code>tackOS-project-&lt;name&gt;</code>, then its <code>project.md</code></p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 7 L21 12 L12 17 L3 12 Z"/></svg>Base Layer</h3><p>For your first rule or skill, listed straight after tackOS.</p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 4 L21 9 L12 14 L3 9 Z M3 13 L12 18 L21 13"/></svg>Area Layer</h3><p>For work, home, a client or your team, on the machines that need it.</p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M5 5 H19 V15 H5 Z M2 19 H22"/></svg>Machine Layer</h3><p>Named after the machine, and the last pushed layer.</p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M9 4 C6 4 7 10 4 12 C7 14 6 20 9 20 M15 4 C18 4 17 10 20 12 C17 14 18 20 15 20"/></svg>Ruleset</h3><p>One technology, e.g. <code>rulesets/kotlin/</code></p></div>
+      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 3 V14 M7 9 L12 14 L17 9 M4 20 H20"/></svg>External Skills</h3><p><code>external/&lt;set&gt;/skills-lock.json</code>, pinned</p></div>
     </div>
   </div>
 </section>
@@ -960,6 +1012,50 @@ dirs:
     navigator.clipboard.writeText(line.textContent.trim())
       .then(() => done("Copied"))
       .catch(() => { selectLine(); done("Selected"); });
+  });
+
+
+  // Layer stacks are drawn from each svg's data-stacks: slabs bottom-first, in the layer hues.
+  const NS = "http://www.w3.org/2000/svg";
+  const draw = (parent, name, attrs, text) => {
+    const node = document.createElementNS(NS, name);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  };
+  const drawStack = (svg, { cx, base, a, b, t, step, side = "right", layers, pin, caption, columns }) => {
+    const dir = side === "left" ? -1 : 1;
+    const anchor = side === "left" ? "end" : "start";
+    const top = (y) => `M${cx - a} ${y} L${cx} ${y - b} L${cx + a} ${y} L${cx} ${y + b} Z`;
+    layers.forEach((layer, i) => {
+      const y = base - i * step;
+      const slab = draw(svg, "g", { class: `slab h${layer.hue}c${layer.local ? " local" : ""}`, style: `--i:${i}` });
+      draw(slab, "path", { class: "sheet-edge", d: `M${cx - a} ${y} L${cx} ${y + b} L${cx + a} ${y} L${cx + a} ${y + t} L${cx} ${y + b + t} L${cx - a} ${y + t} Z` });
+      draw(slab, "path", { class: "sheet-top", d: top(y) });
+      if (layer.ro) draw(slab, "path", { class: "sheet-hatch", d: top(y) });
+      const edge = cx + dir * (a + 6);
+      if (columns) {
+        draw(slab, "line", { class: "sheet-tick", x1: edge, y1: y, x2: columns[0].x - 12, y2: y });
+        columns.forEach((column) => draw(slab, "text", { class: column.cls, x: column.x, y: y + 6, "text-anchor": column.anchor || "start" }, layer[column.key]));
+        return;
+      }
+      draw(slab, "line", { class: "sheet-tick", x1: edge, y1: y, x2: edge + dir * 24, y2: y });
+      draw(slab, "text", { class: "sheet-label", x: edge + dir * 30, y: y + 5, "text-anchor": anchor }, layer.name);
+      if (layer.note) draw(slab, "text", { class: "sheet-note", x: edge + dir * 30, y: y + 20, "text-anchor": anchor }, layer.note);
+    });
+    const peak = base - (layers.length - 1) * step;
+    if (pin) {
+      const tack = draw(svg, "g", { class: "pin", style: `--i:${layers.length}` });
+      draw(tack, "ellipse", { class: "pin-hole", cx, cy: peak, rx: 5, ry: 2.5 });
+      draw(tack, "line", { class: "pin-shaft", x1: cx, y1: peak - 62, x2: cx, y2: peak });
+      draw(tack, "circle", { class: "pin-head", cx, cy: peak - 62, r: 10 });
+    }
+    if (caption) draw(svg, "text", { class: "iso-caption", x: cx, y: base + b + t + 32, "text-anchor": "middle" }, caption);
+  };
+  document.querySelectorAll("svg[data-stacks]").forEach((svg) => {
+    const { shared = {}, stacks } = JSON.parse(svg.dataset.stacks);
+    stacks.forEach((stack) => drawStack(svg, { ...shared, ...stack }));
   });
 
   show(indexFromHash());

@@ -44,7 +44,7 @@ def base():
     write('.tackOS/loadout.md', """---
 author: tester
 layers:
-  - url: https://github.com/daviddenton/tackOS
+  - url: https://github.com/tackOS-dev/tackOS
 projects:
   - url: https://example.invalid/tester/tackOS-project-kettle
   - folder: teapot

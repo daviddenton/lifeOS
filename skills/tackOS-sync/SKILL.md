@@ -87,7 +87,7 @@ Done when it prints `Check: ok`. Report: what changed, repos left untouched in s
 ---
 author: david            # stamped on every Day Entry, with the machine name
 layers:                  # order matters: later layers win config scalars
-  - url: https://github.com/daviddenton/tackOS
+  - url: https://github.com/tackOS-dev/tackOS
   - url: https://github.com/someone/tackOS-layer-shared
     read-only: true      # pulled and wired, but the Retro never changes it
   - url: https://github.com/daviddenton/tackOS-layer-work

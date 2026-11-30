@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "bootstrap.sh"
-DEFAULT_TACKOS = "https://github.com/daviddenton/tackOS"
+DEFAULT_TACKOS = "https://github.com/tackOS-dev/tackOS"
 FORK = "https://github.com/someone/tackOS"
 OPENCODE_PROMPT = "Read skills/tackOS-sync/SKILL.md and follow it."
 # A fake tool that logs its working dir and arguments to $HOME/<name>.log.

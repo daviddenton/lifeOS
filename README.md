@@ -8,7 +8,7 @@ Using AI agents on more than one machine gets messy quickly. A rule fixed on the
 
 tackOS is the machinery that deals with this: a set of skills, a little config and one checking script. It has no opinions about how you work. Those go in your own **Base Layer**, along with any other layers and Projects you add later. The [GLOSSARY](GLOSSARY.md) defines the terms used below.
 
-For a quicker overview, [docs/index.html](docs/index.html) is a slide-deck tour of the problem, the solution and the commands. Open it in a browser and use the arrow keys to move through it.
+For a quicker overview, [tackos.dev](https://tackos.dev) is a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it. Its source is [docs/index.html](docs/index.html).
 
 ## How it all fits together
 
@@ -102,10 +102,10 @@ Its `AGENTS.md` has one rule, "Verify before done", because every tackOS skill f
 On a new Mac, one line does the lot. Make your token first (step 2 below), then run:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/tackOS-dev/tackOS/main/bootstrap.sh | bash
 ```
 
-`bootstrap.sh` installs whatever's missing (Homebrew, git, Node and uv). It asks which tackOS repo to use (`https://github.com/daviddenton/tackOS`, unless you have your own fork) and which agents you use (Claude Code, opencode or both), and offers to install any that are missing. Then it asks for your token, your name and the full URLs of your layer and Project repos, asks whether each layer is read-only (including tackOS: say yes if you can't push to it), and writes the Loadout. The one token covers every repo it clones. Finally, it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On anything other than a Mac it installs nothing: it lists what's missing and stops. It skips any step that's already done, so you can run it again.
+`bootstrap.sh` installs whatever's missing (Homebrew, git, Node and uv). It asks which tackOS repo to use (`https://github.com/tackOS-dev/tackOS`, unless you have your own fork) and which agents you use (Claude Code, opencode or both), and offers to install any that are missing. Then it asks for your token, your name and the full URLs of your layer and Project repos, asks whether each layer is read-only (including tackOS: say yes if you can't push to it), and writes the Loadout. The one token covers every repo it clones. Finally, it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On anything other than a Mac it installs nothing: it lists what's missing and stops. It skips any step that's already done, so you can run it again.
 
 ### Doing it by hand
 

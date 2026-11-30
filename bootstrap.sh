@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes a blank machine to an agent running /tackOS-sync: the tools, the agents you choose, the token, the Loadout, the tackOS clone.
-# Run it with: curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash
+# Run it with: curl -fsSL https://raw.githubusercontent.com/tackOS-dev/tackOS/main/bootstrap.sh | bash
 # Safe to run again: each step that is already done is skipped.
 set -euo pipefail
 
@@ -9,7 +9,7 @@ CLONE="$ROOT/layers/tackOS"
 CREDENTIALS="$ROOT/credentials"
 LOADOUT="$ROOT/loadout.md"
 HELPER='store --file ~/.tackOS/credentials'
-DEFAULT_TACKOS=https://github.com/daviddenton/tackOS
+DEFAULT_TACKOS=https://github.com/tackOS-dev/tackOS
 # opencode offers only global commands after /, and sync is what creates them.
 OPENCODE_PROMPT='Read skills/tackOS-sync/SKILL.md and follow it.'
 

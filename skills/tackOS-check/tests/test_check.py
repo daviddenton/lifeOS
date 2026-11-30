@@ -508,7 +508,7 @@ def test_a_layer_behind_its_remote_warns(machine: Machine) -> None:
     machine.git(clone, "push", "-q")
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Freshness: ~/.tackOS/layers/work is 1 commit behind · fix: /tackOS-morning or /tackOS-sync", "Check: ok",
+        "warn  Freshness: ~/.tackOS/layers/work is 1 commit behind · fix: /tackOS-recap or /tackOS-sync", "Check: ok",
     ])
 
 

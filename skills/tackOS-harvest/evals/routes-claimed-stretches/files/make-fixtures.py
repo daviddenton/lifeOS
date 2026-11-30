@@ -106,7 +106,7 @@ sh('git', 'remote', 'add', 'origin', 'git@github.com:acme/kettle.git', cwd=kettl
 write('notes/teapot/brew-guide.md', '# Brew guide\n')
 
 boil, guide, teapot = str(kettle / 'src/Boil.kt'), str(root / 'notes/teapot/brew-guide.md'), root / 'notes/teapot'
-brief = """# Morning · harvested nothing
+brief = """# Recap · harvested nothing
 
 ## kettle · last touched three days ago
 **Left at:** the bug reproduces with a 5 second BoilTimeout.
@@ -117,7 +117,7 @@ brief = """# Morning · harvested nothing
 
 Pick an item by number, or name a Project."""
 session('-notes-teapot', teapot, '', [
-    (y, 9, 0, 'user', '<command-name>/tackOS-morning</command-name>'),
+    (y, 9, 0, 'user', '<command-name>/tackOS-recap</command-name>'),
     (y, 9, 1, 'assistant', [text(brief)]),
     (y, 9, 5, 'user', '1'),
     (y, 9, 6, 'assistant', [text('tackOS: working on kettle\nRaising the BoilTimeout default to 30 seconds in src/Boil.kt.'),

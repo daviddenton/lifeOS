@@ -55,7 +55,7 @@ _Avoid_: custom skill, local skill
 ### Projects
 
 **Project**:
-A named stream of work with its own members, definition and Activity Log; the unit the morning brief reports on, and the boundary nothing crosses. Uses zero or more Repositories.
+A named stream of work with its own members, definition and Activity Log; the unit the recap reports on, and the boundary nothing crosses. Uses zero or more Repositories.
 _Avoid_: workspace, repo (when the stream is meant)
 
 **Project Definition**:
@@ -71,7 +71,7 @@ A Project's record of what was done and where it was left, kept with its Project
 _Avoid_: journal, history, notes
 
 **Day Entry**:
-One author's work in one Project on one machine over one day; the unit an Activity Log is made of, never rewritten once written.
+One author's work in one Project on one machine over one day, harvested up to its `through` time; the unit an Activity Log is made of, and extended only by Harvest while it is that author and machine's newest.
 _Avoid_: session note, log entry, journal entry
 
 **Claim**:
@@ -79,7 +79,7 @@ A line an agent writes, exactly `tackOS: working on <project>`, when work moves 
 _Avoid_: tag, switch
 
 **Harvest**:
-The daily step that reads the agents' own past sessions and turns each stretch of one (split at claims) into an Activity Log entry in the one Project it belongs to. The only thing that writes to an Activity Log.
+The step that reads the agents' own sessions, up to the time it runs, and turns each stretch of one (split at claims) into an Activity Log entry in the one Project it belongs to. The only thing that writes to an Activity Log.
 _Avoid_: capture, sync, import
 
 **Retro**:

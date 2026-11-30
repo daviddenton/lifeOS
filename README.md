@@ -1,6 +1,6 @@
 # tackOS
 
-> **TL;DR** tackOS keeps your Claude Code and opencode setup (rules, skills, settings and MCP servers) in git, stacks it in layers and wires it into every agent on every machine in the same way. A daily loop also records what you did yesterday and tells you where you left each piece of work.
+> **TL;DR** tackOS keeps your Claude Code and opencode setup (rules, skills, settings and MCP servers) in git, stacks it in layers and wires it into every agent on every machine in the same way. A daily loop also records what you did, right up to now, and tells you where you left each piece of work.
 
 Using AI agents on more than one machine gets messy quickly. A rule fixed on the laptop is still wrong on the desktop. Claude Code and opencode want the same things in different files and different shapes. Personal preferences, team rules and client settings end up tangled together in the same files. And at the start of each day, you have to work out where you left everything.
 
@@ -65,9 +65,9 @@ A **Project** is one stream of work, such as a product or a client. It's a folde
 
 A Project is usually its own git repo (`tackOS-project-<name>`) so that everyone working on it can share the log, but a plain folder works too.
 
-A session belongs to whichever Project owns the dir you started the agent in, until the agent writes a **claim** (`tackOS: working on <project>`). It does that when you pick an item from the morning brief, or when the work moves to another Project. From the message the claim answers, everything belongs to the claimed Project.
+A session belongs to whichever Project owns the dir you started the agent in, until the agent writes a **claim** (`tackOS: working on <project>`). It does that when you pick an item from the recap, or when the work moves to another Project. From the message the claim answers, everything belongs to the claimed Project.
 
-**Harvest** reads the agents' own stored sessions and writes the Day Entries. Nothing else writes to an Activity Log, and each stretch of a session only reaches its own Project's log: nothing crosses Projects, nothing ends up in a layer, and the brief itself isn't recorded. Stretches that don't match any Project aren't recorded at all.
+**Harvest** reads the agents' own stored sessions and writes the Day Entries. Nothing else writes to an Activity Log, and each stretch of a session only reaches its own Project's log: nothing crosses Projects, nothing ends up in a layer, and the recap itself isn't recorded. Stretches that don't match any Project aren't recorded at all.
 
 ### Wiring
 
@@ -84,8 +84,8 @@ Because the agents get links into the checkouts, editing a skill in its layer ch
 | Skill | What it does |
 |---|---|
 | `/tackOS-sync` | Builds or refreshes the Loadout. It's safe to run again at any time. |
-| `/tackOS-morning` | Pulls every layer and Project, runs Harvest and shows the brief: for each Project, where you left it, the next step and what's still open. |
-| `tackOS-harvest` | Writes yesterday's Day Entries. The morning brief runs it. |
+| `/tackOS-recap` | Pulls every layer and Project, runs Harvest and shows the recap: for each Project, where you left it, the next step and what's still open. |
+| `/tackOS-harvest` | Writes the Day Entries for everything since its last run, today included. The recap runs it. |
 | `/tackOS-retro` | Looks for friction in recent sessions, and for **Drift** (a permission, setting, MCP server or skill you added in the agent itself), then proposes changes to your layers. Drift goes to your Machine Layer unless it's right for every machine. Each change only lands once you approve it. |
 | `/tackOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
 | `/tackOS-overview` | Shows the Loadout: every layer with its rules, skills and External Sets, and every Project with its repos, dirs and latest Day Entry. |
@@ -93,7 +93,7 @@ Because the agents get links into the checkouts, editing a skill in its layer ch
 
 tackOS also brings the two External Skills that the Retro uses: `skill-creator` from Anthropic and `writing-for-agents` from Matt Pocock's skills. Every other skill is a matter of taste, so it belongs in a layer.
 
-Its `AGENTS.md` has one rule, "Verify before done", because every tackOS skill finishes by proving its result. Its config adds the `SessionStart` reminder for the morning brief.
+Its `AGENTS.md` has one rule, "Verify before done", because every tackOS skill finishes by proving its result. Its config adds the `SessionStart` reminder for the recap.
 
 ## Getting started
 
@@ -118,7 +118,7 @@ You'll need git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew in
    ```
 4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode only reads what tackOS wires up and ignores `~/.claude`.
 5. **Sync.** Run `cd ~/.tackOS/layers/tackOS` and start your agent. In Claude Code, type `/tackOS-sync`. In opencode, send `Read skills/tackOS-sync/SKILL.md and follow it.` (opencode only offers global commands after `/`, and sync is what creates them). Sync asks for your name, your layers (just tackOS for now), your Projects (none yet) and the agents to wire up, and takes the machine's name from the machine itself ([Machine name](skills/tackOS-sync/SKILL.md#machine-name)). It writes the Loadout, shows you a plan and changes nothing until you say yes. It finishes with `Check: ok`.
-6. **Start each day** with `/tackOS-morning`. Claude Code reminds you if the brief hasn't run today.
+6. **Get a recap** with `/tackOS-recap` whenever you sit down to work. Claude Code reminds you if it hasn't run today.
 7. **Start your Base Layer** once you have a rule or skill of your own: see [Add your Base Layer](#add-your-base-layer).
 
 If anything looks wrong, ask your agent to check tackOS. That runs `tackOS-check`.
@@ -148,7 +148,7 @@ Each step below ends the same way: change the Loadout or a layer, then run `/tac
    ```
    `repos` match any clone of that repo, over https or ssh. `dirs` match that dir and everything under it. Give each repo and dir to one Project only.
 
-From the next morning, Harvest records the Project's sessions and the brief shows it. Each machine and member writes their own Day Entries, so several people can share a Project, and the morning brief pulls and shows every Project. To get the work recorded, start the agent inside one of the Project's repos or dirs, or pick the Project's item from the brief.
+From the next recap, Harvest records the Project's sessions and the recap shows it. Each machine and member writes their own Day Entries, so several people can share a Project, and the recap pulls and shows every Project. To get the work recorded, start the agent inside one of the Project's repos or dirs, or pick the Project's item from the recap.
 
 ### Add your Base Layer
 
@@ -194,10 +194,10 @@ Add an entry to the layer's `config/mcp.json`: `command`, `args` and `env` for a
 
 ## Changing tackOS
 
-Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only working copy, so link to it from elsewhere if that's handier. Then commit and push. Every machine picks the change up at its next `/tackOS-morning`, which pulls every layer:
+Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only working copy, so link to it from elsewhere if that's handier. Then commit and push. Every machine picks the change up at its next `/tackOS-recap`, which pulls every layer:
 
 - Content edits are live straight away, because every link points into the checkout.
-- Changes of shape (adding or removing a skill or an `AGENTS.md`, a config fragment, an External Set) show up in the brief's footer as `run /tackOS-sync`.
+- Changes of shape (adding or removing a skill or an `AGENTS.md`, a config fragment, an External Set) show up in the recap's footer as `run /tackOS-sync`.
 
 The Retro works the same way from your sessions: it proposes edits, then commits and pushes each one you approve.
 

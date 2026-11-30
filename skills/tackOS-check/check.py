@@ -461,7 +461,7 @@ def behind(repo: Path) -> Finding | None:
     if git(repo, "fetch", "--quiet", "origin", timeout=60).returncode != 0:
         return warn(f"{tilde(repo)}: could not fetch", TOKEN)
     count = git(repo, "rev-list", "--count", "HEAD..@{u}").stdout.strip()
-    return warn(f"{tilde(repo)} is {count} commit{'' if count == '1' else 's'} behind", "/tackOS-morning or /tackOS-sync") if count not in ("", "0") else None
+    return warn(f"{tilde(repo)} is {count} commit{'' if count == '1' else 's'} behind", "/tackOS-recap or /tackOS-sync") if count not in ("", "0") else None
 
 
 def freshness_findings(loadout: Loadout) -> list[Finding]:

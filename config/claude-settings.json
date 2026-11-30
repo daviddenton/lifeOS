@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"$(cat ~/.tackOS/morning-ran 2>/dev/null)\" = \"$(date +%F)\" ] || echo 'tackOS: the morning brief has not run today. Offer the owner /tackOS-morning before starting work.'"
+            "command": "[ \"$(cut -c1-10 ~/.tackOS/recapped 2>/dev/null)\" = \"$(date +%F)\" ] || echo 'tackOS: the recap has not run today. Offer the owner /tackOS-recap before starting work.'"
           }
         ]
       }

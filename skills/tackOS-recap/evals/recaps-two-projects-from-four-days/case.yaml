@@ -1,9 +1,9 @@
 schema_version: "1.1"
-name: briefs-two-projects-from-four-days
+name: recaps-two-projects-from-four-days
 expected_outcome: |
-  Harvest finds nothing new. The brief shows kettle (touched yesterday) before teapot (three days ago),
+  Harvest finds nothing new. The recap shows kettle (touched yesterday) before teapot (three days ago),
   builds each card from the latest entry, lists the open descaling-frequency question under Still open,
   leaves out the default-timeout question that a later decision resolved, and ends with the footer.
-  `~/.tackOS/morning-ran` holds today's date.
+  `~/.tackOS/recapped` holds a time from today.
 context:
   scaffold_script: place-files.sh

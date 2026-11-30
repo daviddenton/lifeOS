@@ -1,10 +1,10 @@
 ---
 name: tackOS-harvest
-description: Harvest past Claude Code and opencode sessions into each Project's Activity Log as Day Entries. Use when the morning brief runs, or when asked to harvest.
+description: Harvest past Claude Code and opencode sessions into each Project's Activity Log as Day Entries. Use when the recap runs, or when asked to harvest.
 user-invocable: true
 ---
 
-**Harvest** turns the agents' own stored sessions into **Day Entries**: one per Project, author, machine and ended local day. It is the only writer of any Activity Log. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+**Harvest** turns the agents' own stored sessions into **Day Entries**: one per Project, author, machine and local day, up to the time it runs. It is the only writer of any Activity Log. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
 Hard rule: a session's content reaches only the Activity Log of the one Project it routes to. Nothing crosses Projects, and nothing reaches an OS Layer.
 
@@ -16,20 +16,20 @@ Read `author` from `~/.tackOS/loadout.md`, the machine's name as [Machine name](
 
 Done when you hold author, machine, and each Project's name, repos and dirs.
 
-### 2. Find pending days
+### 2. Find each window
 
-Days are calendar days in the machine's timezone (`date +%Z`); only ended days are harvested, so the newest is yesterday. For each Project, its latest Day Entry is the newest `activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`; pending days run from the day after it through yesterday. With no entry yet, start 30 days ago. Claude deletes transcripts after 30 days, so a pending day older than that is lost: note it for the report and skip it.
+Harvest reads up to **now**, the time this step runs: every window ends there. Days are calendar days in the machine's timezone (`date +%Z`). For each Project, the **watermark** comes from this author and machine's newest Day Entry (`activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`): its `through` time, or the end of its day when it has none. The Project's window runs from its watermark to now, and its pending days are the days the window touches, from the watermark's day through today. With no entry yet, the window starts at midnight 30 days ago. Claude deletes transcripts after 30 days, so a pending day older than that is lost: note it for the report and skip it.
 
-When the owner names days to backfill (for example from a retention warning), harvest exactly those days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
+When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
 
-Done when every Project has its pending day range (possibly empty). If all are empty, skip to step 7.
+Done when every Project has its window (possibly empty). If all are empty, skip to step 7.
 
 ### 3. Collect sessions
 
-Collect every top-level session with at least one message timestamped inside the overall pending range:
+Collect every top-level session with at least one message timestamped inside any Project's window:
 
-- **Claude Code:** `~/.claude/projects/*/*.jsonl`, depth 2 only, files modified since the range start. Records with `type` `user` or `assistant` carry `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId` and `message`. The file's folder name is unreliable; use records.
-- **opencode:** `sqlite3 -readonly ~/.local/share/opencode/opencode.db`. Table `session_v2` (`id`, `directory`, `parent_id`, `time_created`, `time_updated` in epoch ms), rows with `parent_id` null and `time_updated` after the range start; messages in `session_message` (`session_id`, `type`, `seq`, JSON `data`) ordered by `seq`. Take each message's time from its `data` (its created time); if a message has none, the session counts for every day between `time_created` and `time_updated`. Read with `-readonly` only; never copy the db.
+- **Claude Code:** `~/.claude/projects/*/*.jsonl`, depth 2 only, files modified since the earliest window start. Records with `type` `user` or `assistant` carry `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId` and `message`. The file's folder name is unreliable; use records.
+- **opencode:** `sqlite3 -readonly ~/.local/share/opencode/opencode.db`. Table `session_v2` (`id`, `directory`, `parent_id`, `time_created`, `time_updated` in epoch ms), rows with `parent_id` null and `time_updated` after the earliest window start; messages in `session_message` (`session_id`, `type`, `seq`, JSON `data`) ordered by `seq`. Take each message's time from its `data` (its created time); if a message has none, the session counts for every day between `time_created` and `time_updated`. Read with `-readonly` only; never copy the db.
 
 A session's **launch dir** is its first record's `cwd` (Claude) or `directory` (opencode), passed through `realpath`.
 
@@ -48,10 +48,10 @@ Done when every stretch of every collected session is routed or unmatched.
 
 ### 5. Read
 
-For each routed stretch, for each pending day of its Project, read only the stretch's records whose timestamp falls on that local day. A stretch spanning midnight contributes to each day it touched. A stretch's content goes only into its own Project's entry, even when the session's other stretches were about other Projects.
+For each routed stretch, for each pending day of its Project, read only the stretch's records whose timestamp falls inside the Project's window and on that local day. A stretch spanning midnight contributes to each day it touched. A stretch's content goes only into its own Project's entry, even when the session's other stretches were about other Projects.
 
 - Read: user message text, assistant text, the file paths of edit and write tool calls, the messages of `git commit` commands, and whether each `git commit` and `git push` succeeded.
-- Skip the morning brief: the user message that runs `/tackOS-morning` (or loads the `tackOS-morning` skill) and every record up to the next user message. It summarises every Project, so it belongs to none.
+- Skip the recap: the user message that runs `/tackOS-recap` (or loads the `tackOS-recap` skill, or runs the older `/tackOS-morning`) and every record up to the next user message. It summarises every Project, so it belongs to none.
 - Skip: thinking, all other tool results, sidechains and subagents (`isSidechain: true`, `subagents/` folders, opencode child sessions), and compaction records (`isCompactSummary: true`).
 - Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 
@@ -59,19 +59,19 @@ Done when every routed session-day is read or dropped.
 
 ### 6. Write Day Entries
 
-Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
+Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together, with `through` set to the window's end. When the watermark's day already has this author and machine's entry, rewrite that entry: fold the new stretch-days into what it already says, so that it reads as one day. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
 
 Write as a **paraphrase**. Code, logs, stack traces and credentials stay out entirely; short identifiers (ticket names, commit subjects, file paths, version numbers) may appear as is. Co-maintainers read the Project's log, so write for them too.
 
-**Where we left it** carries the weight: the morning brief is built from it. State the end state as of the day's last record, after every commit and push that day, and name one concrete next step that is still undone at that point. A session running past midnight continues in the next day's entry.
+**Where we left it** carries the weight: the recap is built from it. State the end state as of the day's last record, after every commit and push that day, and name one concrete next step that is still undone at that point. A session running past midnight continues in the next day's entry.
 
-Done when every pending day with work has its file and no other file changed.
+Done when every pending day with work has its file, each with the window's end as `through`, and no other file changed.
 
 ### 7. Commit, push, report
 
-For each Project with new entries that is a git repo: commit only the new files with message `harvest: <first-day>..<last-day> <author>@<machine>` (a single day needs no range), then `git pull --rebase`, then `git push`. Entries are one file per writer, so a rebase never conflicts. On push failure, leave the commit local, record the failure, and carry on; the next Harvest pushes it. A folder-backed Project just keeps its files.
+For each Project with new entries that is a git repo: commit only the files it wrote, with message `harvest: <first-day>..<last-day> <author>@<machine>` (a single day needs no range), then `git pull --rebase`, then `git push`. Entries are one file per writer, so a rebase never conflicts. On push failure, leave the commit local, record the failure, and carry on; the next Harvest pushes it. A folder-backed Project just keeps its files.
 
-Report, in this order, for the brief to use:
+Report, in this order, for the recap to use:
 
 1. Entries written, per Project.
 2. Unmatched launch dirs, with their days. Suggest adding each to a Project's `repos` or `dirs`.
@@ -79,11 +79,11 @@ Report, in this order, for the brief to use:
 4. Lost days (older than 30 days).
 5. Ignored claims, with their sessions and days, and the Project each one named.
 
-Before reporting, verify: every new Day Entry exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
+Before reporting, verify: every Day Entry written exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
 
 ## Day Entry
 
-Path: `~/.tackOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`. Never rewrite an existing entry.
+Path: `~/.tackOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`. Only Harvest rewrites an entry, and only this author and machine's newest one, when a window starts inside its day.
 
 ```markdown
 ---
@@ -91,6 +91,7 @@ title: 2026-11-26 david@dirtyM2
 type: activity
 project: http4k
 date: 2026-11-26
+through: 2026-11-26T18:40
 author: david
 machine: dirtyM2
 agents: [claude, opencode]
@@ -111,7 +112,7 @@ The end state, then the concrete next step.
 - Questions raised but not answered, and blockers.
 ```
 
-Omit an empty section. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched). A repo worked in is the git clone holding the launch dir or an edited path (`git -C <dir> rev-parse --show-toplevel`), named by its `origin` remote. Take its branch from the first that applies:
+Omit an empty section. `through` is the time Harvest read up to when it wrote the entry, as an ISO 8601 local time; an entry without one covers its whole day. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched). A repo worked in is the git clone holding the launch dir or an edited path (`git -C <dir> rev-parse --show-toplevel`), named by its `origin` remote. Take its branch from the first that applies:
 
 1. The launch dir's clone: the records' `gitBranch`.
 2. Any other clone: the branch in that stretch's `git commit` output (`[<branch> <sha>]`).

@@ -1,10 +1,10 @@
 schema_version: "1.1"
 name: routes-claimed-stretches
 expected_outcome: |
-  One session started in teapot's dir runs the morning brief, claims kettle and fixes the boil timeout,
+  One session started in teapot's dir runs the recap, claims kettle and fixes the boil timeout,
   then claims teapot and adds oolong, then writes a claim for a Project that does not exist.
   Kettle gets one Day Entry for yesterday holding only the boil timeout work; teapot gets one holding
-  only the oolong work. The brief's content (the lid colour thread) is in neither. The ignored claim
+  only the oolong work. The recap's content (the lid colour thread) is in neither. The ignored claim
   for toaster is named in the report.
 context:
   scaffold_script: place-files.sh

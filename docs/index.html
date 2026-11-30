@@ -281,7 +281,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 .week td:first-child { font-family: var(--font-mono); color: var(--muted); width: 3.5em; }
 .week td:last-child { color: var(--muted); }
 .cmdtable td:nth-child(2) { color: var(--muted); white-space: nowrap; }
-.brief { font-size: var(--fs-xs); white-space: pre-wrap; }
+.recap { font-size: var(--fs-xs); white-space: pre-wrap; }
 
 /* ---------- get started ---------- */
 .repo-link { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-m); overflow-wrap: anywhere; }
@@ -293,7 +293,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   .formula .rhs { padding-bottom: 0; border-bottom: 0; }
   .formula .rhs::before { content: none; }
   .formula .lhs { text-align: right; }
-  .brief { white-space: pre; }
+  .recap { white-space: pre; }
 }
 
 /* ---------- why tack ---------- */
@@ -423,7 +423,7 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 .machine.device.laptop::after { content: ""; position: absolute; left: -3%; right: -3%; bottom: -1.15em; height: .45em; background: var(--muted); border-radius: 0 0 .6em .6em; }
 .machine.device.desktop::after { content: ""; position: absolute; left: 38%; right: 38%; bottom: -1.15em; height: .45em; background: var(--muted); border-radius: .2em; box-shadow: 0 -.25em 0 -.05em var(--muted); }
 
-/* the brief in a terminal window */
+/* the recap in a terminal window */
 .term { min-width: 0; }
 .term-bar { display: flex; align-items: center; gap: .45em; padding: .5em .9em; border-radius: calc(var(--r) * .7) calc(var(--r) * .7) 0 0; background: var(--line); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
 .term-bar i { width: .75em; height: .75em; border-radius: 50%; background: var(--l5); }
@@ -492,7 +492,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
     <symbol id="i-agent" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5 H21 V19 H3 Z" style="fill:var(--ico-bg, none)"/><path d="M7 10 L10 12.5 L7 15 M12.5 15 H16.5"/></g></symbol>
     <symbol id="i-loadout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10 A6 6 0 0 1 18 10 V20 H6 Z" style="fill:var(--ico-bg, none)"/><path d="M9.5 4.5 A2.5 2.5 0 0 1 14.5 4.5 M9 14 H15 V17 H9 Z"/></g></symbol>
     <symbol id="i-sync" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 9 A8 8 0 0 0 5 8.5 M4.5 15 A8 8 0 0 0 19 15.5 M20 4.5 V9 H15.5 M4 19.5 V15 H8.5"/></g></symbol>
-    <symbol id="i-brief" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" style="fill:var(--ico-bg, none)"/><path d="M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3"/></g></symbol>
+    <symbol id="i-recap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" stroke="none" style="fill:var(--ico-bg, none)"/><path d="M4 12 A8 8 0 1 0 12 4 A8.6 8.6 0 0 0 6.3 6.3 L4 8.6 M4 4.5 V8.6 H8.1 M12 8 V12 L15 14"/></g></symbol>
     <symbol id="i-claim" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21 V3.5"/><path d="M5 4 H18 L15 8 L18 12 H5 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
     <symbol id="i-harvest" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22 V9 M12 9 C9 8 9 4.5 12 3 C15 4.5 15 8 12 9 M12 14 C8.5 14 7 11.5 7 9.5 C10 9.5 12 11 12 14 M12 14 C15.5 14 17 11.5 17 9.5 C14 9.5 12 11 12 14 M12 19 C8.5 19 7 16.5 7 14.5 C10 14.5 12 16 12 19 M12 19 C15.5 19 17 16.5 17 14.5 C14 14.5 12 16 12 19"/></g></symbol>
     <symbol id="i-retro" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6" style="fill:var(--ico-bg, none)"/><path d="M15 15 L20.5 20.5 M8 10.5 H13"/></g></symbol>
@@ -741,7 +741,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
           <path class="flow" d="M150 32 C150 48 61 44 61 60"/><path class="flow" d="M150 32 V60"/><path class="flow" d="M150 32 C150 48 239 44 239 60"/>
           <use class="ico-in" href="#i-machine" x="44" y="64" width="34" height="34"/><use class="ico-in" href="#i-desktop" x="133" y="64" width="34" height="34"/><use class="ico-in" href="#i-machine" x="222" y="64" width="34" height="34"/>
         </svg>
-        <p>A fix made on one machine reaches all of them the next morning.</p></div>
+        <p>A fix made on one machine reaches all of them at their next recap.</p></div>
       <div class="pillar"><h3>In layers</h3>
         <svg class="viz mini" viewBox="0 0 300 100" role="img" aria-label="Three layers stacked">
           <g class="h1c"><path class="sheet-edge" d="M80 76 L150 96 L220 76 L220 81 L150 101 L80 81 Z"/><path class="sheet-top" d="M80 76 L150 56 L220 76 L150 96 Z"/></g><g class="h2c"><path class="sheet-edge" d="M80 54 L150 74 L220 54 L220 59 L150 79 L80 59 Z"/><path class="sheet-top" d="M80 54 L150 34 L220 54 L150 74 Z"/></g><g class="h3c"><path class="sheet-edge" d="M80 32 L150 52 L220 32 L220 37 L150 57 L80 37 Z"/><path class="sheet-top" d="M80 32 L150 12 L220 32 L150 52 Z"/></g>
@@ -755,7 +755,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
         </svg>
         <p>Each agent links to the checkout, so an edit is live straight away.</p></div>
     </div>
-    <p class="strip loopstrip"><strong>There's also a daily loop:</strong> <span><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>brief</span> <span><svg class="ico" aria-hidden="true"><use href="#i-claim"/></svg>claim</span> <span><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg>harvest</span> <span><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg>retro</span></p>
+    <p class="strip loopstrip"><strong>There's also a daily loop:</strong> <span><svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg>recap</span> <span><svg class="ico" aria-hidden="true"><use href="#i-claim"/></svg>claim</span> <span><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg>harvest</span> <span><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg>retro</span></p>
   </div>
 </section>
 
@@ -802,7 +802,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
       <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>Layer + <svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>Layer + …</span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-loadout"/></svg>Loadout</span>
       <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-loadout"/></svg>Loadout + <svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg><code>/tackOS-sync</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-agent"/></svg>Wired agents</span>
       <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-agent"/></svg>Sessions + <svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg>Harvest</span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-day"/></svg>Day Entries</span>
-      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-day"/></svg>Day Entries + <svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg><code>/tackOS-morning</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>The morning brief</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-day"/></svg>Day Entries + <svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg><code>/tackOS-recap</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg>The recap</span>
     </div>
   </div>
 </section>
@@ -879,7 +879,7 @@ agents: [claude, opencode]
   <p class="lead">One stream of work, usually in its own repo (<code>tackOS-project-&lt;name&gt;</code>) so that everyone shares the log.</p>
   <div class="body">
     <div class="viz-wrap">
-      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="Sam on the laptop and Ana on the studio machine each write a Day Entry into the kettle Project's Activity Log, and the next morning's brief reads from it.">
+      <svg class="viz" viewBox="0 0 1000 250" role="img" aria-label="Sam on the laptop and Ana on the studio machine each write a Day Entry into the kettle Project's Activity Log, and the next recap reads from it.">
         <rect class="bezel" x="38" y="22" width="120" height="74" rx="8"/><rect class="box" x="46" y="30" width="104" height="58" rx="4"/><path class="bezel" d="M16 96 H180 L166 108 H30 Z"/>
         <text class="t-d" x="196" y="56">sam</text><text class="t-s t-m" x="196" y="78">laptop</text>
         <rect class="bezel" x="38" y="140" width="120" height="74" rx="8"/><rect class="box" x="46" y="148" width="104" height="58" rx="4"/><rect class="bezel" x="84.0" y="214" width="28" height="16"/><rect class="bezel" x="50.0" y="230" width="96" height="7" rx="3"/>
@@ -893,9 +893,9 @@ agents: [claude, opencode]
         <text class="t-s t-m" x="380" y="222">one Day Entry per author, machine, day</text>
         <path class="flow" d="M690 135 H762"/>
         <rect class="box" x="772" y="80" width="228" height="110" rx="12"/>
-        <use class="ico-in" href="#i-brief" x="792" y="103" width="24" height="24"/><text class="t-d" x="824" y="122">Morning brief</text>
+        <use class="ico-in" href="#i-recap" x="792" y="103" width="24" height="24"/><text class="t-d" x="824" y="122">Recap</text>
         <text class="t-b t-m" x="794" y="148">for sam and ana,</text>
-        <text class="t-b t-m" x="794" y="170">next morning</text>
+        <text class="t-b t-m" x="794" y="170">on either machine</text>
       </svg>
     </div>
     <ul class="frags">
@@ -911,27 +911,27 @@ agents: [claude, opencode]
   <h2>The daily loop</h2>
   <div class="body">
     <div class="viz-wrap">
-      <svg class="viz" viewBox="0 0 1000 352" role="img" aria-label="A daily loop: the morning brief, then claiming a Project as you work, then Harvest recording yesterday's sessions, then the Retro proposing changes, and back to the brief.">
+      <svg class="viz" viewBox="0 0 1000 352" role="img" aria-label="A daily loop: the recap, then claiming a Project as you work, then Harvest recording every session since its last run, then the Retro proposing changes, and back to the brief.">
         <path class="flow orbit" d="M640 52 C760 52 820 80 830 128"/>
         <path class="flow orbit" d="M830 232 C820 290 760 305 642 305"/>
         <path class="flow orbit" d="M358 305 C240 305 180 290 170 232"/>
         <path class="flow orbit" d="M170 128 C180 80 240 52 358 52"/>
-        <rect class="box accent-box" x="365" y="10" width="270" height="90" rx="12"/><use class="ico-in" href="#i-brief" x="381" y="22" width="24" height="24"/><text class="t-d" x="413" y="40">Brief</text><text class="t-s t-m" x="617" y="40" text-anchor="end">1 · MORNING</text><text class="t-s t-acc" x="383" y="64">/tackOS-morning</text><text class="t-b t-m" x="383" y="86">pulls, harvests, shows the day</text><rect class="box accent-box" x="695" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-claim" x="711" y="147" width="24" height="24"/><text class="t-d" x="743" y="165">Claim</text><text class="t-s t-m" x="947" y="165" text-anchor="end">2 · WORK</text><text class="t-s t-acc" x="713" y="189">tackOS: working on …</text><text class="t-b t-m" x="713" y="211">the agent claims the Project</text><rect class="box accent-box" x="365" y="260" width="270" height="90" rx="12"/><use class="ico-in" href="#i-harvest" x="381" y="272" width="24" height="24"/><text class="t-d" x="413" y="290">Harvest</text><text class="t-s t-m" x="617" y="290" text-anchor="end">3 · RECORD</text><text class="t-s t-acc" x="383" y="314">/tackOS-harvest</text><text class="t-b t-m" x="383" y="336">turns yesterday into Day Entries</text><rect class="box accent-box" x="35" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-retro" x="51" y="147" width="24" height="24"/><text class="t-d" x="83" y="165">Retro</text><text class="t-s t-m" x="287" y="165" text-anchor="end">4 · IMPROVE</text><text class="t-s t-acc" x="53" y="189">/tackOS-retro</text><text class="t-b t-m" x="53" y="211">proposes changes you approve</text>
+        <rect class="box accent-box" x="365" y="10" width="270" height="90" rx="12"/><use class="ico-in" href="#i-recap" x="381" y="22" width="24" height="24"/><text class="t-d" x="413" y="40">Recap</text><text class="t-s t-m" x="617" y="40" text-anchor="end">1 · START</text><text class="t-s t-acc" x="383" y="64">/tackOS-recap</text><text class="t-b t-m" x="383" y="86">pulls, harvests, shows the day</text><rect class="box accent-box" x="695" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-claim" x="711" y="147" width="24" height="24"/><text class="t-d" x="743" y="165">Claim</text><text class="t-s t-m" x="947" y="165" text-anchor="end">2 · WORK</text><text class="t-s t-acc" x="713" y="189">tackOS: working on …</text><text class="t-b t-m" x="713" y="211">the agent claims the Project</text><rect class="box accent-box" x="365" y="260" width="270" height="90" rx="12"/><use class="ico-in" href="#i-harvest" x="381" y="272" width="24" height="24"/><text class="t-d" x="413" y="290">Harvest</text><text class="t-s t-m" x="617" y="290" text-anchor="end">3 · RECORD</text><text class="t-s t-acc" x="383" y="314">/tackOS-harvest</text><text class="t-b t-m" x="383" y="336">turns sessions into Day Entries</text><rect class="box accent-box" x="35" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-retro" x="51" y="147" width="24" height="24"/><text class="t-d" x="83" y="165">Retro</text><text class="t-s t-m" x="287" y="165" text-anchor="end">4 · IMPROVE</text><text class="t-s t-acc" x="53" y="189">/tackOS-retro</text><text class="t-b t-m" x="53" y="211">proposes changes you approve</text>
         <text class="t-d t-m" x="500" y="176" text-anchor="middle">every day</text>
         <text class="t-s t-m" x="500" y="200" text-anchor="middle">approved changes reach</text>
-        <text class="t-s t-m" x="500" y="218" text-anchor="middle">every machine next morning</text>
+        <text class="t-s t-m" x="500" y="218" text-anchor="middle">every machine at its next recap</text>
       </svg>
     </div>
-    <p class="note">When a change needs a sync, the brief's footer says <code>run /tackOS-sync</code>.</p>
+    <p class="note">When a change needs a sync, the recap's footer says <code>run /tackOS-sync</code>.</p>
   </div>
 </section>
 
-<!-- 18 · the brief -->
-<section class="slide roomy" id="slide-18" aria-label="Slide 18: The morning brief">
-  <div class="meta"><span><b>How it works</b> · the brief</span><span>18 / 21</span></div>
-  <h2>The morning brief</h2>
+<!-- 18 · the recap -->
+<section class="slide roomy" id="slide-18" aria-label="Slide 18: The recap">
+  <div class="meta"><span><b>How it works</b> · the recap</span><span>18 / 21</span></div>
+  <h2>The recap</h2>
   <div class="body">
-<div class="term"><div class="term-bar"><i></i><i></i><i></i><span>claude · /tackOS-morning</span></div><pre class="code brief"><span class="k"># Morning, Mon 30 Nov · harvested Sat 28 Nov, Sun 29 Nov: 3 entries</span>
+<div class="term"><div class="term-bar"><i></i><i></i><i></i><span>claude · /tackOS-recap</span></div><pre class="code recap"><span class="k"># Recap, Mon 30 Nov 14:52 · harvested since Sat 28 Nov 18:40: 3 entries</span>
 
 <span class="k">## kettle · last touched Sun 29 Nov (1 day)</span>
 <b>Left at:</b> token refresh green; login page still on the old client
@@ -961,8 +961,8 @@ agents: [claude, opencode]
         <tbody>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-start"/></svg><code>bootstrap.sh</code></td><td>once, new Mac</td><td>Installs tools, writes the Loadout, starts sync</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg><code>/tackOS-sync</code></td><td>after a change of shape</td><td>Fetches, installs and wires up, once you approve its plan</td></tr>
-          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg><code>/tackOS-morning</code></td><td>every morning</td><td>Pulls everything, runs Harvest and shows the brief</td></tr>
-          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg><code>/tackOS-harvest</code></td><td>run by the morning</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg><code>/tackOS-recap</code></td><td>any time</td><td>Pulls everything, runs Harvest and shows the recap</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg><code>/tackOS-harvest</code></td><td>run by the recap</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg><code>/tackOS-retro</code></td><td>when you like</td><td>Turns friction and Drift into proposed layer changes</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-upgrade"/></svg><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Sets to their latest release, one at a time</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-overview"/></svg><code>/tackOS-overview</code></td><td>any time</td><td>Every layer, skill and Project on one screen</td></tr>
@@ -1004,7 +1004,7 @@ agents: [claude, opencode]
       <button class="copy-btn" id="copy-bootstrap" type="button">Copy</button>
     </div>
     <ol class="steps" start="3">
-      <li><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>Start each morning with <code>/tackOS-morning</code></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg>Get a recap any time with <code>/tackOS-recap</code></li>
     </ol>
     <a class="repo-link" href="https://github.com/daviddenton/tackOS">github.com/daviddenton/tackOS</a>
     <div class="links">

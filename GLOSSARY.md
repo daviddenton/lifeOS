@@ -95,5 +95,9 @@ A setting, MCP server or skill that an agent holds but no OS Layer declares, fou
 _Avoid_: unmanaged config, local changes
 
 **Loadout**:
-The OS Layers and Projects carried by one machine, and portable to another. A Project exists independently of any machine; a Loadout is what one machine carries.
-_Avoid_: workspace, checkout, install, environment, setup
+A named set of OS Layers, Projects and agents for one kind of work, such as developing or managing people, and portable to another machine. A machine holds one or more; the first is named `default`. A Project exists independently of any machine or Loadout.
+_Avoid_: workspace, checkout, install, environment, setup, profile
+
+**Active Loadout**:
+The one Loadout that a machine's agents are wired to now. Switching changes it, and the wiring follows.
+_Avoid_: current loadout, selected loadout

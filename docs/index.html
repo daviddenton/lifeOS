@@ -433,6 +433,38 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
 .term-bar span { margin-left: .6em; }
 .term .code { border-radius: 0 0 calc(var(--r) * .7) calc(var(--r) * .7); }
 
+/* icons: one symbol per concept in the defs, placed with <use>; a hue class tints a layer's icon */
+.ico, .ico-in { color: var(--hue, var(--accent)); --ico-bg: var(--hue-bg, var(--l1-bg)); }
+.chip .ico { color: currentColor; --ico-bg: none; width: 1.1em; height: 1.1em; margin-right: .3em; vertical-align: -.2em; }
+.copyrow .ico { margin-right: 0; width: 1em; height: 1em; }
+.copyrow code { flex: 1; min-width: 0; overflow-wrap: normal; }
+.cmdtable td:first-child { white-space: nowrap; }
+.code .ico, td .ico, .note .ico, .steps .ico, .formula .ico { width: 1.15em; height: 1.15em; vertical-align: -.22em; margin-right: .35em; }
+.formula .ico { margin-left: .15em; }
+td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
+.cmdtable td { padding-block: calc(var(--gap) * .34); }
+.machine.device { gap: calc(var(--gap) * .35); }
+.machine.device .copyrow { padding-top: calc(var(--gap) * .35); }
+.viz.mini { min-width: 0; max-width: 100%; }
+.pillar p { font-size: var(--fs-s); color: var(--muted); }
+.loopstrip span { white-space: nowrap; margin-left: .9em; }
+.loopstrip .ico { width: 1.3em; height: 1.3em; margin-right: .3em; }
+.parts .tile code { font-size: var(--fs-xs); color: var(--accent); overflow-wrap: anywhere; }
+.viz .flow.orbit { stroke-dasharray: 7 5; }
+
+/* motion: a drawing's parts rise into place on arrival (icons stay still), dashes drift along flows, one focal mark pulses;
+   all of it on the wide screen only, and none of it when the reader asks for less motion */
+@keyframes rise { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes drift { to { stroke-dashoffset: -24; } }
+@keyframes pulse { 50% { transform: scale(1.12); opacity: .7; } }
+@media (min-width: 761px) and (min-height: 461px) and (prefers-reduced-motion: no-preference) {
+  .slide.is-current .viz > :not(.ico-in) { animation: rise .45s ease-out both; animation-delay: calc(var(--i, 0) * 22ms); }
+  .slide.is-current .viz > .flow.merge, .slide.is-current .viz > .flow.orbit, .slide.is-current .viz > .lost {
+    animation: rise .45s ease-out both, drift 2s linear infinite; animation-delay: calc(var(--i, 0) * 22ms), 0s;
+  }
+  .slide.is-current .viz > .pulse { transform-box: fill-box; transform-origin: center; animation: rise .45s ease-out both, pulse 2.6s ease-in-out .6s infinite; }
+}
+
 @media (min-width: 761px) and (min-height: 461px) {
   .viz { min-width: 0; }
   .viz-wrap { overflow: visible; }
@@ -445,6 +477,37 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 Z"/></marker>
     <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch-line" x1="0" y1="0" x2="0" y2="7"/></pattern>
+    <symbol id="i-layer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 L21 9 L12 14 L3 9 Z" style="fill:var(--ico-bg, none)"/><path d="M3 13 L12 18 L21 13"/></g></symbol>
+    <symbol id="i-rule" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 H15 L19 7 V21 H6 Z" style="fill:var(--ico-bg, none)"/><path d="M15 3 V7 H19 M9 11 H16 M9 14.5 H16 M9 18 H13"/></g></symbol>
+    <symbol id="i-skill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7 H9.5 A2.5 2.5 0 0 1 14.5 7 H18 V10.5 A2.5 2.5 0 0 1 18 15.5 V20 H5 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-config" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/><circle cx="9" cy="7" r="2.2" style="fill:var(--ico-bg, none)"/><circle cx="15" cy="12" r="2.2" style="fill:var(--ico-bg, none)"/><circle cx="7.5" cy="17" r="2.2" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-mcp" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3 V7 M15 3 V7 M12 17 V21"/><path d="M6 7 H18 V11 A6 6 0 0 1 6 11 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-project" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6 H9 L11 8 H21 V19 H3 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-day" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6 H20 V20 H4 Z" style="fill:var(--ico-bg, none)"/><path d="M4 10 H20 M8 3.5 V7.5 M16 3.5 V7.5 M8 14 H11 M8 17 H14"/></g></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 H19 V17"/><path d="M5 6 H16 V21 H5 Z" style="fill:var(--ico-bg, none)"/><path d="M8 11 H13 M8 14.5 H13"/></g></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 V4 H11 L20 13 L13 20 Z" style="fill:var(--ico-bg, none)"/><circle cx="7.5" cy="8" r="1.4"/></g></symbol>
+    <symbol id="i-ruleset" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 C6 4 7 10 4 12 C7 14 6 20 9 20 M15 4 C18 4 17 10 20 12 C17 14 18 20 15 20"/></g></symbol>
+    <symbol id="i-machine" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5 H19 V15 H5 Z" style="fill:var(--ico-bg, none)"/><path d="M2 19 H22"/></g></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4 H21 V15 H3 Z" style="fill:var(--ico-bg, none)"/><path d="M12 15 V19 M8 20 H16"/></g></symbol>
+    <symbol id="i-agent" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5 H21 V19 H3 Z" style="fill:var(--ico-bg, none)"/><path d="M7 10 L10 12.5 L7 15 M12.5 15 H16.5"/></g></symbol>
+    <symbol id="i-loadout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10 A6 6 0 0 1 18 10 V20 H6 Z" style="fill:var(--ico-bg, none)"/><path d="M9.5 4.5 A2.5 2.5 0 0 1 14.5 4.5 M9 14 H15 V17 H9 Z"/></g></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 9 A8 8 0 0 0 5 8.5 M4.5 15 A8 8 0 0 0 19 15.5 M20 4.5 V9 H15.5 M4 19.5 V15 H8.5"/></g></symbol>
+    <symbol id="i-brief" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" style="fill:var(--ico-bg, none)"/><path d="M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3"/></g></symbol>
+    <symbol id="i-claim" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21 V3.5"/><path d="M5 4 H18 L15 8 L18 12 H5 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-harvest" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22 V9 M12 9 C9 8 9 4.5 12 3 C15 4.5 15 8 12 9 M12 14 C8.5 14 7 11.5 7 9.5 C10 9.5 12 11 12 14 M12 14 C15.5 14 17 11.5 17 9.5 C14 9.5 12 11 12 14 M12 19 C8.5 19 7 16.5 7 14.5 C10 14.5 12 16 12 19 M12 19 C15.5 19 17 16.5 17 14.5 C14 14.5 12 16 12 19"/></g></symbol>
+    <symbol id="i-retro" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6" style="fill:var(--ico-bg, none)"/><path d="M15 15 L20.5 20.5 M8 10.5 H13"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" style="fill:var(--ico-bg, none)"/><path d="M8 12.5 L11 15.5 L16.5 9"/></g></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 11 H18.5 V20.5 H5.5 Z" style="fill:var(--ico-bg, none)"/><path d="M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11 M12 14.5 V17"/></g></symbol>
+    <symbol id="i-local" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18 H17 A4 4 0 0 0 17 10 A5.5 5.5 0 0 0 6.4 11.5 A3.3 3.3 0 0 0 7 18 Z" style="fill:var(--ico-bg, none)"/><path d="M4 4 L20 20"/></g></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" style="fill:var(--ico-bg, none)"/><path d="M4 21 A8 8 0 0 1 20 21"/></g></symbol>
+    <symbol id="i-work" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 H21 V19 H3 Z" style="fill:var(--ico-bg, none)"/><path d="M9 8 V5 H15 V8 M3 13 H21"/></g></symbol>
+    <symbol id="i-client" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21 V4 H15 V21" style="fill:var(--ico-bg, none)"/><path d="M15 9 H19 V21 M3 21 H21 M8 8 H12 M8 12 H12 M8 16 H12"/></g></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5" style="fill:var(--ico-bg, none)"/><path d="M11.2 11.8 L20 3 M16.5 6.5 L19 9 M18.5 4.5 L20.5 6.5"/></g></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5 V16.5 M18 10.5 C18 15 10 13 6.5 16.6"/></g></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L20 6 V12 C20 17 16 20 12 21 C8 20 4 17 4 12 V6 Z" style="fill:var(--ico-bg, none)"/><path d="M9 12 L11 14 L15 10"/></g></symbol>
+    <symbol id="i-upgrade" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" style="fill:var(--ico-bg, none)"/><path d="M12 16.5 V7.5 M8 11.5 L12 7.5 L16 11.5"/></g></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z" style="fill:var(--ico-bg, none)"/></g></symbol>
+    <symbol id="i-start" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" style="fill:var(--ico-bg, none)"/><path d="M10 8.5 L15.5 12 L10 15.5 Z"/></g></symbol>
   </defs>
 </svg>
 
@@ -477,25 +540,25 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <div class="machine device laptop">
         <h3>Laptop <span>4 copies</span></h3>
         <p class="agents">Claude Code</p>
-        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
-        <div class="copyrow"><code>api/CLAUDE.md</code><span class="chip old">git rule v3</span></div>
-        <div class="copyrow"><code>web/CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
-        <div class="copyrow"><code>~/.claude/settings.json</code><span class="chip old">12 permissions</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>~/<wbr>.claude/<wbr>CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>api/<wbr>CLAUDE.md</code><span class="chip old">git rule v3</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>web/<wbr>CLAUDE.md</code><span class="chip cur">git rule v4</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-config"/></svg><code>~/<wbr>.claude/<wbr>settings.json</code><span class="chip old">12 permissions</span></div>
       </div>
       <div class="machine device desktop">
         <h3>Desktop <span>4 copies</span></h3>
         <p class="agents">opencode</p>
-        <div class="copyrow"><code>~/.config/opencode/<wbr>AGENTS.md</code><span class="chip old">git rule v3</span></div>
-        <div class="copyrow"><code>opencode.json</code><span class="chip old">2 of 5 MCP servers</span></div>
-        <div class="copyrow"><code>web/AGENTS.md</code><span class="chip old">git rule v1</span></div>
-        <div class="copyrow"><code>~/.config/opencode/<wbr>skills/</code><span class="chip old">3 skills stale</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>~/<wbr>.config/<wbr>opencode/<wbr>AGENTS.md</code><span class="chip old">git rule v3</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-mcp"/></svg><code>opencode.json</code><span class="chip old">2 of 5 servers</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>web/<wbr>AGENTS.md</code><span class="chip old">git rule v1</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-skill"/></svg><code>~/<wbr>.config/<wbr>opencode/<wbr>skills/</code><span class="chip old">3 skills stale</span></div>
       </div>
       <div class="machine device laptop">
         <h3>Client Mac <span>3 copies</span></h3>
         <p class="agents">Claude Code</p>
-        <div class="copyrow"><code>~/.claude/CLAUDE.md</code><span class="chip old">git rule v2</span></div>
-        <div class="copyrow"><code>client/CLAUDE.md</code><span class="chip old">client rule + v2</span></div>
-        <div class="copyrow"><code>~/.claude/skills/</code><span class="chip old">2 skills stale</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>~/<wbr>.claude/<wbr>CLAUDE.md</code><span class="chip old">git rule v2</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>client/<wbr>CLAUDE.md</code><span class="chip old">client rule + v2</span></div>
+        <div class="copyrow"><svg class="ico" aria-hidden="true"><use href="#i-skill"/></svg><code>~/<wbr>.claude/<wbr>skills/</code><span class="chip old">2 skills stale</span></div>
       </div>
     </div>
     <p class="tally"><span>11 copies</span><span>4 versions of one rule</span><span>2 formats</span><span class="aside">..and no way of telling which one is right.</span></p>
@@ -544,13 +607,13 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
         <path class="flow" d="M300 150 C370 150 370 65 440 65"/>
         <path class="flow" d="M300 150 C370 150 370 235 440 235"/>
         <rect class="box" x="450" y="10" width="550" height="110" rx="12"/>
-        <text class="t-d" x="472" y="42">Claude Code</text>
+        <use class="ico-in" href="#i-agent" x="470" y="24" width="24" height="24"/><text class="t-d" x="504" y="42">Claude Code</text>
         <text class="t-s t-m" x="980" y="42" text-anchor="end">~/.claude/CLAUDE.md</text>
         <rect class="sunk" x="466" y="56" width="518" height="52" rx="6"/>
         <text x="482" y="78">## Git</text>
         <text x="482" y="98">- Pull with --rebase before you push.</text>
         <rect class="box" x="450" y="180" width="550" height="110" rx="12"/>
-        <text class="t-d" x="472" y="212">opencode</text>
+        <use class="ico-in" href="#i-agent" x="470" y="194" width="24" height="24"/><text class="t-d" x="504" y="212">opencode</text>
         <text class="t-s t-m" x="980" y="212" text-anchor="end">~/.config/opencode/opencode.json</text>
         <rect class="sunk" x="466" y="226" width="518" height="52" rx="6"/>
         <text x="482" y="248">"instructions": ["~/.config/opencode/AGENTS.md"]</text>
@@ -569,10 +632,10 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="body">
     <div class="file">
       <div class="fname">~/.claude/CLAUDE.md</div>
-      <div class="fline own-personal"><span>Write prose in British English.</span><span class="chip own-personal">personal</span></div>
-      <div class="fline own-work"><span>Test first. Kotlin, JUnit.</span><span class="chip own-work">work</span></div>
-      <div class="fline own-client"><span>The Acme repo is github.com/acme/billing.</span><span class="chip own-client">client</span></div>
-      <div class="fline own-machine"><span>No Docker on this machine.</span><span class="chip own-machine">machine</span></div>
+      <div class="fline own-personal"><span>Write prose in British English.</span><span class="chip own-personal"><svg class="ico" aria-hidden="true"><use href="#i-person"/></svg>personal</span></div>
+      <div class="fline own-work"><span>Test first. Kotlin, JUnit.</span><span class="chip own-work"><svg class="ico" aria-hidden="true"><use href="#i-work"/></svg>work</span></div>
+      <div class="fline own-client"><span>The Acme repo is github.com/acme/billing.</span><span class="chip own-client"><svg class="ico" aria-hidden="true"><use href="#i-client"/></svg>client</span></div>
+      <div class="fline own-machine"><span>No Docker on this machine.</span><span class="chip own-machine"><svg class="ico" aria-hidden="true"><use href="#i-machine"/></svg>machine</span></div>
     </div>
     <p class="note">Share your team's rules and you share the client's details too. And a new machine needs some of these lines - but which ones?</p>
   </div>
@@ -596,15 +659,15 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
         <path class="lost" d="M300 96 C410 96 420 82 540 82"/>
         <path class="lost" d="M300 136 C410 136 420 157 540 157"/>
         <path class="lost" d="M300 176 C410 176 420 232 540 232"/>
-        <rect class="box" x="545" y="50" width="430" height="64" rx="10"/>
-        <text class="t-d" x="567" y="78">A permission</text>
-        <text class="t-b t-m" x="567" y="101">that only this machine has</text>
-        <rect class="box" x="545" y="125" width="430" height="64" rx="10"/>
-        <text class="t-d" x="567" y="153">An MCP server</text>
-        <text class="t-b t-m" x="567" y="176">that only this machine has</text>
-        <rect class="box" x="545" y="200" width="430" height="64" rx="10"/>
-        <text class="t-d" x="567" y="228">A skill</text>
-        <text class="t-b t-m" x="567" y="251">that no repo knows about</text>
+        <rect class="box" x="545" y="50" width="430" height="64" rx="10"/><use class="ico-in" href="#i-shield" x="563" y="65" width="34" height="34"/>
+        <text class="t-d" x="611" y="78">A permission</text>
+        <text class="t-b t-m" x="611" y="101">that only this machine has</text>
+        <rect class="box" x="545" y="125" width="430" height="64" rx="10"/><use class="ico-in" href="#i-mcp" x="563" y="140" width="34" height="34"/>
+        <text class="t-d" x="611" y="153">An MCP server</text>
+        <text class="t-b t-m" x="611" y="176">that only this machine has</text>
+        <rect class="box" x="545" y="200" width="430" height="64" rx="10"/><use class="ico-in" href="#i-skill" x="563" y="215" width="34" height="34"/>
+        <text class="t-d" x="611" y="228">A skill</text>
+        <text class="t-b t-m" x="611" y="251">that no repo knows about</text>
       </svg>
     </div>
     <p class="note">All useful, but none of it is written down anywhere, so it disappears with the machine.</p>
@@ -619,9 +682,9 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <div class="body">
     <div class="viz-wrap">
       <svg class="viz" viewBox="0 0 1000 260" role="img" aria-label="Tuesday on the laptop, kettle-api, token refresh half done. Wednesday on the desktop, kettle-web, login page done? Thursday on the client Mac, client/billing, flaky test parked. Friday on the laptop, notes, a plan for something. Then Monday: where was I?">
-        <text class="t-s t-m" x="200" y="30" text-anchor="middle">TUE</text><text class="t-s t-m" x="380" y="30" text-anchor="middle">WED</text><text class="t-s t-m" x="560" y="30" text-anchor="middle">THU</text><text class="t-s t-m" x="740" y="30" text-anchor="middle">FRI</text><text class="t-s t-m" x="930" y="30" text-anchor="middle">MON</text><line class="lane" x1="130" y1="86" x2="1000" y2="86"/><text class="t-b" x="0" y="91">Laptop</text><line class="lane" x1="130" y1="156" x2="1000" y2="156"/><text class="t-b" x="0" y="161">Desktop</text><line class="lane" x1="130" y1="226" x2="1000" y2="226"/><text class="t-b" x="0" y="231">Client Mac</text><circle class="dot" cx="200" cy="86" r="8"/><text x="216" y="83">kettle-api</text><text class="t-b t-m" x="216" y="104">token refresh, half done</text><circle class="dot" cx="380" cy="156" r="8"/><text x="396" y="153">kettle-web</text><text class="t-b t-m" x="396" y="174">login page, done?</text><circle class="dot" cx="560" cy="226" r="8"/><text x="576" y="223">client/billing</text><text class="t-b t-m" x="576" y="244">flaky test, parked</text><circle class="dot" cx="740" cy="86" r="8"/><text x="756" y="83">~/notes</text><text class="t-b t-m" x="756" y="104">a plan for… something</text>
+        <text class="t-s t-m" x="200" y="30" text-anchor="middle">TUE</text><text class="t-s t-m" x="380" y="30" text-anchor="middle">WED</text><text class="t-s t-m" x="560" y="30" text-anchor="middle">THU</text><text class="t-s t-m" x="740" y="30" text-anchor="middle">FRI</text><text class="t-s t-m" x="930" y="30" text-anchor="middle">MON</text><line class="lane" x1="130" y1="86" x2="1000" y2="86"/><use class="ico-in" href="#i-machine" x="0" y="74" width="24" height="24"/><text class="t-b" x="32" y="91">Laptop</text><line class="lane" x1="130" y1="156" x2="1000" y2="156"/><use class="ico-in" href="#i-desktop" x="0" y="144" width="24" height="24"/><text class="t-b" x="32" y="161">Desktop</text><line class="lane" x1="130" y1="226" x2="1000" y2="226"/><use class="ico-in" href="#i-machine" x="0" y="214" width="24" height="24"/><text class="t-b" x="32" y="231">Client Mac</text><circle class="dot" cx="200" cy="86" r="8"/><text x="216" y="83">kettle-api</text><text class="t-b t-m" x="216" y="104">token refresh, half done</text><circle class="dot" cx="380" cy="156" r="8"/><text x="396" y="153">kettle-web</text><text class="t-b t-m" x="396" y="174">login page, done?</text><circle class="dot" cx="560" cy="226" r="8"/><text x="576" y="223">client/billing</text><text class="t-b t-m" x="576" y="244">flaky test, parked</text><circle class="dot" cx="740" cy="86" r="8"/><text x="756" y="83">~/notes</text><text class="t-b t-m" x="756" y="104">a plan for… something</text>
         <path class="lost" d="M930 44 V250"/>
-        <circle class="q-ring" cx="930" cy="156" r="24"/>
+        <circle class="q-ring pulse" cx="930" cy="156" r="24"/>
         <text class="t-d t-warn" x="930" y="164" text-anchor="middle">?</text>
       </svg>
     </div>
@@ -672,11 +735,27 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <p class="lead">A set of skills, a little config and one checking script, all kept in git.</p>
   <div class="body">
     <div class="pillars">
-      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="6" cy="5" r="2.5"/><circle class="s" cx="6" cy="19" r="2.5"/><circle class="s" cx="18" cy="8" r="2.5"/><path class="s" d="M6 7.5 V16.5 M18 10.5 C18 15 10 13 6.5 16.6"/></svg><h3>In git</h3><ul class="frags"><li>Rules, skills, config</li><li>Pulled every morning</li><li>A fix reaches every machine</li></ul></div>
-      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 3 L21 8 L12 13 L3 8 Z M3 12 L12 17 L21 12 M3 16 L12 21 L21 16"/></svg><h3>In layers</h3><ul class="frags"><li>One job per layer</li><li>General → specific</li><li>Later layer wins</li></ul></div>
-      <div class="pillar"><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M10 14 a4 4 0 0 1 0-5.6 l3-3 a4 4 0 0 1 5.6 5.6 l-1.5 1.5 M14 10 a4 4 0 0 1 0 5.6 l-3 3 a4 4 0 0 1-5.6-5.6 l1.5-1.5"/></svg><h3>Linked into each agent</h3><ul class="frags"><li>Agents point at the checkouts</li><li>Each in its own format</li><li>An edit is live straight away</li></ul></div>
+      <div class="pillar"><h3>In git</h3>
+        <svg class="viz mini" viewBox="0 0 300 100" role="img" aria-label="One git repo, pulled by three machines">
+          <use class="ico-in" href="#i-git" x="136" y="0" width="28" height="28"/>
+          <path class="flow" d="M150 32 C150 48 61 44 61 60"/><path class="flow" d="M150 32 V60"/><path class="flow" d="M150 32 C150 48 239 44 239 60"/>
+          <use class="ico-in" href="#i-machine" x="44" y="64" width="34" height="34"/><use class="ico-in" href="#i-desktop" x="133" y="64" width="34" height="34"/><use class="ico-in" href="#i-machine" x="222" y="64" width="34" height="34"/>
+        </svg>
+        <p>A fix made on one machine reaches all of them the next morning.</p></div>
+      <div class="pillar"><h3>In layers</h3>
+        <svg class="viz mini" viewBox="0 0 300 100" role="img" aria-label="Three layers stacked">
+          <g class="h1c"><path class="sheet-edge" d="M80 76 L150 96 L220 76 L220 81 L150 101 L80 81 Z"/><path class="sheet-top" d="M80 76 L150 56 L220 76 L150 96 Z"/></g><g class="h2c"><path class="sheet-edge" d="M80 54 L150 74 L220 54 L220 59 L150 79 L80 59 Z"/><path class="sheet-top" d="M80 54 L150 34 L220 54 L150 74 Z"/></g><g class="h3c"><path class="sheet-edge" d="M80 32 L150 52 L220 32 L220 37 L150 57 L80 37 Z"/><path class="sheet-top" d="M80 32 L150 12 L220 32 L150 52 Z"/></g>
+        </svg>
+        <p>Each layer has one job, from general to specific, and the later one wins.</p></div>
+      <div class="pillar"><h3>Linked into each agent</h3>
+        <svg class="viz mini" viewBox="0 0 300 100" role="img" aria-label="A layer linked into two agents">
+          <use class="ico-in h2c" href="#i-layer" x="34" y="24" width="52" height="52"/>
+          <path class="flow" d="M96 50 C150 50 160 24 212 24"/><path class="flow" d="M96 50 C150 50 160 78 212 78"/>
+          <use class="ico-in" href="#i-agent" x="222" y="6" width="34" height="34"/><use class="ico-in" href="#i-agent" x="222" y="60" width="34" height="34"/>
+        </svg>
+        <p>Each agent links to the checkout, so an edit is live straight away.</p></div>
     </div>
-    <p class="strip"><strong>There's also a daily loop:</strong> Harvest records yesterday, the brief starts today, and the Retro suggests improvements when you run it.</p>
+    <p class="strip loopstrip"><strong>There's also a daily loop:</strong> <span><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>brief</span> <span><svg class="ico" aria-hidden="true"><use href="#i-claim"/></svg>claim</span> <span><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg>harvest</span> <span><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg>retro</span></p>
   </div>
 </section>
 
@@ -689,29 +768,25 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
       <svg class="viz" viewBox="0 10 1000 320" role="img" aria-label="Five layers stacked from the bottom: tackOS, the machinery, always first; the Base Layer, how you work everywhere; an Area Layer, such as building software or a client; the Machine Layer, true of this machine only; and the Local Layer, never pushed." data-stacks="{&quot;shared&quot;:{&quot;a&quot;:110,&quot;b&quot;:38,&quot;t&quot;:8,&quot;step&quot;:54,&quot;base&quot;:272},&quot;stacks&quot;:[{&quot;cx&quot;:125,&quot;columns&quot;:[{&quot;key&quot;:&quot;name&quot;,&quot;x&quot;:290,&quot;cls&quot;:&quot;sheet-label t-d&quot;},{&quot;key&quot;:&quot;desc&quot;,&quot;x&quot;:445,&quot;cls&quot;:&quot;t-b&quot;},{&quot;key&quot;:&quot;repo&quot;,&quot;x&quot;:1000,&quot;anchor&quot;:&quot;end&quot;,&quot;cls&quot;:&quot;t-s t-m&quot;}],&quot;layers&quot;:[{&quot;name&quot;:&quot;tackOS&quot;,&quot;hue&quot;:1,&quot;desc&quot;:&quot;The machinery, with nobody&#x27;s opinions in it. Always first.&quot;,&quot;repo&quot;:&quot;tackOS&quot;},{&quot;name&quot;:&quot;Base Layer&quot;,&quot;hue&quot;:2,&quot;desc&quot;:&quot;How you work, everywhere.&quot;,&quot;repo&quot;:&quot;tackOS-layer-base&quot;},{&quot;name&quot;:&quot;Area Layer&quot;,&quot;hue&quot;:3,&quot;desc&quot;:&quot;One area, such as building software or a client.&quot;,&quot;repo&quot;:&quot;tackOS-layer-work&quot;},{&quot;name&quot;:&quot;Machine Layer&quot;,&quot;hue&quot;:4,&quot;desc&quot;:&quot;True of this machine only.&quot;,&quot;repo&quot;:&quot;tackOS-layer-&lt;machine&gt;&quot;},{&quot;name&quot;:&quot;Local Layer&quot;,&quot;hue&quot;:5,&quot;local&quot;:true,&quot;desc&quot;:&quot;Never pushed, so it can name repos, people and clients.&quot;,&quot;repo&quot;:&quot;local&quot;}]}]}"></svg>
     </div>
     <div class="cols">
-      <p class="note">When two layers set the same value, the later one wins.</p>
-      <p class="note">Layers can come from any GitHub owner. Mark your company's as read-only, and the Retro sends its changes to the next writable layer instead - your team's, say.</p>
+      <p class="note"><svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>When two layers set the same value, the later one wins.</p>
+      <p class="note"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Layers can come from any GitHub owner. Mark your company's as read-only, and the Retro sends its changes to the next writable layer instead - your team's, say.</p>
     </div>
   </div>
 </section>
 
 <!-- 12 · inside a layer -->
-<section class="slide roomy" id="slide-12" aria-label="Slide 12: What's in a layer?">
+<section class="slide" id="slide-12" aria-label="Slide 12: What's in a layer?">
   <div class="meta"><span><b>How it works</b> · layers</span><span>12 / 21</span></div>
   <h2>What's in a layer?</h2>
   <p class="lead">A git repo (or just a folder), and every part of it is optional.</p>
   <div class="body">
-    <div class="table-wrap">
-      <table>
-        <tbody>
-          <tr><td><code>AGENTS.md</code></td><td>Rules, read in every session. The first paragraph is the <strong>scope line</strong>.</td></tr>
-          <tr><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td><strong>Personal Skills</strong>: the ones you write and change.</td></tr>
-          <tr><td><code>external/&lt;set&gt;/skills-lock.json</code></td><td><strong>External Set</strong>: someone else's skills, pinned to a tag.</td></tr>
-          <tr><td><code>&lt;ruleset&gt;/skills/</code></td><td><strong>Ruleset</strong>: one technology's skills, in their own folder.</td></tr>
-          <tr><td><code>config/claude-settings.json</code><br><code>config/opencode.json</code></td><td>Merged into each agent's own config.</td></tr>
-          <tr><td><code>config/mcp.json</code></td><td>MCP servers, written once and installed into both agents.</td></tr>
-        </tbody>
-      </table>
+    <div class="tiles parts">
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-rule"/></svg><h3>Rules</h3><code>AGENTS.md</code><p>Read in every session. Its first paragraph is the <strong>scope line</strong>.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-skill"/></svg><h3>Personal Skills</h3><code>skills/&lt;name&gt;/SKILL.md</code><p>The ones you write and change.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg><h3>External Set</h3><code>external/&lt;set&gt;/skills-lock.json</code><p>Someone else's skills, pinned to a tag.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-ruleset"/></svg><h3>Ruleset</h3><code>&lt;ruleset&gt;/skills/</code><p>One technology's skills, in their own folder.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-config"/></svg><h3>Config</h3><code>config/*.json</code><p>Merged into each agent's own config.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-mcp"/></svg><h3>MCP servers</h3><code>config/mcp.json</code><p>Written once, and installed into both agents.</p></div>
     </div>
     <p class="note">Skill names must be unique across all layers, because agents find skills by name.</p>
   </div>
@@ -723,11 +798,11 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
   <h2>The recipe</h2>
   <div class="body">
     <div class="formula">
-      <span class="lhs"><code>AGENTS.md</code> + <code>skills/</code> + <code>config/</code></span><span class="eq">=</span><span class="rhs">Layer</span>
-      <span class="lhs">Layer + Layer + …</span><span class="eq">=</span><span class="rhs">Loadout</span>
-      <span class="lhs">Loadout + <code>/tackOS-sync</code></span><span class="eq">=</span><span class="rhs">Wired agents</span>
-      <span class="lhs">Sessions + Harvest</span><span class="eq">=</span><span class="rhs">Day Entries</span>
-      <span class="lhs">Day Entries + <code>/tackOS-morning</code></span><span class="eq">=</span><span class="rhs">The morning brief</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-rule"/></svg><code>AGENTS.md</code> + <svg class="ico" aria-hidden="true"><use href="#i-skill"/></svg><code>skills/</code> + <svg class="ico" aria-hidden="true"><use href="#i-config"/></svg><code>config/</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>Layer</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>Layer + <svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>Layer + …</span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-loadout"/></svg>Loadout</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-loadout"/></svg>Loadout + <svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg><code>/tackOS-sync</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-agent"/></svg>Wired agents</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-agent"/></svg>Sessions + <svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg>Harvest</span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-day"/></svg>Day Entries</span>
+      <span class="lhs"><svg class="ico" aria-hidden="true"><use href="#i-day"/></svg>Day Entries + <svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg><code>/tackOS-morning</code></span><span class="eq">=</span><span class="rhs"><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>The morning brief</span>
     </div>
   </div>
 </section>
@@ -741,14 +816,14 @@ td .how { display: block; font-family: var(--font-mono); font-size: var(--fs-xs)
     <div class="cols">
       <div class="card">
 <pre class="code">~/.tackOS/
-  loadout.md     <span class="c">this machine's Loadout</span>
-  credentials    <span class="c">one token, every tackOS repo</span>
-  layers/        <span class="c">one checkout per layer</span>
+  <svg class="ico" aria-hidden="true"><use href="#i-loadout"/></svg>loadout.md     <span class="c">this machine's Loadout</span>
+  <svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>credentials    <span class="c">one token, every tackOS repo</span>
+  <svg class="ico" aria-hidden="true"><use href="#i-layer"/></svg>layers/        <span class="c">one checkout per layer</span>
     tackOS/  base/  work/  acme/  myteam/
     me/  laptop/  local/
-  projects/      <span class="c">one folder per Project</span>
+  <svg class="ico" aria-hidden="true"><use href="#i-project"/></svg>projects/      <span class="c">one folder per Project</span>
     kettle/
-  applied/       <span class="c">what sync wrote, per agent</span></pre>
+  <svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg>applied/       <span class="c">what sync wrote, per agent</span></pre>
       </div>
       <div class="card">
 <pre class="code">---
@@ -784,10 +859,10 @@ agents: [claude, opencode]
   <div class="body">
     <div class="viz-wrap">
       <svg class="viz" viewBox="0 0 1000 320" role="img" aria-label="Each part of a layer goes to both agents. AGENTS.md becomes a link in Claude's rules and an entry in opencode's instructions. Each skill becomes a link in both agents' skills folders. Config files are merged into each agent's settings, and MCP servers are written in each agent's own form.">
-        <text class="t-d" x="306" y="22" text-anchor="end">Claude Code</text>
+        <text class="t-d" x="306" y="22" text-anchor="end">Claude Code</text><use class="ico-in" href="#i-agent" x="314" y="4" width="24" height="24"/>
         <text class="t-d t-acc" x="500" y="22" text-anchor="middle">your layer</text>
-        <text class="t-d" x="694" y="22">opencode</text>
-        <rect class="box accent-box" x="390" y="50" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="70" text-anchor="middle">RULES</text><text x="500" y="91" text-anchor="middle">AGENTS.md</text><path class="flow" d="M384 76 H316"/><text x="306" y="73" text-anchor="end">~/.claude/rules/&lt;layer&gt;.md</text><text class="t-s t-m" x="306" y="92" text-anchor="end">a link per layer</text><path class="flow merge" d="M616 76 H684"/><text x="694" y="73">instructions in opencode.json</text><text class="t-s t-m" x="694" y="92">each AGENTS.md listed</text><rect class="box accent-box" x="390" y="120" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="140" text-anchor="middle">SKILLS</text><text x="500" y="161" text-anchor="middle">skills/&lt;name&gt;/</text><path class="flow" d="M384 146 H316"/><text x="306" y="143" text-anchor="end">~/.claude/skills/&lt;name&gt;</text><text class="t-s t-m" x="306" y="162" text-anchor="end">a link per skill</text><path class="flow" d="M616 146 H684"/><text x="694" y="143">~/.config/opencode/skills/&lt;name&gt;</text><text class="t-s t-m" x="694" y="162">a link per skill, plus a command</text><rect class="box accent-box" x="390" y="190" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="210" text-anchor="middle">SETTINGS</text><text x="500" y="231" text-anchor="middle">config/*.json</text><path class="flow merge" d="M384 216 H316"/><text x="306" y="213" text-anchor="end">~/.claude/settings.json</text><text class="t-s t-m" x="306" y="232" text-anchor="end">merged</text><path class="flow merge" d="M616 216 H684"/><text x="694" y="213">opencode.json</text><text class="t-s t-m" x="694" y="232">merged</text><rect class="box accent-box" x="390" y="260" width="220" height="52" rx="10"/><text class="t-s t-m" x="500" y="280" text-anchor="middle">MCP</text><text x="500" y="301" text-anchor="middle">config/mcp.json</text><path class="flow merge" d="M384 286 H316"/><text x="306" y="283" text-anchor="end">mcpServers in ~/.claude.json</text><text class="t-s t-m" x="306" y="302" text-anchor="end">in Claude's form</text><path class="flow merge" d="M616 286 H684"/><text x="694" y="283">mcp.servers in opencode.json</text><text class="t-s t-m" x="694" y="302">in opencode's form</text>
+        <use class="ico-in" href="#i-agent" x="662" y="4" width="24" height="24"/><text class="t-d" x="694" y="22">opencode</text>
+        <rect class="box accent-box" x="390" y="50" width="220" height="52" rx="10"/><use class="ico-in" href="#i-rule" x="400" y="64" width="24" height="24"/><text class="t-s t-m" x="516" y="70" text-anchor="middle">RULES</text><text x="516" y="91" text-anchor="middle">AGENTS.md</text><path class="flow" d="M384 76 H316"/><text x="306" y="73" text-anchor="end">~/.claude/rules/&lt;layer&gt;.md</text><text class="t-s t-m" x="306" y="92" text-anchor="end">a link per layer</text><path class="flow merge" d="M616 76 H684"/><text x="694" y="73">instructions in opencode.json</text><text class="t-s t-m" x="694" y="92">each AGENTS.md listed</text><rect class="box accent-box" x="390" y="120" width="220" height="52" rx="10"/><use class="ico-in" href="#i-skill" x="400" y="134" width="24" height="24"/><text class="t-s t-m" x="516" y="140" text-anchor="middle">SKILLS</text><text x="516" y="161" text-anchor="middle">skills/&lt;name&gt;/</text><path class="flow" d="M384 146 H316"/><text x="306" y="143" text-anchor="end">~/.claude/skills/&lt;name&gt;</text><text class="t-s t-m" x="306" y="162" text-anchor="end">a link per skill</text><path class="flow" d="M616 146 H684"/><text x="694" y="143">~/.config/opencode/skills/&lt;name&gt;</text><text class="t-s t-m" x="694" y="162">a link per skill, plus a command</text><rect class="box accent-box" x="390" y="190" width="220" height="52" rx="10"/><use class="ico-in" href="#i-config" x="400" y="204" width="24" height="24"/><text class="t-s t-m" x="516" y="210" text-anchor="middle">SETTINGS</text><text x="516" y="231" text-anchor="middle">config/*.json</text><path class="flow merge" d="M384 216 H316"/><text x="306" y="213" text-anchor="end">~/.claude/settings.json</text><text class="t-s t-m" x="306" y="232" text-anchor="end">merged</text><path class="flow merge" d="M616 216 H684"/><text x="694" y="213">opencode.json</text><text class="t-s t-m" x="694" y="232">merged</text><rect class="box accent-box" x="390" y="260" width="220" height="52" rx="10"/><use class="ico-in" href="#i-mcp" x="400" y="274" width="24" height="24"/><text class="t-s t-m" x="516" y="280" text-anchor="middle">MCP</text><text x="516" y="301" text-anchor="middle">config/mcp.json</text><path class="flow merge" d="M384 286 H316"/><text x="306" y="283" text-anchor="end">mcpServers in ~/.claude.json</text><text class="t-s t-m" x="306" y="302" text-anchor="end">in Claude's form</text><path class="flow merge" d="M616 286 H684"/><text x="694" y="283">mcp.servers in opencode.json</text><text class="t-s t-m" x="694" y="302">in opencode's form</text>
       </svg>
     </div>
     <div class="cols">
@@ -812,13 +887,13 @@ agents: [claude, opencode]
         <path class="flow" d="M262 62 C310 62 310 112 352 112"/>
         <path class="flow" d="M262 180 C310 180 310 167 352 167"/>
         <path class="box accent-box" d="M360 30 H470 L490 50 H680 V240 H360 Z"/>
-        <text class="t-d" x="382" y="78">kettle</text><text class="t-s t-m" x="660" y="78" text-anchor="end">Activity Log</text>
-        <rect class="sunk" x="380" y="94" width="280" height="38" rx="6"/><text class="t-s" x="394" y="118">2026-11-29--sam--laptop.md</text>
-        <rect class="sunk" x="380" y="148" width="280" height="38" rx="6"/><text class="t-s" x="394" y="172">2026-11-29--ana--studio.md</text>
+        <use class="ico-in" href="#i-project" x="380" y="60" width="24" height="24"/><text class="t-d" x="412" y="78">kettle</text><text class="t-s t-m" x="660" y="78" text-anchor="end">Activity Log</text>
+        <rect class="sunk" x="380" y="94" width="280" height="38" rx="6"/><use class="ico-in" href="#i-day" x="388" y="101" width="24" height="24"/><text class="t-s" x="420" y="118">2026-11-29--sam--laptop.md</text>
+        <rect class="sunk" x="380" y="148" width="280" height="38" rx="6"/><use class="ico-in" href="#i-day" x="388" y="155" width="24" height="24"/><text class="t-s" x="420" y="172">2026-11-29--ana--studio.md</text>
         <text class="t-s t-m" x="380" y="222">one Day Entry per author, machine, day</text>
         <path class="flow" d="M690 135 H762"/>
         <rect class="box" x="772" y="80" width="228" height="110" rx="12"/>
-        <text class="t-d" x="794" y="122">Morning brief</text>
+        <use class="ico-in" href="#i-brief" x="792" y="103" width="24" height="24"/><text class="t-d" x="824" y="122">Morning brief</text>
         <text class="t-b t-m" x="794" y="148">for sam and ana,</text>
         <text class="t-b t-m" x="794" y="170">next morning</text>
       </svg>
@@ -837,11 +912,11 @@ agents: [claude, opencode]
   <div class="body">
     <div class="viz-wrap">
       <svg class="viz" viewBox="0 0 1000 352" role="img" aria-label="A daily loop: the morning brief, then claiming a Project as you work, then Harvest recording yesterday's sessions, then the Retro proposing changes, and back to the brief.">
-        <path class="flow" d="M640 52 C760 52 820 80 830 128"/>
-        <path class="flow" d="M830 232 C820 290 760 305 642 305"/>
-        <path class="flow" d="M358 305 C240 305 180 290 170 232"/>
-        <path class="flow" d="M170 128 C180 80 240 52 358 52"/>
-        <rect class="box accent-box" x="365" y="10" width="270" height="90" rx="12"/><text class="t-d" x="383" y="40">Brief</text><text class="t-s t-m" x="617" y="40" text-anchor="end">1 · MORNING</text><text class="t-s t-acc" x="383" y="64">/tackOS-morning</text><text class="t-b t-m" x="383" y="86">pulls, harvests, shows the day</text><rect class="box accent-box" x="695" y="135" width="270" height="90" rx="12"/><text class="t-d" x="713" y="165">Claim</text><text class="t-s t-m" x="947" y="165" text-anchor="end">2 · WORK</text><text class="t-s t-acc" x="713" y="189">tackOS: working on …</text><text class="t-b t-m" x="713" y="211">the agent claims the Project</text><rect class="box accent-box" x="365" y="260" width="270" height="90" rx="12"/><text class="t-d" x="383" y="290">Harvest</text><text class="t-s t-m" x="617" y="290" text-anchor="end">3 · RECORD</text><text class="t-s t-acc" x="383" y="314">/tackOS-harvest</text><text class="t-b t-m" x="383" y="336">turns yesterday into Day Entries</text><rect class="box accent-box" x="35" y="135" width="270" height="90" rx="12"/><text class="t-d" x="53" y="165">Retro</text><text class="t-s t-m" x="287" y="165" text-anchor="end">4 · IMPROVE</text><text class="t-s t-acc" x="53" y="189">/tackOS-retro</text><text class="t-b t-m" x="53" y="211">proposes changes you approve</text>
+        <path class="flow orbit" d="M640 52 C760 52 820 80 830 128"/>
+        <path class="flow orbit" d="M830 232 C820 290 760 305 642 305"/>
+        <path class="flow orbit" d="M358 305 C240 305 180 290 170 232"/>
+        <path class="flow orbit" d="M170 128 C180 80 240 52 358 52"/>
+        <rect class="box accent-box" x="365" y="10" width="270" height="90" rx="12"/><use class="ico-in" href="#i-brief" x="381" y="22" width="24" height="24"/><text class="t-d" x="413" y="40">Brief</text><text class="t-s t-m" x="617" y="40" text-anchor="end">1 · MORNING</text><text class="t-s t-acc" x="383" y="64">/tackOS-morning</text><text class="t-b t-m" x="383" y="86">pulls, harvests, shows the day</text><rect class="box accent-box" x="695" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-claim" x="711" y="147" width="24" height="24"/><text class="t-d" x="743" y="165">Claim</text><text class="t-s t-m" x="947" y="165" text-anchor="end">2 · WORK</text><text class="t-s t-acc" x="713" y="189">tackOS: working on …</text><text class="t-b t-m" x="713" y="211">the agent claims the Project</text><rect class="box accent-box" x="365" y="260" width="270" height="90" rx="12"/><use class="ico-in" href="#i-harvest" x="381" y="272" width="24" height="24"/><text class="t-d" x="413" y="290">Harvest</text><text class="t-s t-m" x="617" y="290" text-anchor="end">3 · RECORD</text><text class="t-s t-acc" x="383" y="314">/tackOS-harvest</text><text class="t-b t-m" x="383" y="336">turns yesterday into Day Entries</text><rect class="box accent-box" x="35" y="135" width="270" height="90" rx="12"/><use class="ico-in" href="#i-retro" x="51" y="147" width="24" height="24"/><text class="t-d" x="83" y="165">Retro</text><text class="t-s t-m" x="287" y="165" text-anchor="end">4 · IMPROVE</text><text class="t-s t-acc" x="53" y="189">/tackOS-retro</text><text class="t-b t-m" x="53" y="211">proposes changes you approve</text>
         <text class="t-d t-m" x="500" y="176" text-anchor="middle">every day</text>
         <text class="t-s t-m" x="500" y="200" text-anchor="middle">approved changes reach</text>
         <text class="t-s t-m" x="500" y="218" text-anchor="middle">every machine next morning</text>
@@ -884,14 +959,14 @@ agents: [claude, opencode]
       <table class="cmdtable">
         <thead><tr><th>Command</th><th>When</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>bootstrap.sh</code></td><td>once, new Mac</td><td>Installs tools, writes the Loadout, starts sync</td></tr>
-          <tr><td><code>/tackOS-sync</code></td><td>after a change of shape</td><td>Fetches, installs and wires up, once you approve its plan</td></tr>
-          <tr><td><code>/tackOS-morning</code></td><td>every morning</td><td>Pulls everything, runs Harvest and shows the brief</td></tr>
-          <tr><td><code>/tackOS-harvest</code></td><td>run by the morning</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
-          <tr><td><code>/tackOS-retro</code></td><td>when you like</td><td>Turns friction and Drift into proposed layer changes</td></tr>
-          <tr><td><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Sets to their latest release, one at a time</td></tr>
-          <tr><td><code>/tackOS-overview</code></td><td>any time</td><td>Every layer, skill and Project on one screen</td></tr>
-          <tr><td><code>/tackOS-check</code></td><td>ask your agent</td><td>Checks the Loadout in about 2 seconds, with a fix for each failure</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-start"/></svg><code>bootstrap.sh</code></td><td>once, new Mac</td><td>Installs tools, writes the Loadout, starts sync</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg><code>/tackOS-sync</code></td><td>after a change of shape</td><td>Fetches, installs and wires up, once you approve its plan</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg><code>/tackOS-morning</code></td><td>every morning</td><td>Pulls everything, runs Harvest and shows the brief</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg><code>/tackOS-harvest</code></td><td>run by the morning</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg><code>/tackOS-retro</code></td><td>when you like</td><td>Turns friction and Drift into proposed layer changes</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-upgrade"/></svg><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Sets to their latest release, one at a time</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-overview"/></svg><code>/tackOS-overview</code></td><td>any time</td><td>Every layer, skill and Project on one screen</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><code>/tackOS-check</code></td><td>ask your agent</td><td>Checks the Loadout in about 2 seconds, with a fix for each failure</td></tr>
         </tbody>
       </table>
     </div>
@@ -905,12 +980,12 @@ agents: [claude, opencode]
   <p class="lead">Each step is the same: change the Loadout or a layer, then run <code>/tackOS-sync</code>.</p>
   <div class="body">
     <div class="tiles">
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M3 7 H9 L11 9 H21 V19 H3 Z"/></svg>Project</h3><p><code>tackOS-project-&lt;name&gt;</code>, then its <code>project.md</code></p></div>
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 7 L21 12 L12 17 L3 12 Z"/></svg>Base Layer</h3><p>For your first rule or skill, listed straight after tackOS.</p></div>
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 4 L21 9 L12 14 L3 9 Z M3 13 L12 18 L21 13"/></svg>Area Layer</h3><p>For work, home, a client or your team, on the machines that need it.</p></div>
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M5 5 H19 V15 H5 Z M2 19 H22"/></svg>Machine Layer</h3><p>Named after the machine, and the last pushed layer.</p></div>
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M9 4 C6 4 7 10 4 12 C7 14 6 20 9 20 M15 4 C18 4 17 10 20 12 C17 14 18 20 15 20"/></svg>Ruleset</h3><p>One technology, e.g. <code>rulesets/kotlin/</code></p></div>
-      <div class="tile"><h3><svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M12 3 V14 M7 9 L12 14 L17 9 M4 20 H20"/></svg>External Skills</h3><p><code>external/&lt;set&gt;/skills-lock.json</code>, pinned</p></div>
+      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-project"/></svg>Project</h3><p><code>tackOS-project-&lt;name&gt;</code>, then its <code>project.md</code></p></div>
+      <div class="tile"><h3><svg class="ico big h2c" aria-hidden="true"><use href="#i-layer"/></svg>Base Layer</h3><p>For your first rule or skill, listed straight after tackOS.</p></div>
+      <div class="tile"><h3><svg class="ico big h3c" aria-hidden="true"><use href="#i-layer"/></svg>Area Layer</h3><p>For work, home, a client or your team, on the machines that need it.</p></div>
+      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-machine"/></svg>Machine Layer</h3><p>Named after the machine, and the last pushed layer.</p></div>
+      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-ruleset"/></svg>Ruleset</h3><p>One technology, e.g. <code>rulesets/kotlin/</code></p></div>
+      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg>External Skills</h3><p><code>external/&lt;set&gt;/skills-lock.json</code>, pinned</p></div>
     </div>
   </div>
 </section>
@@ -921,15 +996,15 @@ agents: [claude, opencode]
   <h2>Getting started</h2>
   <div class="body">
     <ol class="steps">
-      <li>Make a GitHub fine-grained token for your tackOS repos, with Contents read and write</li>
-      <li>On a new Mac, run:</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>Make a GitHub fine-grained token for your tackOS repos, with Contents read and write</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-agent"/></svg>On a new Mac, run:</li>
     </ol>
     <div class="cmdline">
       <pre class="code" id="bootstrap-line">curl -fsSL https://raw.githubusercontent.com/daviddenton/tackOS/main/bootstrap.sh | bash</pre>
       <button class="copy-btn" id="copy-bootstrap" type="button">Copy</button>
     </div>
     <ol class="steps" start="3">
-      <li>Start each morning with <code>/tackOS-morning</code></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-brief"/></svg>Start each morning with <code>/tackOS-morning</code></li>
     </ol>
     <a class="repo-link" href="https://github.com/daviddenton/tackOS">github.com/daviddenton/tackOS</a>
     <div class="links">
@@ -1056,6 +1131,11 @@ agents: [claude, opencode]
   document.querySelectorAll("svg[data-stacks]").forEach((svg) => {
     const { shared = {}, stacks } = JSON.parse(svg.dataset.stacks);
     stacks.forEach((stack) => drawStack(svg, { ...shared, ...stack }));
+  });
+
+  // Number each drawing part within its slide (icons stay still), so they rise into place one after another.
+  slides.forEach((slide) => {
+    slide.querySelectorAll(".viz > :not(.ico-in)").forEach((part, i) => part.style.setProperty("--i", Math.min(i, 24)));
   });
 
   show(indexFromHash());

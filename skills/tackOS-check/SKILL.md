@@ -1,6 +1,6 @@
 ---
 name: tackOS-check
-description: Verify this machine's tackOS Loadout - sources, credentials, External Sets, Projects, wiring and harvest retention. Use after changing a layer or the Loadout, before pushing a layer, or when tackOS seems broken.
+description: Verify this machine's tackOS Loadout - sources, credentials, External Skillsets, Projects, wiring and harvest retention. Use after changing a layer or the Loadout, before pushing a layer, or when tackOS seems broken.
 user-invocable: true
 ---
 
@@ -34,7 +34,7 @@ Every check runs, even after one fails. When the Loadout itself fails, skip the 
 
 - **Loadout:** `~/.tackOS/loadout.md` has `author`, a `layers` list of `url:` or `folder:` entries starting with the tackOS `url:`, each with at most a boolean `read-only`, and a `projects` list of `url:` or `folder:` entries (a bare URL fails, with its `url:` form as the fix), and an `agents` list, if present, naming only `claude` and `opencode`. It has no `machine` line, since the name comes from the machine. The machine has a name ([Machine name](../tackOS-sync/SKILL.md#machine-name)). Every entry exists under `~/.tackOS/`: sync clones a missing git entry, and the owner makes a missing folder entry (a Local Layer, or a folder Project with its `project.md`).
 - **Credentials:** `~/.tackOS/credentials` exists with mode 600. Every repo under `~/.tackOS/` has an https `origin`, has the helper set as sync step 3 sets it, and passes `GIT_TERMINAL_PROMPT=0 git ls-remote origin HEAD`, so success proves the token and nothing prompts.
-- **External Sets:** every `skills-lock.json` under an `external/<set>/` folder anywhere in a layer (Ruleset folders included) has a folder in that set's `.agents/skills/` for every entry. Every entry has a `ref`, or its upstream publishes no tags (`git ls-remote --tags https://github.com/<source>` returns nothing).
+- **External Skillsets:** every `skills-lock.json` under an `external/<skillset>/` folder anywhere in a layer (Ruleset folders included) has a folder in that skillset's `.agents/skills/` for every entry. Every entry has a `ref`, or its upstream publishes no tags (`git ls-remote --tags https://github.com/<source>` returns nothing).
 - **Skills:** every Personal Skill's `SKILL.md` opens with frontmatter that parses as strict YAML (quote a value that holds `: `), whose `name` equals its folder name and which has a `description`. Every **pointer** it holds exists, relative to its own folder: a relative Markdown link target, or a backticked `./…` or `../…` path ending in `.md`, outside code blocks. Other relative paths (code examples, the user's working files) are not pointers. Skill folder names are unique across all layers, counting Personal Skills and External Skills (installed folders, or lock entries where a set is not installed).
 - **MCP:** every entry in a layer's `config/mcp.json` has exactly one of `command` or `url`.
 - **Config:** every layer's `config/claude-settings.json` and `config/opencode.json` parses as JSON. (MCP covers `config/mcp.json`.)
@@ -63,7 +63,7 @@ A gap that a sync run would close (a missing or stale managed link, a managed se
 
 ### Overview
 
-`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `writable` or `read-only`, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Set (`<set> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. The output has ANSI colour when stdout is a terminal or `FORCE_COLOR` is set, and never when `NO_COLOR` is set. A Loadout that fails to load gives the full check report instead.
+`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `writable` or `read-only`, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Skillset (`<skillset> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. The output has ANSI colour when stdout is a terminal or `FORCE_COLOR` is set, and never when `NO_COLOR` is set. A Loadout that fails to load gives the full check report instead.
 
 ### Private
 

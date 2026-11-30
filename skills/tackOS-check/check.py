@@ -98,7 +98,7 @@ class Skill:
 
 
 @dataclass(frozen=True)
-class ExternalSet:
+class ExternalSkillset:
     path: Path
     lock: dict[str, Any] | None
     lock_error: str
@@ -310,20 +310,20 @@ def walk_dirs(root: Path) -> Iterable[Path]:
         yield Path(current)
 
 
-def find_sets(loadout: Loadout) -> list[ExternalSet]:
-    def load(set_dir: Path) -> ExternalSet:
-        lock, error = read_json(set_dir / "skills-lock.json")
-        return ExternalSet(set_dir, None if lock is MISSING else lock, error)
+def find_skillsets(loadout: Loadout) -> list[ExternalSkillset]:
+    def load(skillset_dir: Path) -> ExternalSkillset:
+        lock, error = read_json(skillset_dir / "skills-lock.json")
+        return ExternalSkillset(skillset_dir, None if lock is MISSING else lock, error)
 
     return [
-        load(set_dir)
+        load(skillset_dir)
         for layer in loadout.layers
         for folder in walk_dirs(layer.path) if folder.name == "external"
-        for set_dir in sorted(folder.iterdir()) if (set_dir / "skills-lock.json").is_file()
+        for skillset_dir in sorted(folder.iterdir()) if (skillset_dir / "skills-lock.json").is_file()
     ]
 
 
-def find_skills(loadout: Loadout, sets: list[ExternalSet]) -> list[Skill]:
+def find_skills(loadout: Loadout, skillsets: list[ExternalSkillset]) -> list[Skill]:
     personal = [
         Skill(file.parent.name, file.parent, False, lenient_frontmatter(file))
         for layer in loadout.layers
@@ -332,14 +332,14 @@ def find_skills(loadout: Loadout, sets: list[ExternalSet]) -> list[Skill]:
     ]
     external = [
         Skill(file.parent.name, file.parent, True, lenient_frontmatter(file))
-        for external_set in sets
-        for file in sorted(external_set.installed.glob("*/SKILL.md"))
+        for skillset in skillsets
+        for file in sorted(skillset.installed.glob("*/SKILL.md"))
     ]
     return personal + external
 
 
-def lock_entries(external_set: ExternalSet) -> dict[str, Any]:
-    skills = (external_set.lock or {}).get("skills", {})
+def lock_entries(skillset: ExternalSkillset) -> dict[str, Any]:
+    skills = (skillset.lock or {}).get("skills", {})
     return skills if isinstance(skills, dict) else {}
 
 
@@ -347,19 +347,19 @@ def publishes_tags(source: str) -> bool:
     return bool(run(["git", "ls-remote", "--tags", f"https://github.com/{source}"]).stdout.strip())
 
 
-def external_findings(sets: list[ExternalSet]) -> list[Finding]:
+def external_findings(skillsets: list[ExternalSkillset]) -> list[Finding]:
     unpinned = {
-        (external_set.path, name): entry.get("source", "")
-        for external_set in sets
-        for name, entry in lock_entries(external_set).items() if not entry.get("ref")
+        (skillset.path, name): entry.get("source", "")
+        for skillset in skillsets
+        for name, entry in lock_entries(skillset).items() if not entry.get("ref")
     }
     sources = sorted(set(unpinned.values()))
     tagged = dict(zip(sources, parallel(publishes_tags, sources)))
     return [
-        *(fail(error, "fix the lock file") for error in (s.lock_error for s in sets) if error),
+        *(fail(error, "fix the lock file") for error in (s.lock_error for s in skillsets) if error),
         *(
             fail(f"{tilde(s.path)}: {name} is not installed", SYNC)
-            for s in sets for name in lock_entries(s) if not (s.installed / name).is_dir()
+            for s in skillsets for name in lock_entries(s) if not (s.installed / name).is_dir()
         ),
         *(
             fail(f"{tilde(path)}: {name} has no ref, but {source} publishes tags", "pin it to a tag in the lock")
@@ -391,9 +391,9 @@ def personal_skill_findings(skill: Skill) -> list[Finding]:
     ]
 
 
-def skill_findings(skills: list[Skill], sets: list[ExternalSet]) -> list[Finding]:
+def skill_findings(skills: list[Skill], skillsets: list[ExternalSkillset]) -> list[Finding]:
     uninstalled = [
-        Skill(name, s.path / name, True) for s in sets if not s.installed.is_dir() for name in lock_entries(s)
+        Skill(name, s.path / name, True) for s in skillsets if not s.installed.is_dir() for name in lock_entries(s)
     ]
     everything = skills + uninstalled
     counts = Counter(skill.name for skill in everything)
@@ -875,26 +875,26 @@ def painter(environ: Mapping[str, str], is_terminal: bool) -> Paint:
 
 
 def labelled(paint: Paint, indent: str, label: str, value: str) -> str:
-    return f"{indent}{paint(label, 'label')}{' ' * (8 - len(label))}{value}"
+    return f"{indent}{paint(label, 'label')}{' ' * (10 - len(label))}{value}"
 
 
-def set_summary(external_set: ExternalSet, paint: Paint) -> str:
-    entries = lock_entries(external_set)
+def skillset_summary(skillset: ExternalSkillset, paint: Paint) -> str:
+    entries = lock_entries(skillset)
     sources = sorted({str(entry.get("source", "?")) for entry in entries.values()})
     refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or [paint("unpinned", "notice")]
-    return f"{external_set.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
+    return f"{skillset.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
 
 
-def layer_overview(layer: Layer, skills: list[Skill], sets: list[ExternalSet], paint: Paint) -> list[str]:
+def layer_overview(layer: Layer, skills: list[Skill], skillsets: list[ExternalSkillset], paint: Paint) -> list[str]:
     personal = [(owner_part(layer, s.path.parent), s.name) for s in skills if not s.external and s.path.is_relative_to(layer.path)]
-    own_sets = [(owner_part(layer, s.path.parent), set_summary(s, paint)) for s in sets if s.path.is_relative_to(layer.path)]
+    own_skillsets = [(owner_part(layer, s.path.parent), skillset_summary(s, paint)) for s in skillsets if s.path.is_relative_to(layer.path)]
 
     def part_lines(part: str, indent: str) -> list[str]:
         names = [name for owner, name in personal if owner == part]
         return [*([labelled(paint, indent, "skills", ", ".join(names))] if names else []),
-                *(labelled(paint, indent, "set", summary) for owner, summary in own_sets if owner == part)]
+                *(labelled(paint, indent, "skillset", summary) for owner, summary in own_skillsets if owner == part)]
 
-    rulesets = sorted({owner for owner, _ in [*personal, *own_sets] if owner})
+    rulesets = sorted({owner for owner, _ in [*personal, *own_skillsets] if owner})
     state = paint("read-only", "notice") if layer.read_only else paint("writable", "writable")
     return [
         f"  {paint(layer.name, 'name')}  {layer.source}  {state}",
@@ -923,12 +923,12 @@ def project_overview(project: Project, paint: Paint) -> list[str]:
 
 def overview_report(loadout: Loadout) -> int:
     paint = painter(os.environ, sys.stdout.isatty())
-    sets = find_sets(loadout)
-    skills = find_skills(loadout, sets)
+    skillsets = find_skillsets(loadout)
+    skills = find_skills(loadout, skillsets)
     projects, _ = read_projects(loadout)
     lines = [
         paint("Layers, in Loadout order", "heading"),
-        *(line for layer in loadout.layers for line in layer_overview(layer, skills, sets, paint)),
+        *(line for layer in loadout.layers for line in layer_overview(layer, skills, skillsets, paint)),
         paint("Projects", "heading"),
         *(line for project in projects for line in project_overview(project, paint)),
     ]
@@ -1100,7 +1100,7 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
 
 
 def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
-    skills = find_skills(loadout, find_sets(loadout))
+    skills = find_skills(loadout, find_skillsets(loadout))
     links = link_changes(link_targets(loadout, skills))
     configs = [config_plan(target) for target in config_targets(loadout, skills)]
     changes = [*links, *(change for found, _ in configs for change in found)]
@@ -1156,11 +1156,11 @@ def main(argv: list[str]) -> int:
     if ("--plan" in argv or "--apply" in argv) and loadout is not None:
         return plan_report(loadout, apply="--apply" in argv)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]
-    rest = ["External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
+    rest = ["External Skillsets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Collisions" if sources_only else "Wiring"]
     if loadout is None:
         return report(head + [(name, [Finding("skip", "needs a sound Loadout")]) for name in rest])
-    sets = find_sets(loadout)
-    skills = find_skills(loadout, sets)
+    skillsets = find_skillsets(loadout)
+    skills = find_skills(loadout, skillsets)
     projects, project_problems = read_projects(loadout)
     links = link_findings(link_targets(loadout, skills))
     wiring = (
@@ -1169,8 +1169,8 @@ def main(argv: list[str]) -> int:
         else [("Wiring", links + profile_findings(loadout) + config_outputs(loadout, skills))]
     )
     return report(head + [
-        ("External Sets", external_findings(sets)),
-        ("Skills", skill_findings(skills, sets)),
+        ("External Skillsets", external_findings(skillsets)),
+        ("Skills", skill_findings(skills, skillsets)),
         ("MCP", mcp_findings(loadout)),
         ("Config", fragment_findings(loadout)),
         ("Projects", project_problems),

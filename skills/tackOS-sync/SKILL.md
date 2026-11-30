@@ -4,7 +4,7 @@ description: Build or refresh this machine's Loadout from ~/.tackOS/loadout.md.
 disable-model-invocation: true
 ---
 
-Build this machine's **Loadout**: fetch its OS Layers and Projects into `~/.tackOS/`, install their External Sets, and wire each agent the Loadout names (Claude Code, opencode) to them. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+Build this machine's **Loadout**: fetch its OS Layers and Projects into `~/.tackOS/`, install their External Skillsets, and wire each agent the Loadout names (Claude Code, opencode) to them. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
 You own exactly two things: symlinks in `~/.claude/rules/`, `~/.claude/skills/` and `~/.config/opencode/skills/` that point into `~/.tackOS/`, and the **managed entries** it writes into the config files listed in [Config](#config). Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
 
@@ -47,17 +47,17 @@ Clone with the same two `-c credential.helper` flags as step 1, then set the hel
 
 A repo with uncommitted changes or a failed pull is left as it is and named in the report; carry on with the rest. Done when every Loadout entry exists on disk with the helper set.
 
-### 4. Install External Sets
+### 4. Install External Skillsets
 
-For every `external/<set>/skills-lock.json` in every layer, run inside `external/<set>/`:
+For every `external/<skillset>/skills-lock.json` in every layer, run inside `external/<skillset>/`:
 
 ```
 npx skills experimental_install -a opencode
 ```
 
-`-a opencode` writes only the set's `.agents/skills/`; step 6 wires that into every agent. A skill whose lock entry has a `ref` installs at that tag; one without follows its upstream's default branch.
+`-a opencode` writes only the skillset's `.agents/skills/`; step 6 wires that into every agent. A skill whose lock entry has a `ref` installs at that tag; one without follows its upstream's default branch.
 
-Done when every set has `.agents/skills/` populated, or its failure is recorded for the report.
+Done when every skillset has `.agents/skills/` populated, or its failure is recorded for the report.
 
 ### 5. Validate
 
@@ -75,7 +75,7 @@ Done when the owner has answered. Anything other than yes ends the run with noth
 
 Run `…check.py --apply`. It computes the plan again and writes exactly that: the links, each config file and its ownership record. When its lines differ from the plan the owner approved, show the difference and ask again. Then run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py`.
 
-Done when it prints `Check: ok`. Report: what changed, repos left untouched in step 3, set install failures, and the check's result.
+Done when it prints `Check: ok`. Report: what changed, repos left untouched in step 3, skillset install failures, and the check's result.
 
 ## Reference
 
@@ -128,7 +128,7 @@ Everything is optional except that a layer is a git repo, or a folder for a Loca
 
 - `AGENTS.md`: the layer's rules.
 - `skills/<name>/SKILL.md`: Personal Skills. A Ruleset is a folder in its layer with its own `skills/` and `external/`.
-- `external/<set>/skills-lock.json`: one External Set, written by `tackOS-upgrade-skills`. Its `.agents/` dir is gitignored and restored by step 4.
+- `external/<skillset>/skills-lock.json`: one External Skillset, written by `tackOS-upgrade-skills`. Its `.agents/` dir is gitignored and restored by step 4.
 - `config/claude-settings.json`, `config/mcp.json`, `config/opencode.json`: config fragments. `config/mcp.json` is agent-neutral ([MCP servers](#mcp-servers)).
 
 Find skills with `**/skills/*/SKILL.md` and `**/external/*/.agents/skills/*/SKILL.md`; ignore anything else under `.agents/`.

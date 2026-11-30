@@ -33,7 +33,7 @@ A layer can hold any of these:
 |---|---|
 | `AGENTS.md` | The layer's rules, read by every agent in every session. The first paragraph under the title is the layer's **scope line**, which says what the layer is for. A layer without rules puts its scope line in `README.md` instead. |
 | `skills/<name>/SKILL.md` | **Personal Skills**: the ones you write and change yourself. |
-| `external/<set>/skills-lock.json` | An **External Set**: skills from one upstream, pinned to a tag. |
+| `external/<skillset>/skills-lock.json` | An **External Skillset**: skills from one upstream, pinned to a tag. |
 | `<ruleset>/skills/`, `<ruleset>/external/` | A **Ruleset**: one technology's skills, in a folder of their own. |
 | `config/claude-settings.json` | Settings merged into Claude Code's `~/.claude/settings.json`. |
 | `config/opencode.json` | Settings merged into opencode's config. |
@@ -87,8 +87,8 @@ Because the agents get links into the checkouts, editing a skill in its layer ch
 | `/tackOS-recap` | Pulls every layer and Project, runs Harvest and shows the recap: for each Project, where you left it, the next step and what's still open. |
 | `/tackOS-harvest` | Writes the Day Entries for everything since its last run, today included. The recap runs it. |
 | `/tackOS-retro` | Looks for friction in recent sessions, and for **Drift** (a permission, setting, MCP server or skill you added in the agent itself), then proposes changes to your layers. Drift goes to your Machine Layer unless it's right for every machine. Each change only lands once you approve it. |
-| `/tackOS-upgrade-skills` | Moves External Sets to their upstreams' latest releases, one approved set at a time. |
-| `/tackOS-overview` | Shows the Loadout: every layer with its rules, skills and External Sets, and every Project with its repos, dirs and latest Day Entry. |
+| `/tackOS-upgrade-skills` | Moves External Skillsets to their upstreams' latest releases, one approved skillset at a time. |
+| `/tackOS-overview` | Shows the Loadout: every layer with its rules, skills and External Skillsets, and every Project with its repos, dirs and latest Day Entry. |
 | `tackOS-check` | Proves the Loadout is sound in about two seconds, with a fix for each failure. |
 
 tackOS also brings the two External Skills that the Retro uses: `skill-creator` from Anthropic and `writing-for-agents` from Matt Pocock's skills. Every other skill is a matter of taste, so it belongs in a layer.
@@ -155,14 +155,14 @@ From the next recap, Harvest records the Project's sessions and the recap shows 
 Your **Base Layer** holds your ways of working for everything you do: how you like prose written, the External Skills you use everywhere, your statusline. Everyone has their own, so nobody ends up carrying someone else's opinions around. To start from someone else's, copy their repo and change whatever you disagree with.
 
 1. Create a repo and add it to your token. Any name works, but `tackOS-layer-base` is the convention, which gives you a checkout at `~/.tackOS/layers/base`.
-2. Give it an `AGENTS.md` whose scope line says it's for every domain, then add `skills/`, `config/` fragments or External Sets, as in the table above.
+2. Give it an `AGENTS.md` whose scope line says it's for every domain, then add `skills/`, `config/` fragments or External Skillsets, as in the table above.
 3. Add `- url: <its URL>` under `layers:` in the Loadout, straight after tackOS.
 4. Run `/tackOS-sync`.
 
 ### Add your own layer
 
 1. Create a repo called `tackOS-layer-<name>` (`tackOS-layer-work`, for example) and add it to your token. Its checkout is `~/.tackOS/layers/<name>`.
-2. Give it an `AGENTS.md` whose scope line names its area, then `skills/`, `config/` fragments or External Sets, as in the table above. Only put in what that area needs.
+2. Give it an `AGENTS.md` whose scope line names its area, then `skills/`, `config/` fragments or External Skillsets, as in the table above. Only put in what that area needs.
 3. Add `- url: <its URL>` under `layers:` in the Loadout, after your Base Layer. Order matters here: when two layers set the same config value, the later one wins.
 4. Run `/tackOS-sync`.
 
@@ -186,7 +186,7 @@ A Ruleset is a folder inside a layer, such as `tackOS-layer-work/rulesets/kotlin
 
 ### Add External Skills
 
-Create `external/<set>/` in the layer (or Ruleset) that should own the skills, then follow "Adding a set" in [the upgrade skill](skills/tackOS-upgrade-skills/SKILL.md). Only commit `skills-lock.json`: sync installs the skills from it on every machine. To customise an External Skill, write a Personal Skill that wraps it.
+Create `external/<skillset>/` in the layer (or Ruleset) that should own the skills, then follow "Adding a skillset" in [the upgrade skill](skills/tackOS-upgrade-skills/SKILL.md). Only commit `skills-lock.json`: sync installs the skills from it on every machine. To customise an External Skill, write a Personal Skill that wraps it.
 
 ### Add MCP servers
 
@@ -197,7 +197,7 @@ Add an entry to the layer's `config/mcp.json`: `command`, `args` and `env` for a
 Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only working copy, so link to it from elsewhere if that's handier. Then commit and push. Every machine picks the change up at its next `/tackOS-recap`, which pulls every layer:
 
 - Content edits are live straight away, because every link points into the checkout.
-- Changes of shape (adding or removing a skill or an `AGENTS.md`, a config fragment, an External Set) show up in the recap's footer as `run /tackOS-sync`.
+- Changes of shape (adding or removing a skill or an `AGENTS.md`, a config fragment, an External Skillset) show up in the recap's footer as `run /tackOS-sync`.
 
 The Retro works the same way from your sessions: it proposes edits, then commits and pushes each one you approve.
 

@@ -178,7 +178,7 @@ def problems(lines: list[str]) -> list[str]:
 def test_a_sound_machine_passes_every_check(machine: Machine) -> None:
     code, lines = machine.run()
     assert (code, lines) == (0, [
-        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
+        "ok    Loadout", "ok    Credentials", "ok    External Skillsets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])
 
@@ -197,7 +197,7 @@ def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> Non
     assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
     assert [line for line in lines if line.startswith("skip")] == [
         f"skip  {name}: needs a sound Loadout"
-        for name in ("External Sets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
+        for name in ("External Skillsets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
     ]
 
 
@@ -385,7 +385,7 @@ FAILURES: list[tuple[Callable[[Machine], None], str]] = [
     (rename_skill, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
     (drop_pointer_target, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: pointer ./guide.md does not exist · fix: fix the pointer"),
     (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.tackOS/layers/tackOS/skills/alpha, ~/.tackOS/layers/work/skills/alpha · fix: rename one"),
-    (uninstall_external, "FAIL  External Sets: ~/.tackOS/layers/work/external/acme: ext is not installed · fix: /tackOS-sync"),
+    (uninstall_external, "FAIL  External Skillsets: ~/.tackOS/layers/work/external/acme: ext is not installed · fix: /tackOS-sync"),
     (ambiguous_server, "FAIL  MCP: ~/.tackOS/layers/work/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
     (unlisted_project, "FAIL  Projects: ~/.tackOS/projects/other is not in the Loadout · fix: add it to the Loadout or remove it"),
     (unlisted_project, "FAIL  Projects: github.com/acme/app is in more than one Project · fix: keep it in one Project"),
@@ -424,7 +424,7 @@ def add_local_layer(machine: Machine) -> None:
 def test_a_local_layer_declares_a_setting_without_a_remote(machine: Machine) -> None:
     add_local_layer(machine)
     assert machine.run() == (0, [
-        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
+        "ok    Loadout", "ok    Credentials", "ok    External Skillsets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])
     assert 'drift  ~/.claude/settings.json: theme "dark"' not in machine.run("--drift")[1]
@@ -534,7 +534,7 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
     ])
     machine.write(".tackOS/projects/demo/activity/2026/2026-10-02--ann--box.md", "---\ntitle: x\n---\n")
     assert machine.run() == (0, [
-        "ok    Loadout", "ok    Credentials", "ok    External Sets", "ok    Skills", "ok    MCP", "ok    Config",
+        "ok    Loadout", "ok    Credentials", "ok    External Skillsets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
     ])
 
@@ -574,20 +574,20 @@ def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None
     assert machine.run("--private", str(draft)) == (0, ["Private: none"])
 
 
-def test_overview_lists_each_layer_with_its_skills_and_sets_then_each_project(machine: Machine) -> None:
+def test_overview_lists_each_layer_with_its_skills_and_skillsets_then_each_project(machine: Machine) -> None:
     assert machine.run("--overview") == (0, [
         "Layers, in Loadout order",
         f"  tackOS  {GITHUB}tackOS  writable",
-        "    rules   AGENTS.md",
-        "    skills  alpha, morning",
+        "    rules     AGENTS.md",
+        "    skills    alpha, morning",
         f"  work  {GITHUB}tackOS-layer-work  writable",
-        "    rules   AGENTS.md",
-        "    set     acme (acme/skills, v1): ext",
+        "    rules     AGENTS.md",
+        "    skillset  acme (acme/skills, v1): ext",
         "Projects",
         "  demo",
-        "    repos   github.com/acme/app",
-        "    dirs    ~/work/demo",
-        "    latest  none",
+        "    repos     github.com/acme/app",
+        "    dirs      ~/work/demo",
+        "    latest    none",
     ])
 
 
@@ -602,12 +602,12 @@ def test_overview_colours_its_output_when_forced(machine: Machine) -> None:
     assert lines[0] == "\x1b[1mLayers, in Loadout order\x1b[0m"
     assert f"  \x1b[1;36mtackOS\x1b[0m  {GITHUB}tackOS  \x1b[32mwritable\x1b[0m" in lines
     assert f"  \x1b[1;36mwork\x1b[0m  {GITHUB}tackOS-layer-work  \x1b[33mread-only\x1b[0m" in lines
-    assert "    \x1b[2mrules\x1b[0m   AGENTS.md" in lines
+    assert "    \x1b[2mrules\x1b[0m     AGENTS.md" in lines
     assert "    Ruleset \x1b[35mkotlin\x1b[0m" in lines
-    assert "    \x1b[2mset\x1b[0m     loose (loose/skills, \x1b[33munpinned\x1b[0m): free" in lines
-    assert "      \x1b[2mskills\x1b[0m  kotlin-style" in lines
+    assert "    \x1b[2mskillset\x1b[0m  loose (loose/skills, \x1b[33munpinned\x1b[0m): free" in lines
+    assert "      \x1b[2mskills\x1b[0m    kotlin-style" in lines
     assert "  \x1b[1;36mdemo\x1b[0m" in lines
-    assert "    \x1b[2mlatest\x1b[0m  none" in lines
+    assert "    \x1b[2mlatest\x1b[0m    none" in lines
 
 
 def test_overview_is_plain_when_no_color_is_set(machine: Machine) -> None:
@@ -627,5 +627,5 @@ def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machi
 
     assert status == 0
     assert f"  work  {GITHUB}tackOS-layer-work  read-only" in lines
-    assert lines[lines.index("    Ruleset kotlin") + 1] == "      skills  kotlin-style"
-    assert "    latest  2026-11-29 bob@lap" in lines
+    assert lines[lines.index("    Ruleset kotlin") + 1] == "      skills    kotlin-style"
+    assert "    latest    2026-11-29 bob@lap" in lines

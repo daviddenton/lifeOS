@@ -44,9 +44,9 @@ _Avoid_: profile, stack
 A skill authored upstream by someone else, pinned to a version and upgraded deliberately.
 _Avoid_: third-party skill, vendored skill
 
-**External Set**:
+**External Skillset**:
 A group of External Skills from one upstream, installed and upgraded together as a unit.
-_Avoid_: bundle, pack, vendor dir
+_Avoid_: External Set, bundle, pack, vendor dir
 
 **Personal Skill**:
 A skill authored and iterated on by the owner as part of daily use.

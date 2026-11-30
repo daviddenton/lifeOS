@@ -783,7 +783,7 @@ td .ico { width: 1em; height: 1em; vertical-align: -.15em; }
     <div class="tiles parts">
       <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-rule"/></svg><h3>Rules</h3><code>AGENTS.md</code><p>Read in every session. Its first paragraph is the <strong>scope line</strong>.</p></div>
       <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-skill"/></svg><h3>Personal Skills</h3><code>skills/&lt;name&gt;/SKILL.md</code><p>The ones you write and change.</p></div>
-      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg><h3>External Set</h3><code>external/&lt;set&gt;/skills-lock.json</code><p>Someone else's skills, pinned to a tag.</p></div>
+      <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg><h3>External Skillset</h3><code>external/&lt;skillset&gt;/skills-lock.json</code><p>Someone else's skills, pinned to a tag.</p></div>
       <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-ruleset"/></svg><h3>Ruleset</h3><code>&lt;ruleset&gt;/skills/</code><p>One technology's skills, in their own folder.</p></div>
       <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-config"/></svg><h3>Config</h3><code>config/*.json</code><p>Merged into each agent's own config.</p></div>
       <div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-mcp"/></svg><h3>MCP servers</h3><code>config/mcp.json</code><p>Written once, and installed into both agents.</p></div>
@@ -964,7 +964,7 @@ agents: [claude, opencode]
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-recap"/></svg><code>/tackOS-recap</code></td><td>any time</td><td>Pulls everything, runs Harvest and shows the recap</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-harvest"/></svg><code>/tackOS-harvest</code></td><td>run by the recap</td><td>Turns sessions into Day Entries; nothing else writes a log</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-retro"/></svg><code>/tackOS-retro</code></td><td>when you like</td><td>Turns friction and Drift into proposed layer changes</td></tr>
-          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-upgrade"/></svg><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Sets to their latest release, one at a time</td></tr>
+          <tr><td><svg class="ico" aria-hidden="true"><use href="#i-upgrade"/></svg><code>/tackOS-upgrade-skills</code></td><td>when upstreams release</td><td>Moves External Skillsets to their latest release, one at a time</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-overview"/></svg><code>/tackOS-overview</code></td><td>any time</td><td>Every layer, skill and Project on one screen</td></tr>
           <tr><td><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><code>/tackOS-check</code></td><td>ask your agent</td><td>Checks the Loadout in about 2 seconds, with a fix for each failure</td></tr>
         </tbody>
@@ -985,7 +985,7 @@ agents: [claude, opencode]
       <div class="tile"><h3><svg class="ico big h3c" aria-hidden="true"><use href="#i-layer"/></svg>Area Layer</h3><p>For work, home, a client or your team, on the machines that need it.</p></div>
       <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-machine"/></svg>Machine Layer</h3><p>Named after the machine, and the last pushed layer.</p></div>
       <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-ruleset"/></svg>Ruleset</h3><p>One technology, e.g. <code>rulesets/kotlin/</code></p></div>
-      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg>External Skills</h3><p><code>external/&lt;set&gt;/skills-lock.json</code>, pinned</p></div>
+      <div class="tile"><h3><svg class="ico big" aria-hidden="true"><use href="#i-external"/></svg>External Skills</h3><p><code>external/&lt;skillset&gt;/skills-lock.json</code>, pinned</p></div>
     </div>
   </div>
 </section>

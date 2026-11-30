@@ -2,13 +2,13 @@
 
 # tackOS
 
-> **TL;DR** tackOS keeps your Claude Code and opencode setup (rules, skills, settings and MCP servers) in git, stacks it in layers and wires it into every agent on every machine in the same way. A daily loop also records what you did, right up to now, and tells you where you left each piece of work.
+> **TL;DR** tackOS composes your Claude Code and opencode setup (rules, skills, settings and MCP servers) from layers in git. Each machine stacks the layers it needs, and tackOS wires them into every agent in the same way, so a fix reaches everywhere it should, and nowhere it shouldn't. The loop also records what you work on, on every machine, and catches you up on where you left each piece of work.
 
-Using AI agents on more than one machine gets messy quickly. A rule fixed on the laptop is still wrong on the desktop. Claude Code and opencode want the same things in different files and different shapes. Personal preferences, team rules and client settings end up tangled together in the same files. And at the start of each day, you have to work out where you left everything.
+Using AI agents on more than one machine gets messy quickly. A rule fixed on the laptop is still wrong on the desktop. Claude Code and opencode want the same things in different files and different shapes. Personal preferences, your employer's rules and machine settings end up tangled together in the same files. And when you sit down at a different machine, you have to work out where you left everything.
 
 tackOS is the machinery that deals with this: a set of skills, a little config and one checking script. It has no opinions about how you work. Those go in your own **Base Layer**, along with any other layers and Projects you add later. The [GLOSSARY](GLOSSARY.md) defines the terms used below.
 
-For a quicker overview, [tackos.dev/tour](https://tackos.dev/tour/) is a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it.
+For a quicker overview, [tackos.dev](https://tackos.dev) shows the problem, how layers solve it and the loop. [tackos.dev/tour](https://tackos.dev/tour/) is a slide-deck tour of the same story, with the commands. Use the arrow keys to move through it.
 
 ## How it all fits together
 
@@ -71,6 +71,17 @@ A session belongs to whichever Project owns the dir you started the agent in, un
 
 **Harvest** reads the agents' own stored sessions and writes the Day Entries. Nothing else writes to an Activity Log, and each stretch of a session only reaches its own Project's log: nothing crosses Projects, nothing ends up in a layer, and the recap itself isn't recorded. Stretches that don't match any Project aren't recorded at all.
 
+### The loop
+
+The skills below run as one loop, on whichever machine you sit down at:
+
+1. **Start:** `/tackOS-recap` pulls your layers and Projects, harvests your sessions and catches you up.
+2. **Work:** the agent claims the Project you're working on.
+3. **Record:** Harvest writes your sessions into each Project's Activity Log.
+4. **Improve:** `/tackOS-retro` proposes changes to your layers, and each one lands once you approve it.
+
+Approved changes reach every machine at its next recap. In practice you type one command: the recap harvests first, and you run the Retro when you want it.
+
 ### Wiring
 
 `/tackOS-sync` builds the Loadout and wires each agent to it:
@@ -102,7 +113,7 @@ Its `AGENTS.md` has one rule, "Verify before done", because every tackOS skill f
 On a new Mac, one line does the lot. Make your token first (step 2 below), then run:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/tackOS-dev/tackOS/main/bootstrap.sh | bash
+curl -fsSL https://tackOS.dev/bootstrap.sh | bash
 ```
 
 `bootstrap.sh` installs whatever's missing (Homebrew, git, Node and uv). It asks which tackOS repo to use (`https://github.com/tackOS-dev/tackOS`, unless you have your own fork) and which agents you use (Claude Code, opencode or both), and offers to install any that are missing. Then it asks for your token, your name and the full URLs of your layer and Project repos, asks whether each layer is read-only (including tackOS: say yes if you can't push to it), and writes the Loadout. The one token covers every repo it clones. Finally, it clones tackOS and starts your agent on sync, or tells you how to once an agent is installed. On anything other than a Mac it installs nothing: it lists what's missing and stops. It skips any step that's already done, so you can run it again.
@@ -203,7 +214,7 @@ Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only workin
 
 The Retro works the same way from your sessions: it proposes edits, then commits and pushes each one you approve.
 
-If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. If you add, remove or rename a tackOS skill, or change what one does, update the tour on [tackos.dev](https://tackos.dev/tour/) to match.
+If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. If you add, remove or rename a tackOS skill, or change what one does, update the landing page and the tour on [tackos.dev](https://tackos.dev) to match.
 
 ## Naming conventions
 

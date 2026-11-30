@@ -8,7 +8,7 @@ Using AI agents on more than one machine gets messy quickly. A rule fixed on the
 
 tackOS is the machinery that deals with this: a set of skills, a little config and one checking script. It has no opinions about how you work. Those go in your own **Base Layer**, along with any other layers and Projects you add later. The [GLOSSARY](GLOSSARY.md) defines the terms used below.
 
-For a quicker overview, [tackos.dev/tour](https://tackos.dev/tour/) is a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it. Its source is in [tackOS-dev/tackos.dev](https://github.com/tackOS-dev/tackos.dev).
+For a quicker overview, [tackos.dev/tour](https://tackos.dev/tour/) is a slide-deck tour of the problem, the solution and the commands. Use the arrow keys to move through it.
 
 ## How it all fits together
 
@@ -203,7 +203,7 @@ Edit a layer in its checkout, `~/.tackOS/layers/<layer>`. That's the only workin
 
 The Retro works the same way from your sessions: it proposes edits, then commits and pushes each one you approve.
 
-If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. If you add, remove or rename a tackOS skill, or change what one does, update the tour in [tackOS-dev/tackos.dev](https://github.com/tackOS-dev/tackos.dev) (`tour/index.html`) to match.
+If you change `skills/tackOS-check/check.py`, update the check list in its skill to match and run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`. If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`. If you add, remove or rename a tackOS skill, or change what one does, update the tour on [tackos.dev](https://tackos.dev/tour/) to match.
 
 ## Naming conventions
 

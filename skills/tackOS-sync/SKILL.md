@@ -119,7 +119,7 @@ Machine-wide files, which no Loadout names:
 
 The wired layer order is: the root's layers, then each child's down the chain. A Loadout lists its own Machine Layer and Local Layer (`folder: local`, never committed or pushed), usually last in the root, so a child's layers come after them. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
 
-`~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and synced again.
+`~/.tackOS/` stores no absolute paths.
 
 ### Machine name
 

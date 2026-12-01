@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import time
+from datetime import date, datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -830,3 +831,50 @@ def test_a_child_without_its_own_credentials_uses_its_parents(machine: Machine) 
     add_manager_with_its_own_credentials(machine)
     (machine.life / "loadouts" / "manager" / "credentials").unlink()
     assert "~/.tackOS/layers/team store --file ~/.tackOS/loadouts/default/credentials" in machine.run("--helpers")[1]
+
+
+def leave_session(machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
+    records = [{"type": "user", "cwd": "/x", "timestamp": (start + timedelta(minutes=m)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")}
+               for m in minutes]
+    machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
+
+
+def leave_day_entry(machine: Machine, day: date, sessions: list[str], loadouts: str = "") -> None:
+    stamp = f"loadouts: [{loadouts}]\n" if loadouts else ""
+    machine.write(f".tackOS/projects/demo/activity/{day:%Y}/{day}--ann--{'box' if not loadouts else 'other'}.md",
+                  f"---\ntitle: x\ndate: {day}\n{stamp}sessions: [{', '.join(f'claude:{s}' for s in sessions)}]\n---\n")
+
+
+def test_report_splits_active_hours_and_sessions_by_loadout(machine: Machine) -> None:
+    today = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
+    machine.write(".tackOS/loadouts/career/loadout.md", f"---\nlayers:\n  - url: {GITHUB}tackOS\nprojects: []\n---\n")
+    machine.write(".tackOS/loadouts/switches.log",
+                  f"{(today - timedelta(days=30)).isoformat()} default\n{(today + timedelta(hours=2)).isoformat()} career\n")
+    machine.write(".tackOS/loadouts/active", "career\n")
+    leave_session(machine, "a", today, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90])
+    leave_session(machine, "b", today + timedelta(hours=3), [0, 10, 20, 200, 210])
+    leave_day_entry(machine, today.date(), ["a", "b"])
+    leave_day_entry(machine, today.date(), ["gone"], loadouts="career")
+    leave_day_entry(machine, (today - timedelta(days=10)).date(), ["a"])
+
+    assert machine.run("--report") == (0, [
+        "default  1 session   1.5h  75%",
+        "career   2 sessions  0.5h  25%  (1 without a transcript)",
+        "Report: 7 days, 3 sessions, 2.0h",
+    ])
+
+
+def test_report_counts_opencode_sessions_from_its_database(machine: Machine) -> None:
+    import sqlite3
+    start = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
+    path = machine.home / ".local/share/opencode/opencode.db"
+    path.parent.mkdir(parents=True)
+    with sqlite3.connect(path) as db:
+        db.execute("create table session_message (session_id text, type text, seq integer, data text)")
+        db.executemany("insert into session_message values (?, ?, ?, ?)", [
+            ("ses_1", "user", seq, json.dumps({"time": {"created": int((start + timedelta(minutes=minute)).timestamp() * 1000)}}))
+            for seq, minute in enumerate([0, 10, 20, 30])])
+    machine.write(f".tackOS/projects/demo/activity/{start:%Y}/{start.date()}--ann--box.md",
+                  f"---\ntitle: x\ndate: {start.date()}\nsessions: [opencode:ses_1]\n---\n")
+
+    assert machine.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])

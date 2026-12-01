@@ -8,13 +8,15 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
 from itertools import groupby
 from functools import reduce
 from pathlib import Path
@@ -1272,16 +1274,71 @@ def instant(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-def loadout_at(at: str) -> int:
-    """The Loadout a session started at this time ran under: the last switch before it, else the first one logged."""
+def loadout_name_at(moment: datetime) -> str:
+    """The Loadout a session started at this moment ran under: the last switch before it, else the first one logged."""
     path = LOADOUTS / "switches.log"
     lines = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []
     switches = sorted((instant(when), name) for when, _, name in (line.partition(" ") for line in lines if line.strip()))
     if not switches:
-        print(active_name())
-        return 0
-    moment = instant(at)
-    print(next((name for when, name in reversed(switches) if when <= moment), switches[0][1]))
+        return active_name()
+    return next((name for when, name in reversed(switches) if when <= moment), switches[0][1])
+
+
+def loadout_at(at: str) -> int:
+    print(loadout_name_at(instant(at)))
+    return 0
+
+
+IDLE = timedelta(minutes=15)
+
+
+def claude_times(transcripts: dict[str, Path], session: str) -> list[datetime]:
+    return [instant(record["timestamp"]) for record in session_records(transcripts[session])] if session in transcripts else []
+
+
+def opencode_times(session: str) -> list[datetime]:
+    """Each message's created time, read-only, as Harvest reads opencode's database."""
+    path = HOME / ".local" / "share" / "opencode" / "opencode.db"
+    if not path.is_file():
+        return []
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+        rows = db.execute("select data from session_message where session_id = ? order by seq", (session,)).fetchall()
+    created = [(json.loads(data).get("time") or {}).get("created") for (data,) in rows]
+    return [datetime.fromtimestamp(ms / 1000, timezone.utc) for ms in created if isinstance(ms, (int, float))]
+
+
+def active_hours(times: list[datetime]) -> float:
+    """Time between consecutive records, leaving out any gap longer than IDLE, so a session left open overnight counts no more than its work."""
+    return sum(((later - earlier) for earlier, later in zip(times, times[1:]) if later - earlier <= IDLE), timedelta()).total_seconds() / 3600
+
+
+def loadout_report(days: int) -> int:
+    """Sessions and active hours per Loadout over the last days, from the Day Entries' sessions and the agents' transcripts."""
+    since = datetime.now().astimezone().date() - timedelta(days=days - 1)
+    transcripts = {path.stem: path for path in (HOME / ".claude" / "projects").glob("*/*.jsonl")}
+    sessions: dict[str, str] = {}
+    for entry in sorted((LIFE / "projects").glob("*/activity/*/*.md")):
+        data = frontmatter(entry)[0] or {}
+        day = data.get("date")
+        if not isinstance(day, date) or day < since:
+            continue
+        stamps = [name for name in data.get("loadouts", []) or [] if isinstance(name, str)]
+        for session in data.get("sessions", []) or []:
+            sessions.setdefault(str(session), stamps[0] if len(stamps) == 1 else "")
+    totals: dict[str, tuple[int, float, int]] = {}
+    for session, stamped in sessions.items():
+        agent, _, key = session.partition(":")
+        times = opencode_times(key) if agent == "opencode" else claude_times(transcripts, key)
+        name = loadout_name_at(times[0]) if times else stamped or "unknown"
+        count, hours, missing = totals.get(name, (0, 0.0, 0))
+        totals[name] = (count + 1, hours + active_hours(times), missing + (0 if times else 1))
+    all_hours = sum(hours for _, hours, _ in totals.values())
+    width = max((len(name) for name in totals), default=0)
+    for name, (count, hours, missing) in sorted(totals.items(), key=lambda item: -item[1][1]):
+        share = round(100 * hours / all_hours) if all_hours else 0
+        unknown = f"  ({missing} without a transcript)" if missing else ""
+        print(f"{name:<{width}}  {count} {'session ' if count == 1 else 'sessions'}  {hours:.1f}h  {share}%{unknown}")
+    print(f"Report: {days} days, {len(sessions)} {'session' if len(sessions) == 1 else 'sessions'}, {all_hours:.1f}h")
     return 0
 
 
@@ -1337,6 +1394,9 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 def main(argv: list[str]) -> int:
     if "--loadout-at" in argv:
         return loadout_at(argv[argv.index("--loadout-at") + 1])
+    if "--report" in argv:
+        after = argv[argv.index("--days") + 1] if "--days" in argv else "7"
+        return loadout_report(int(after))
     if "--helpers" in argv:
         return helpers()
     if "--projects-of" in argv:

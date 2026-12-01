@@ -102,12 +102,16 @@ Because the agents get links into the checkouts, editing a skill in its layer ch
 | Skill | What it does |
 |---|---|
 | `/tackOS-sync` | Builds or refreshes the Loadout. It's safe to run again at any time. |
+| `/tackOS-switch` | Makes another Loadout the Active Loadout and rewires the agents to it. With no name, it asks which one, unless there's only one other. |
+| `/tackOS-manage` | Reshapes tackOS with you: a new Loadout, a skill moved to another layer, a layer split in two, a Project moved between Loadouts. It shows the exact change and makes it only once you approve it. |
 | `/tackOS-recap` | Pulls every layer and Project, runs Harvest and shows the recap: for each Project, where you left it, the next step and what's still open. |
 | `/tackOS-harvest` | Writes the Day Entries for everything since its last run, today included. The recap runs it. |
 | `/tackOS-retro` | Looks for friction in recent sessions, and for **Drift** (a permission, setting, MCP server or skill you added in the agent itself), then proposes changes to your layers. Drift goes to your Machine Layer unless it's right for every machine. Each change only lands once you approve it. |
 | `/tackOS-upgrade-skills` | Moves External Skillsets to their upstreams' latest releases, one approved skillset at a time. |
 | `/tackOS-overview` | Shows the Loadout: every layer with its rules, skills and External Skillsets, and every Project with its repos, dirs and latest Day Entry. |
 | `tackOS-check` | Proves the Loadout is sound in about two seconds, with a fix for each failure. |
+
+Each skill has a reference page at [tackos.dev/docs/skills](https://tackos.dev/docs/skills/).
 
 tackOS also brings the two External Skills that the Retro uses: `skill-creator` from Anthropic and `writing-for-agents` from Matt Pocock's skills. Every other skill is a matter of taste, so it belongs in a layer.
 

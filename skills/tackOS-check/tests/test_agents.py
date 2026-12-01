@@ -176,7 +176,42 @@ class Codex(Driver):
         (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in [meta, *turns]))
 
 
-DRIVERS: list[Driver] = [Claude(), Opencode(), Codex()]
+class Antigravity(Driver):
+    name = "antigravity"
+    skills = ".gemini/config/skills"
+    fragment = "agents/antigravity/settings.json"
+    old_fragment = None
+    config = ".gemini/antigravity-cli/settings.json"
+
+    def rules(self, machine: Machine) -> set[Path]:
+        path = machine.home / ".gemini" / "config" / "AGENTS.md"
+        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.M) if path.is_file() else []
+        return {Path(source.replace("~", str(machine.home), 1)) for source in sources}
+
+    def slash(self, machine: Machine) -> set[str]:
+        return set(self.skill_links(machine))
+
+    def server(self, machine: Machine, name: str) -> Server | None:
+        entry = read(machine, ".gemini/config/mcp_config.json").get("mcpServers", {}).get(name)
+        if entry is None:
+            return None
+        return {("url" if key == "serverUrl" else key): value for key, value in entry.items()}
+
+    def setting(self, machine: Machine, key: str) -> Any:
+        return read(machine, self.config).get(key)
+
+    def add_owner_setting(self, machine: Machine) -> str:
+        machine.write_json(self.config, {**read(machine, self.config), "agentMode": "plan"})
+        return 'drift  ~/.gemini/antigravity-cli/settings.json: agentMode "plan"'
+
+    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
+        stamp = lambda minute: (start + timedelta(minutes=minute)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        steps = [{"step_index": index, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "created_at": stamp(minute), "content": "x"}
+                 for index, minute in enumerate(minutes)]
+        machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl", "".join(json.dumps(step) + "\n" for step in steps))
+
+
+DRIVERS: list[Driver] = [Claude(), Opencode(), Codex(), Antigravity()]
 
 
 def name_agents(machine: Machine, *names: str) -> None:
@@ -373,3 +408,66 @@ def test_files_mode_refreshes_codexs_rules_and_nothing_else(codex: Machine) -> N
 
     assert "A new rule." in (codex.home / ".codex" / "AGENTS.md").read_text()
     assert Codex().setting(codex, "model") is None
+
+
+# Antigravity reads every global rules file in ~/.gemini, and its own skills folder there, so anything else in them is a rival source.
+
+@pytest.fixture
+def antigravity(machine: Machine) -> Machine:
+    name_agents(machine, "antigravity")
+    assert machine.run("--apply")[0] == 0
+    return machine
+
+
+def test_antigravity_has_its_rules_written_whole_and_refreshed_by_files_mode(antigravity: Machine) -> None:
+    path = antigravity.home / ".gemini" / "config" / "AGENTS.md"
+    assert path.read_text().splitlines()[0].startswith("<!-- Written by tackOS sync")
+    rules = antigravity.life / "layers" / "work" / "AGENTS.md"
+    rules.write_text(rules.read_text() + "\nA new rule.\n")
+
+    assert antigravity.run("--files") == (0, ["file  rewrite ~/.gemini/config/AGENTS.md", "Applied: 1 change"])
+    assert "A new rule." in path.read_text()
+
+
+@pytest.mark.parametrize("rival", [".gemini/GEMINI.md", ".gemini/AGENTS.md", ".gemini/config/GEMINI.md", ".gemini/skills/old/SKILL.md"])
+def test_a_rival_source_in_gemini_fails_the_check(antigravity: Machine, rival: str) -> None:
+    antigravity.write(rival, "Left over.\n")
+
+    code, lines = antigravity.run()
+
+    assert code == 1
+    assert any(line.startswith(f"FAIL  Wiring: ~/{rival.rsplit('/', 2)[0] if rival.endswith('SKILL.md') else rival}") for line in lines), lines
+
+
+def test_antigravitys_trusted_workspaces_are_not_drift(antigravity: Machine) -> None:
+    antigravity.write_json(".gemini/antigravity-cli/settings.json", {**read(antigravity, ".gemini/antigravity-cli/settings.json"), "trustedWorkspaces": ["/work/repo"]})
+
+    assert antigravity.run("--drift") == (0, ["Drift: none"])
+
+
+def test_a_layers_antigravity_hooks_are_merged_into_hooks_json(antigravity: Machine) -> None:
+    hooks = {"greeting": {"SessionStart": [{"type": "command", "command": "echo hi"}]}}
+    antigravity.write_json(".tackOS/layers/work/agents/antigravity/hooks.json", hooks)
+
+    assert antigravity.run("--apply")[0] == 0
+
+    assert read(antigravity, ".gemini/config/hooks.json") == hooks
+
+
+def test_the_report_counts_a_conversation_from_the_antigravity_app_too(antigravity: Machine) -> None:
+    start = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
+    Antigravity().leave_session(antigravity, "s1", start, [0, 10, 20, 30])
+    (antigravity.home / ".gemini" / "antigravity-cli" / "brain").rename(antigravity.home / ".gemini" / "antigravity" / "brain") \
+        if (antigravity.home / ".gemini" / "antigravity").mkdir(parents=True, exist_ok=True) is None else None
+    antigravity.write(f".tackOS/projects/demo/activity/{start:%Y}/{start.date()}--ann--box.md",
+                      f"---\ntitle: x\ndate: {start.date()}\nsessions: [antigravity:s1]\n---\n")
+
+    assert antigravity.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
+
+
+def test_an_empty_config_file_that_antigravity_made_reads_as_empty(machine: Machine) -> None:
+    machine.write(".gemini/config/mcp_config.json", "")
+    name_agents(machine, "antigravity")
+
+    assert machine.run("--apply")[0] == 0
+    assert machine.run()[1][-1] == "Check: ok"

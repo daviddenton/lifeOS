@@ -221,8 +221,10 @@ def read_document(path: Path) -> tuple[Any, str]:
 
 
 def read_json(path: Path) -> tuple[Any, str]:
+    """An empty file reads as an empty document: Antigravity creates its MCP config that way."""
     try:
-        return json.loads(path.read_text(encoding="utf-8")), ""
+        text = path.read_text(encoding="utf-8")
+        return (json.loads(text) if text.strip() else {}), ""
     except FileNotFoundError:
         return MISSING, ""
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
@@ -961,6 +963,7 @@ class Agent:
     expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
     own_skills: frozenset[str] = frozenset()
     files: Callable[[Wiring], dict[Path, str | None]] = lambda wiring: {}
+    more_fragments: tuple[str, ...] = ()
 
 
 CLAUDE = HOME / ".claude"
@@ -1087,12 +1090,14 @@ def codex_links(wiring: Wiring) -> dict[Path, Path]:
     return {CODEX_SKILLS / skill.name: skill.path for skill in wiring.skills}
 
 
-def codex_rules(wiring: Wiring) -> dict[Path, str | None]:
-    """Codex reads one global rules file, so sync writes the layers' rules into it, in Loadout order."""
-    layers = ruled_layers(wiring.loadout)
-    sections = [f"<!-- tackOS: from {tilde(layer.path / 'AGENTS.md')} -->\n{(layer.path / 'AGENTS.md').read_text(encoding='utf-8').rstrip()}\n"
-                for layer in layers]
-    return {CODEX / "AGENTS.md": "\n".join([GENERATED + "\n", *sections]) if layers else None}
+def rules_file(path: Path) -> Callable[[Wiring], dict[Path, str | None]]:
+    """For an agent that reads its rules from one file, not a link per layer: sync writes the layers' rules into it, in Loadout order."""
+    def files(wiring: Wiring) -> dict[Path, str | None]:
+        layers = ruled_layers(wiring.loadout)
+        sections = [f"<!-- tackOS: from {tilde(layer.path / 'AGENTS.md')} -->\n{(layer.path / 'AGENTS.md').read_text(encoding='utf-8').rstrip()}\n"
+                    for layer in layers]
+        return {path: "\n".join([GENERATED + "\n", *sections]) if layers else None}
+    return files
 
 
 def codex_server(entry: dict[str, Any]) -> dict[str, Any]:
@@ -1127,6 +1132,58 @@ def codex_times(session: str) -> list[datetime]:
     return [instant(record["timestamp"]) for path in found for record in jsonl_records(path) if record.get("timestamp")]
 
 
+GEMINI = HOME / ".gemini"
+ANTIGRAVITY = GEMINI / "antigravity-cli"
+ANTIGRAVITY_SKILLS = GEMINI / "config" / "skills"
+ANTIGRAVITY_FRAGMENT = "agents/antigravity/settings.json"
+ANTIGRAVITY_HOOKS = "agents/antigravity/hooks.json"
+# Antigravity loads every one of these beside tackOS's, so anything in them is a rival to the layers.
+GEMINI_RIVALS = (GEMINI / "GEMINI.md", GEMINI / "AGENTS.md", GEMINI / "config" / "GEMINI.md")
+
+
+def antigravity_links(wiring: Wiring) -> dict[Path, Path]:
+    return {ANTIGRAVITY_SKILLS / skill.name: skill.path for skill in wiring.skills}
+
+
+def antigravity_server(entry: dict[str, Any]) -> dict[str, Any]:
+    if "command" in entry:
+        return {key: entry[key] for key in ("command", "args", "env") if key in entry}
+    return {"serverUrl": entry["url"], **({"headers": entry["headers"]} if "headers" in entry else {})}
+
+
+def antigravity_owned(document: Any) -> Any:
+    """Antigravity records the folders you trust in its settings, so that part is its own, never drift."""
+    return {key: value for key, value in document.items() if key != "trustedWorkspaces"}
+
+
+def antigravity_configs(wiring: Wiring) -> list[ConfigTarget]:
+    applied = LIFE / "applied"
+    return [
+        ConfigTarget(ANTIGRAVITY / "settings.json", applied / "antigravity-settings.json",
+                     reduce(merge, fragments(wiring.loadout, ANTIGRAVITY_FRAGMENT)[0], {}), antigravity_owned),
+        ConfigTarget(GEMINI / "config" / "mcp_config.json", applied / "antigravity-mcp.json",
+                     {"mcpServers": {name: antigravity_server(entry) for name, entry in wiring.servers.items()}}),
+        ConfigTarget(GEMINI / "config" / "hooks.json", applied / "antigravity-hooks.json",
+                     reduce(merge, fragments(wiring.loadout, ANTIGRAVITY_HOOKS)[0], {})),
+    ]
+
+
+def antigravity_prerequisites() -> list[Finding]:
+    def holds(path: Path) -> bool:
+        return path.is_file() and bool(path.read_text(encoding="utf-8", errors="replace").strip())
+    files = [fail(f"{tilde(path)} loads beside the layers' rules", "move its rules into a layer, then move it aside") for path in GEMINI_RIVALS if holds(path)]
+    skills = GEMINI / "skills"
+    folder = [fail(f"{tilde(skills)} loads beside the layers' skills", "move its skills into a layer, then move it aside")] \
+        if skills.is_dir() and any(not entry.name.startswith(".") for entry in skills.iterdir()) else []
+    return [*files, *folder]
+
+
+def antigravity_times(session: str) -> list[datetime]:
+    """Each step's time in the conversation's transcript, which the CLI and the desktop app each keep as JSON lines beside their databases."""
+    paths = [root / "brain" / session / ".system_generated" / "logs" / "transcript.jsonl" for root in (ANTIGRAVITY, GEMINI / "antigravity")]
+    return [instant(record["created_at"]) for path in paths if path.is_file() for record in jsonl_records(path) if record.get("created_at")]
+
+
 AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
           fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
@@ -1134,7 +1191,10 @@ AGENTS: tuple[Agent, ...] = (
     Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills", OPENCODE / "plugins"), links=opencode_links,
           fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
     Agent("codex", skills=CODEX_SKILLS, link_folders=(CODEX_SKILLS,), links=codex_links, fragment=CODEX_FRAGMENT, old_fragment=None,
-          configs=codex_configs, session_times=codex_times, prerequisites=codex_prerequisites, files=codex_rules),
+          configs=codex_configs, session_times=codex_times, prerequisites=codex_prerequisites, files=rules_file(CODEX / "AGENTS.md")),
+    Agent("antigravity", skills=ANTIGRAVITY_SKILLS, link_folders=(ANTIGRAVITY_SKILLS,), links=antigravity_links, fragment=ANTIGRAVITY_FRAGMENT,
+          old_fragment=None, configs=antigravity_configs, session_times=antigravity_times, prerequisites=antigravity_prerequisites,
+          files=rules_file(GEMINI / "config" / "AGENTS.md"), more_fragments=(ANTIGRAVITY_HOOKS,)),
 )
 AGENT_NAMES = tuple(agent.name for agent in AGENTS)
 # A root Loadout with no agents line keeps the agents tackOS wired before it knew more, so a new agent is opt-in.
@@ -1161,7 +1221,7 @@ def prerequisite_findings(loadout: Loadout) -> list[Finding]:
 
 def fragment_findings(loadout: Loadout) -> list[Finding]:
     """Each agent fragment that does not parse, and each one still in the old config/ folder, which is read until the owner moves it."""
-    unparsed = [finding for agent in AGENTS for finding in fragments(loadout, agent.old_fragment, agent.fragment)[1]]
+    unparsed = [finding for agent in AGENTS for finding in fragments(loadout, agent.old_fragment, agent.fragment, *agent.more_fragments)[1]]
     old = [warn(f"{tilde(layer.path / agent.old_fragment)} is in the old place", f"move it to {agent.fragment}")
            for agent in AGENTS if agent.old_fragment for layer in loadout.layers if (layer.path / agent.old_fragment).is_file()]
     return [*unparsed, *old]

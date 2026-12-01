@@ -8,9 +8,9 @@ ROOT="$HOME/.tackOS"
 CLONE="$ROOT/layers/tackOS"
 LOADOUTS="$ROOT/loadouts"
 DEFAULT_TACKOS=https://github.com/tackOS-dev/tackOS
-# opencode and Codex reach a skill only once sync has wired it, so they start on its file instead.
+# opencode, Codex and Antigravity reach a skill only once sync has wired it, so they start on its file instead.
 SYNC_PROMPT='Read skills/tackOS-sync/SKILL.md and follow it.'
-AGENTS="claude opencode codex"
+AGENTS="claude opencode codex antigravity"
 
 has() { command -v "$1" >/dev/null; }
 
@@ -75,10 +75,10 @@ choose_agents() {
     return
   fi
   while true; do
-    read -rp "Agents to use (claude, opencode, codex, or several separated by spaces) [claude]: " answer || answer=""
+    read -rp "Agents to use (claude, opencode, codex, antigravity, or several separated by spaces) [claude]: " answer || answer=""
     answer=${answer:-claude}
     if known_agents $answer; then echo "$answer"; return; fi
-    echo "Answer with claude, opencode or codex, separated by spaces." >&2
+    echo "Answer with claude, opencode, codex or antigravity, separated by spaces." >&2
   done
 }
 
@@ -89,12 +89,21 @@ known_agents() {
   done
 }
 
+# Each agent's command, where it differs from the agent's name.
+agent_command() {
+  case $1 in
+    antigravity) echo agy ;;
+    *) echo "$1" ;;
+  esac
+}
+
 # How to install each agent, and how to start it on sync, as shell commands.
 install_command() {
   case $1 in
     claude) echo 'curl -fsSL https://claude.ai/install.sh | bash' ;;
     opencode) echo 'brew install opencode' ;;
     codex) echo 'brew install --cask codex' ;;
+    antigravity) echo 'brew install --cask antigravity-cli' ;;
   esac
 }
 
@@ -103,6 +112,7 @@ sync_command() {
     claude) echo 'claude /tackOS-sync' ;;
     opencode) echo "opencode --prompt '$SYNC_PROMPT'" ;;
     codex) echo "codex '$SYNC_PROMPT'" ;;
+    antigravity) echo "agy -i '$SYNC_PROMPT'" ;;
   esac
 }
 
@@ -111,7 +121,7 @@ install_agents() {
   local agent answer
   [[ "$(uname -s)" == Darwin ]] || return 0
   for agent in "$@"; do
-    has "$agent" && continue
+    has "$(agent_command "$agent")" && continue
     read -rp "Install $agent now? [Y/n] " answer || answer=""
     [[ "$answer" == [Nn]* ]] || bash -c "$(install_command "$agent")"
   done
@@ -205,7 +215,7 @@ clone_tackOS() {
 start_sync() {
   local agent
   for agent in "$@"; do
-    if has "$agent"; then exec bash -c "exec $(sync_command "$agent")"; fi
+    if has "$(agent_command "$agent")"; then exec bash -c "exec $(sync_command "$agent")"; fi
   done
   echo "Install $1 ($(install_command "$1")), then run: cd ~/.tackOS/layers/tackOS && $(sync_command "$1")"
 }

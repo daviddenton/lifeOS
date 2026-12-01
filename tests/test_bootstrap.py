@@ -423,11 +423,24 @@ def test_choosing_codex_installs_its_cask_and_starts_it_on_sync(machine: Machine
     assert machine.log("codex") == [f"{machine.clone} {OPENCODE_PROMPT}"]
 
 
+def test_choosing_antigravity_installs_its_cli_and_starts_agy_on_sync(machine: Machine) -> None:
+    machine.logging_fake("agy")
+    staged = (machine.bin / "agy").rename(machine.home / "agy.staged")
+    machine.fake("brew", f'echo "$*" >> "$HOME/brew.log"; cp "{staged}" "{machine.bin / "agy"}"')
+
+    result = machine.run(answers(agents="antigravity", installs=("",)))
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("brew") == ["install --cask antigravity-cli"]
+    assert "agents: [antigravity]" in machine.loadout()
+    assert machine.log("agy") == [f"{machine.clone} -i {OPENCODE_PROMPT}"]
+
+
 def test_an_unknown_agent_is_asked_again(machine: Machine) -> None:
     machine.logging_fake("codex")
 
     result = machine.run(answers(agents="cursor\ncodex"))
 
     assert result.returncode == 0, result.stderr
-    assert "Answer with claude, opencode or codex, separated by spaces." in result.stderr
+    assert "Answer with claude, opencode, codex or antigravity, separated by spaces." in result.stderr
     assert "agents: [codex]" in machine.loadout()

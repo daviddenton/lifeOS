@@ -199,6 +199,7 @@ Each agent tackOS can wire has one file in `agents/`, named in a Loadout's `agen
 | `claude` | [Claude Code](agents/claude-code.md) |
 | `opencode` | [opencode](agents/opencode.md) |
 | `codex` | [Codex](agents/codex.md) |
+| `antigravity` | [Antigravity](agents/antigravity.md) |
 
 Every file has the same sections. Read each one when its branch comes up, for every agent it concerns:
 

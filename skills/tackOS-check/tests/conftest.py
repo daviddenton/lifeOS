@@ -21,7 +21,7 @@ def machine(tmp_path: Path, sound_template: Path) -> Machine:
     shutil.copytree(sound_template, tmp_path, symlinks=True, dirs_exist_ok=True)
     old, new = str(sound_template), str(tmp_path)
     (tmp_path / "gitconfig").write_text((tmp_path / "gitconfig").read_text().replace(old, new))
-    for folder in (tmp_path / "home" / ".claude", tmp_path / "home" / ".config", tmp_path / "home" / ".codex"):
+    for folder in (tmp_path / "home" / ".claude", tmp_path / "home" / ".config", tmp_path / "home" / ".codex", tmp_path / "home" / ".gemini"):
         for link in (path for path in folder.rglob("*") if path.is_symlink()):
             target = os.readlink(link)
             if target.startswith(old):

@@ -10,11 +10,11 @@ At any time of day, run Harvest up to now, then show the **recap**, a page per P
 
 ### 1. Update the layers and Projects
 
-Run `git pull --ff-only` in every git layer in `~/.tackOS/layers/` (a Local Layer has no repo). Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or `agents/`, or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/tackOS-sync` applies a shape change. Some agents hold a copy of the rules, not a link (Codex's `~/.codex/AGENTS.md`, Antigravity's `~/.gemini/config/AGENTS.md`), so after the pulls run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --files`, which refreshes only those copies. Leave a layer with local changes, or one that cannot fast-forward, as it is.
+In every git layer in `~/.tackOS/layers/` (a Local Layer has no repo), run `git fetch`, check the incoming change as sync's [Audit](../tackOS-sync/SKILL.md#audit) says, then `git merge --ff-only`. Content edits are live as soon as they are pulled, because every link points into these checkouts. A pull changes the Loadout's **shape** when it adds or removes a skill folder or an `AGENTS.md`, or changes anything under `config/` or `agents/`, or any `skills-lock.json` (`git diff --name-only <old>..<new>`); only `/tackOS-sync` applies a shape change. Some agents hold a copy of the rules, not a link (Codex's `~/.codex/AGENTS.md`, Antigravity's `~/.gemini/config/AGENTS.md`), so after the pulls run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --files`, which refreshes only those copies. Leave a layer with local changes, one that cannot fast-forward, or one with an audit finding the owner has not approved, as it is.
 
-Then run `git pull --rebase` in every git Project in `~/.tackOS/projects/`, so the recap sees Day Entries from other machines and members. Each writer has its own files, so the rebase never conflicts. Leave a Project whose pull fails as it is.
+Then, in every git Project in `~/.tackOS/projects/`, run `git fetch`, audit the incoming change the same way, then `git rebase`, so the recap sees Day Entries from other machines and members. Each writer has its own files, so the rebase never conflicts. Leave a Project whose pull fails, or whose audit finds something the owner has not approved, as it is.
 
-Done when every git layer and git Project is pulled or named as left alone.
+Done when every git layer and git Project is audited and pulled, or named as left alone.
 
 ### 2. Harvest
 

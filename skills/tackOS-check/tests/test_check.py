@@ -950,3 +950,10 @@ def test_refs_lists_the_active_loadouts_repos_with_the_ref_each_asks_for(machine
         "~/.tackOS/layers/work refs/tags/v1",
         "~/.tackOS/projects/demo default",
     ])
+
+
+def test_a_project_cannot_be_pinned_to_a_tag(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md",
+                  LOADOUT.replace(f"  - url: {GITHUB}tackOS-project-demo\n", f"  - url: {GITHUB}tackOS-project-demo\n    ref: refs/tags/v1\n"))
+    assert (f"FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: Project {GITHUB}tackOS-project-demo cannot be pinned, since Harvest pushes to it"
+            " · fix: remove the ref, or use refs/heads/<branch>") in machine.run()[1]

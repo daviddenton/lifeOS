@@ -218,7 +218,7 @@ def is_pinned(ref: str) -> bool:
     return ref.startswith("refs/tags/") or bool(SHA.fullmatch(ref))
 
 
-def ref_problems(entry: dict[str, Any]) -> list[tuple[str, str]]:
+def ref_problems(entry: dict[str, Any], is_project: bool = False) -> list[tuple[str, str]]:
     """What is wrong with an entry's ref: a folder has no history, a ref is written in full, and a pinned entry needs no flag."""
     if "ref" not in entry:
         return []
@@ -228,6 +228,8 @@ def ref_problems(entry: dict[str, Any]) -> list[tuple[str, str]]:
     if not (ref.startswith(("refs/tags/", "refs/heads/")) or SHA.fullmatch(ref)):
         return [(f"{entry['url']} ref {ref} is not refs/tags/<name>, refs/heads/<name> or a commit SHA",
                  f"write refs/tags/{ref} or refs/heads/{ref}")]
+    if is_pinned(ref) and is_project:
+        return [(f"Project {entry['url']} cannot be pinned, since Harvest pushes to it", "remove the ref, or use refs/heads/<branch>")]
     if is_pinned(ref) and "read-only" in entry:
         return [(f"{entry['url']} is read-only through its tag or SHA ref", "remove the read-only line")]
     return []
@@ -300,8 +302,8 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[F
           else [("layers must be a list of url or folder entries, without tackOS, which the root lists", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
           else [("projects must be a list of url or folder entries", edit)]),
-        *(problem for entries in (layers, projects) if isinstance(entries, list)
-          for entry in entries if isinstance(entry, dict) for problem in ref_problems(entry)),
+        *(problem for entries, is_project in ((layers, False), (projects, True)) if isinstance(entries, list)
+          for entry in entries if isinstance(entry, dict) for problem in ref_problems(entry, is_project)),
         *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENTS)
           else [("agents may name only claude and opencode", edit)]),
     ]

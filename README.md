@@ -1,4 +1,4 @@
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="https://tackos.dev/logo-dark.svg"><img src="https://tackos.dev/logo.svg" width="96" height="96" alt="The tackOS logo: three layers pinned together"></picture></p>
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="https://tackos.dev/logo-dark-512.png"><img src="https://tackos.dev/logo-512.png" width="96" height="96" alt="The tackOS logo: three layers pinned together"></picture></p>
 
 # tackOS
 

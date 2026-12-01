@@ -70,9 +70,9 @@ Done when every signal from step 3 and every drift item from step 4 has become a
 
 ### 6. Approve
 
-Show proposals ranked by severity, one at a time: layer with its **account**, kind, reason, diff. A repo's account is the `<account>` in `https://<host>/<account>/<repo>`; a folder has none. A proposal **crosses accounts** when its layer's account differs from the account of a repo its friction was learned in: the `origin` of the git clone holding the launch dir of a session behind it. Show such a proposal with a first line naming both, such as `Crosses accounts: learned in acme (kettle), lands in you (base)`, so the owner approves knowing where the change goes. The owner answers **yes**, **no** or **edit**. On edit, revise and ask again. Then show the For you list.
+Show proposals ranked by severity, one at a time: layer with its **account**, kind, reason, diff. A repo's account is the `<account>` in `https://<host>/<account>/<repo>`; a folder has none. A proposal **crosses accounts** when its layer's account differs from the account of a repo its friction was learned in: the `origin` of the git clone holding the launch dir of a session behind it. Show such a proposal with a first line naming both, such as `Crosses accounts: learned in acme (kettle), lands in you (base)`, so the owner approves knowing where the change goes. Ask about each one with your multiple-choice question tool (`AskUserQuestion` in Claude Code, `question` in opencode), with the crosses-accounts line, when there is one, in the question. The options: the proposed layer, marked recommended, labelled with its name and account and described by its scope line; up to two other writable layers of that Loadout's chain whose scope lines could also hold it; and **No**. Never offer a read-only layer. A free-text answer is an **edit**: revise and ask again. Choosing another layer is a yes to that layer: retarget the diff to it, and run step 5's privacy check on it again before you count it as approved. Then show the For you list.
 
-Done when every proposal has a yes or a no, and each one that crosses accounts was shown with its line.
+Done when every proposal has a yes (to a layer) or a no, and each one that crosses accounts was shown with its line.
 
 ### 7. Apply
 

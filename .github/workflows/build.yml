@@ -1,0 +1,28 @@
+# Tests tackOS: the check.py and bootstrap suites. Runs on every push and pull request, and the release calls it first.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: The ref to test
+        type: string
+        default: main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Test
+        run: |
+          git config --global user.name "tackOS build"
+          git config --global user.email "build@users.noreply.github.com"
+          uv run --with pytest --with pyyaml pytest -q skills/tackOS-check/tests tests

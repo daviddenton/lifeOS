@@ -1,4 +1,4 @@
-# Releases tackOS: tests the latest main, records the release in CHANGELOG.md, tags it and publishes a GitHub Release.
+# Releases tackOS: builds the commit main is at (build.yml), records the release in CHANGELOG.md, tags it and publishes a GitHub Release.
 # Run it by hand: gh workflow run release.yml -f version=v1.0.0 (add -f dry-run=true to stop before anything is written).
 name: Release
 
@@ -19,7 +19,13 @@ permissions:
 concurrency: release
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.sha }}
+
   release:
+    needs: build
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
@@ -27,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Refuse a tag that exists
@@ -37,19 +43,11 @@ jobs:
             exit 1
           fi
 
-      - uses: astral-sh/setup-uv@v6
-
-      - name: Test
-        run: |
-          git config --global user.name "tackOS release"
-          git config --global user.email "release@users.noreply.github.com"
-          uv run --with pytest --with pyyaml pytest -q skills/tackOS-check/tests tests
-
       - name: Write the CHANGELOG section
         run: |
           previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
           notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-            -f tag_name="$VERSION" -f target_commitish=main \
+            -f tag_name="$VERSION" -f target_commitish="$GITHUB_SHA" \
             ${previous:+-f previous_tag_name="$previous"} --jq .body)
           printf '%s\n' "$notes" > "$RUNNER_TEMP/notes.md"
           {
@@ -63,6 +61,8 @@ jobs:
       - name: Commit, tag and publish
         if: ${{ !inputs.dry-run }}
         run: |
+          git config user.name "tackOS release"
+          git config user.email "release@users.noreply.github.com"
           git add CHANGELOG.md
           git commit -m "Release $VERSION"
           git tag -a "$VERSION" -m "Release $VERSION"

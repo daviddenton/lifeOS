@@ -64,29 +64,53 @@ def stale(detail: str) -> Finding:
 
 
 @dataclass(frozen=True)
-class Layer:
-    name: str
-    path: Path
-    is_git: bool
-    source: str = ""
-    read_only: bool = False
-    ref: str = ""
+class EntryKind:
+    """What differs between a layer entry and a Project entry in a Loadout."""
+    noun: str
+    key: str
+    prefix: str
+    root: Path
+    flags: frozenset[str]
+    pinnable: bool
+    folder_fix: str
+
+
+LAYER = EntryKind("layer", "layers", "tackOS-layer-", LAYERS, frozenset({"read-only"}), True,
+                  "make the folder, since sync never makes a Local Layer")
+PROJECT = EntryKind("Project", "projects", "tackOS-project-", PROJECTS, frozenset(), False,
+                    "make the folder with a project.md, since sync never makes a folder Project")
 
 
 @dataclass(frozen=True)
-class ProjectRef:
+class Entry:
+    """One layer or Project a Loadout lists: a git repo (source is its url) or a folder (source is "folder")."""
+    kind: EntryKind
     name: str
-    path: Path
     is_git: bool
+    source: str
     ref: str = ""
+    read_only_flag: bool = False
+
+    @property
+    def path(self) -> Path:
+        return self.kind.root / self.name
+
+    @property
+    def read_only(self) -> bool:
+        return self.read_only_flag or is_pinned(self.ref)
+
+    @property
+    def missing_fix(self) -> str:
+        """Sync clones a git entry but never makes a folder one, so the owner makes it."""
+        return SYNC if self.is_git else self.kind.folder_fix
 
 
 @dataclass(frozen=True)
 class Loadout:
     author: str
     machine: str
-    layers: tuple[Layer, ...]
-    projects: tuple[ProjectRef, ...]
+    layers: tuple[Entry, ...]
+    projects: tuple[Entry, ...]
     agents: tuple[str, ...]
 
 
@@ -202,17 +226,19 @@ def normalise_repo(url: str) -> str:
     return text.rstrip("/").removesuffix(".git")
 
 
-def entry_name(entry: Any, prefix: str, flags: frozenset[str]) -> tuple[str, bool] | None:
-    """A Loadout entry's folder name, and whether it is a git repo: {url: <repo>} or {folder: <name>}, plus any flags."""
+def parse_entry(kind: EntryKind, entry: Any) -> Entry | None:
+    """{url: <repo>} or {folder: <name>}, plus an optional ref and the kind's flags; None when it is not that shape."""
     if not isinstance(entry, dict):
         return None
     sources = [key for key in ("url", "folder") if key in entry]
     extra = set(entry) - set(sources) - {"ref"}
-    if len(sources) != 1 or not isinstance(entry[sources[0]], str) or not extra <= flags:
+    if len(sources) != 1 or not isinstance(entry[sources[0]], str) or not extra <= kind.flags:
         return None
     if not all(isinstance(entry[flag], bool) for flag in extra) or not isinstance(entry.get("ref", ""), str):
         return None
-    return (repo_name(entry["url"]).removeprefix(prefix), True) if "url" in entry else (entry["folder"], False)
+    is_git = "url" in entry
+    name = repo_name(entry["url"]).removeprefix(kind.prefix) if is_git else entry["folder"]
+    return Entry(kind, name, is_git, entry.get("url", "folder"), entry.get("ref", ""), entry.get("read-only", False))
 
 
 SHA = re.compile(r"[0-9a-f]{7,40}")
@@ -223,7 +249,7 @@ def is_pinned(ref: str) -> bool:
     return ref.startswith("refs/tags/") or bool(SHA.fullmatch(ref))
 
 
-def ref_problems(entry: dict[str, Any], is_project: bool = False) -> list[tuple[str, str]]:
+def ref_problems(kind: EntryKind, entry: dict[str, Any]) -> list[tuple[str, str]]:
     """What is wrong with an entry's ref: a folder has no history, a ref is written in full, and a pinned entry needs no flag."""
     if "ref" not in entry:
         return []
@@ -234,20 +260,11 @@ def ref_problems(entry: dict[str, Any], is_project: bool = False) -> list[tuple[
     if not (pinned or ref.startswith("refs/heads/")):
         return [(f"{entry['url']} ref {ref} is not refs/tags/<name>, refs/heads/<name> or a commit SHA",
                  f"write refs/tags/{ref} or refs/heads/{ref}")]
-    if pinned and is_project:
-        return [(f"Project {entry['url']} cannot be pinned, since Harvest pushes to it", "remove the ref, or use refs/heads/<branch>")]
+    if pinned and not kind.pinnable:
+        return [(f"{kind.noun} {entry['url']} cannot be pinned, since Harvest pushes to it", "remove the ref, or use refs/heads/<branch>")]
     if pinned and "read-only" in entry:
         return [(f"{entry['url']} is read-only through its tag or SHA ref", "remove the read-only line")]
     return []
-
-
-def layer_name(entry: Any) -> tuple[str, bool] | None:
-    """A layer may be read-only: the Retro then moves its proposals to the next writable layer."""
-    return entry_name(entry, "tackOS-layer-", frozenset({"read-only"}))
-
-
-def project_name(entry: Any) -> tuple[str, bool] | None:
-    return entry_name(entry, "tackOS-project-", frozenset())
 
 
 def long_form(entry: Any) -> Any:
@@ -277,20 +294,24 @@ def read_author() -> tuple[str, list[Finding]]:
 class LoadoutFile:
     name: str
     shown: str
-    layers: tuple[dict[str, Any], ...]
-    projects: tuple[dict[str, Any], ...]
+    parent: str | None
+    layers: tuple[Entry, ...]
+    projects: tuple[Entry, ...]
     agents: tuple[str, ...]
 
 
-def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[Finding]]:
-    """One Loadout's own file, and the parent it extends. A root lists tackOS first; a child never lists it."""
+@cache
+def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
+    """One Loadout's own file, parsed once per run, and what is wrong with it. A root lists tackOS first; a child never
+    lists it. A file with problems still comes back with the entries that parse, for the machine-wide views (credentials,
+    the Project pool), which must not stop at a sibling Loadout that the check reports elsewhere."""
     path = LOADOUTS / name / "loadout.md"
     shown = tilde(path)
     if not path.is_file():
-        return None, None, [fail(f"{shown} is missing", SYNC)]
+        return None, [fail(f"{shown} is missing", SYNC)]
     data, error = frontmatter(path)
     if data is None:
-        return None, None, [fail(f"{shown}: {error}", "fix the file")]
+        return None, [fail(f"{shown}: {error}", "fix the file")]
     parent = data.get("extends")
     is_root = parent is None
     layers, projects = data.get("layers", None if is_root else []), data.get("projects", [])
@@ -299,8 +320,10 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[F
     bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
     layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
     projects = [long_form(entry) for entry in projects] if isinstance(projects, list) else projects
-    sound_layers = isinstance(layers, list) and all(layer_name(entry) for entry in layers)
-    names = [layer_name(entry) for entry in layers] if sound_layers else []
+    parsed = {kind: [found for entry in (entries if isinstance(entries, list) else []) if (found := parse_entry(kind, entry))]
+              for kind, entries in ((LAYER, layers), (PROJECT, projects))}
+    sound_layers = isinstance(layers, list) and len(parsed[LAYER]) == len(layers)
+    names = [(entry.name, entry.is_git) for entry in parsed[LAYER]] if sound_layers else []
     problems = [
         *([("machine is taken from the machine", "remove the machine line")] if "machine" in data else []),
         *([("author is taken from ~/.tackOS/author", "remove the author line")] if "author" in data else []),
@@ -310,16 +333,16 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[F
           else [("layers must be a list of url or folder entries, starting with the tackOS url", edit)]),
         *([] if is_root or (sound_layers and ("tackOS", True) not in names)
           else [("layers must be a list of url or folder entries, without tackOS, which the root lists", edit)]),
-        *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
+        *([] if isinstance(projects, list) and len(parsed[PROJECT]) == len(projects)
           else [("projects must be a list of url or folder entries", edit)]),
-        *(problem for entries, is_project in ((layers, False), (projects, True)) if isinstance(entries, list)
-          for entry in entries if isinstance(entry, dict) for problem in ref_problems(entry, is_project)),
+        *(problem for kind, entries in ((LAYER, layers), (PROJECT, projects)) if isinstance(entries, list)
+          for entry in entries if isinstance(entry, dict) for problem in ref_problems(kind, entry)),
         *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENTS)
           else [("agents may name only claude and opencode", edit)]),
     ]
-    if problems:
-        return None, None, [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
-    return LoadoutFile(name, shown, tuple(layers), tuple(projects), tuple(agents)), parent, []
+    found = [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
+    return LoadoutFile(name, shown, parent if isinstance(parent, str) else None,
+                       tuple(parsed[LAYER]), tuple(parsed[PROJECT]), tuple(agents) if isinstance(agents, list) else ()), found
 
 
 def read_chain(name: str) -> tuple[list[LoadoutFile], list[Finding]]:
@@ -329,11 +352,11 @@ def read_chain(name: str) -> tuple[list[LoadoutFile], list[Finding]]:
     while current is not None:
         if current in [file.name for file in chain]:
             return [], [fail(f"Loadout {name} extends itself through {current}", "fix the extends lines")]
-        file, parent, problems = read_loadout_file(current)
-        if file is None:
+        file, problems = read_loadout_file(current)
+        if file is None or problems:
             return [], problems
         chain.append(file)
-        current = parent
+        current = file.parent
     return list(reversed(chain)), []
 
 
@@ -349,7 +372,7 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     projects = [entry for file in chain for entry in file.projects]
     twice = [
         fail(f"{kind} {name} is listed more than once", "list it only where it is first needed")
-        for kind, names in (("layer", [layer_name(entry)[0] for entry in layers]), ("Project", [project_name(entry)[0] for entry in projects]))
+        for kind, names in (("layer", [entry.name for entry in layers]), ("Project", [entry.name for entry in projects]))
         for name, count in Counter(names).items() if count > 1
     ]
     if twice:
@@ -358,22 +381,15 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     loadout = Loadout(
         author=author,
         machine=machine_name(),
-        layers=tuple(
-            Layer(name, LAYERS / name, is_git, entry.get("url", "folder"),
-                  entry.get("read-only", False) or is_pinned(entry.get("ref", "")), entry.get("ref", ""))
-            for entry in layers for name, is_git in [layer_name(entry)]
-        ),
-        projects=tuple(
-            ProjectRef(name, PROJECTS / name, is_git, entry.get("ref", ""))
-            for entry in projects for name, is_git in [project_name(entry)]
-        ),
+        layers=tuple(layers),
+        projects=tuple(projects),
         agents=agents,
     )
     missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
     nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per sync's Machine name section")]
     pinned = [entry for entry in (*loadout.layers, *loadout.projects) if entry.ref and entry.path.is_dir()]
     checkouts = [finding for findings in parallel(lambda entry: checkout_findings(entry.path, entry.ref), pinned) for finding in findings]
-    return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing), *checkouts]
+    return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", entry.missing_fix) for entry in missing), *checkouts]
 
 
 def checkout_findings(path: Path, ref: str) -> list[Finding]:
@@ -400,15 +416,6 @@ def behind_latest(path: Path, ref: str) -> list[Finding]:
     return [warn(f"{tilde(path)} {ref} is behind {newest}", "edit the ref, then /tackOS-sync")]
 
 
-def missing_fix(entry: Layer | ProjectRef) -> str:
-    """Sync clones a git entry but never makes a folder one, so the owner makes it."""
-    if entry.is_git:
-        return SYNC
-    if isinstance(entry, Layer):
-        return "make the folder, since sync never makes a Local Layer"
-    return "make the folder with a project.md, since sync never makes a folder Project"
-
-
 def machine_name() -> str:
     """The name Day Entries carry, per sync's Machine name section."""
     asked = (["scutil", "--get", "LocalHostName"], ["hostname", "-s"])
@@ -420,24 +427,9 @@ def tackos_repos() -> list[Path]:
     return sorted(child for root in roots if root.is_dir() for child in root.iterdir() if (child / ".git").exists())
 
 
-@cache
-def loadout_data(name: str) -> dict[str, Any]:
-    """A Loadout's frontmatter read leniently, for the machine-wide views (credentials, the Project pool) that must not
-    stop at a sibling Loadout the check reports elsewhere. A switch changes no Loadout file, so one read per run holds."""
-    path = LOADOUTS / name / "loadout.md"
-    return (frontmatter(path)[0] if path.is_file() else None) or {}
-
-
-def listed(name: str, key: str) -> list[tuple[str, bool]]:
-    """The names a Loadout's own layers or projects list, and whether each is a git repo."""
-    entries = loadout_data(name).get(key)
-    named = layer_name if key == "layers" else project_name
-    return [found for entry in (entries if isinstance(entries, list) else []) if (found := named(long_form(entry)))]
-
-
 def parent_of(name: str) -> str | None:
-    parent = loadout_data(name).get("extends")
-    return parent if isinstance(parent, str) else None
+    file = read_loadout_file(name)[0]
+    return file.parent if file else None
 
 
 def credentials_file(name: str, seen: tuple[str, ...] = ()) -> str:
@@ -451,7 +443,8 @@ def credentials_file(name: str, seen: tuple[str, ...] = ()) -> str:
 
 def listed_repos(name: str) -> list[Path]:
     """The git repos a Loadout lists itself, not through its parent."""
-    return [root / found for root, key in ((LAYERS, "layers"), (PROJECTS, "projects")) for found, is_git in listed(name, key) if is_git]
+    file = read_loadout_file(name)[0]
+    return [entry.path for entry in (*file.layers, *file.projects) if entry.is_git] if file else []
 
 
 def repo_credential_files() -> dict[Path, dict[str, str]]:
@@ -626,7 +619,7 @@ def skill_findings(skills: list[Skill], skillsets: list[ExternalSkillset]) -> li
 
 
 def mcp_findings(loadout: Loadout) -> list[Finding]:
-    def check(layer: Layer) -> list[Finding]:
+    def check(layer: Entry) -> list[Finding]:
         path = layer.path / "config" / "mcp.json"
         data, error = read_json(path)
         if error:
@@ -646,7 +639,7 @@ def mcp_findings(loadout: Loadout) -> list[Finding]:
 
 def projects_any_loadout_lists() -> set[str]:
     """The Project pool is shared: a Project listed by any Loadout belongs, even when that Loadout is not active."""
-    return {found for name in loadout_names() for found, _ in listed(name, "projects")}
+    return {entry.name for name in loadout_names() for file in [read_loadout_file(name)[0]] if file for entry in file.projects}
 
 
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
@@ -1081,7 +1074,7 @@ def private_report(loadout: Loadout, draft: Path) -> int:
     return 1 if hits else 0
 
 
-def owner_part(layer: Layer, folder: Path) -> str:
+def owner_part(layer: Entry, folder: Path) -> str:
     """The Ruleset a skills or external folder sits in, by its folder below the layer, or "" for the layer itself."""
     relative = folder.parent.relative_to(layer.path)
     return "" if relative == Path(".") else str(relative)
@@ -1108,7 +1101,7 @@ def skillset_summary(skillset: ExternalSkillset, paint: Paint) -> str:
     return f"{skillset.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
 
 
-def layer_overview(layer: Layer, skills: list[Skill], skillsets: list[ExternalSkillset], paint: Paint) -> list[str]:
+def layer_overview(layer: Entry, skills: list[Skill], skillsets: list[ExternalSkillset], paint: Paint) -> list[str]:
     personal = [(owner_part(layer, s.path.parent), s.name) for s in skills if not s.external and s.path.is_relative_to(layer.path)]
     own_skillsets = [(owner_part(layer, s.path.parent), skillset_summary(s, paint)) for s in skillsets if s.path.is_relative_to(layer.path)]
 
@@ -1436,7 +1429,7 @@ def projects_of(name: str) -> int:
     """The Projects a Loadout's sessions may route to: its own and every ancestor's."""
     chain, resolved = reported_chain(name)
     for entry in (entry for file in chain for entry in file.projects):
-        print(project_name(entry)[0])
+        print(entry.name)
     return 0 if resolved else 1
 
 

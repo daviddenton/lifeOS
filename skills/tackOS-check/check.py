@@ -375,7 +375,20 @@ def checkout_findings(path: Path, ref: str) -> list[Finding]:
     if not wanted:
         return [fail(f"{tilde(path)} does not have {ref}", SYNC)]
     head = git(path, "rev-parse", "HEAD").stdout.strip()
-    return [] if head == wanted else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
+    at = [] if head == wanted else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
+    return at + behind_latest(path, ref)
+
+
+def behind_latest(path: Path, ref: str) -> list[Finding]:
+    """A pin is kept by hand, so the check says when the remote has a newer version tag."""
+    if not ref.startswith("refs/tags/"):
+        return []
+    listed = git(path, "ls-remote", "--tags", "--refs", "--sort=-v:refname", "origin", "v*").stdout.split()
+    newest = next((name.removeprefix("refs/tags/") for name in listed if name.startswith("refs/tags/")), None)
+    pinned = ref.removeprefix("refs/tags/")
+    if newest is None or newest == pinned or not pinned.startswith("v"):
+        return []
+    return [warn(f"{tilde(path)} {ref} is behind {newest}", "edit the ref, then /tackOS-sync")]
 
 
 def missing_fix(entry: Layer | ProjectRef) -> str:

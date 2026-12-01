@@ -957,3 +957,20 @@ def test_a_project_cannot_be_pinned_to_a_tag(machine: Machine) -> None:
                   LOADOUT.replace(f"  - url: {GITHUB}tackOS-project-demo\n", f"  - url: {GITHUB}tackOS-project-demo\n    ref: refs/tags/v1\n"))
     assert (f"FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: Project {GITHUB}tackOS-project-demo cannot be pinned, since Harvest pushes to it"
             " · fix: remove the ref, or use refs/heads/<branch>") in machine.run()[1]
+
+
+def test_a_layer_pinned_behind_the_latest_tag_warns(machine: Machine) -> None:
+    work = tag_work(machine, "v1.9.0")
+    machine.git(work, "tag", "v1.10.0")
+    machine.git(work, "push", "-q", "origin", "--tags")
+    pin_work(machine, "    ref: refs/tags/v1.9.0\n")
+    code, lines = machine.run()
+    assert code == 0
+    assert "warn  Loadout: ~/.tackOS/layers/work refs/tags/v1.9.0 is behind v1.10.0 · fix: edit the ref, then /tackOS-sync" in lines
+
+
+def test_a_layer_pinned_to_the_latest_tag_does_not_warn(machine: Machine) -> None:
+    work = tag_work(machine, "v1.10.0")
+    machine.git(work, "push", "-q", "origin", "--tags")
+    pin_work(machine, "    ref: refs/tags/v1.10.0\n")
+    assert problems(machine.run()[1]) == ["Check: ok"]

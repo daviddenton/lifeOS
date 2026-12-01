@@ -172,7 +172,8 @@ def test_piped_through_curl_claude_gets_the_terminal_device_not_dev_tty(machine:
 
     assert (machine.tackOS / "loadouts/default/loadout.md").exists()
     assert len(machine.log("claude")) == 1
-    assert machine.log("claude")[0].startswith("/dev/tty") and machine.log("claude")[0] != "/dev/tty"
+    # The terminal's own device: /dev/ttysNNN on macOS, /dev/pts/N on Linux.
+    assert machine.log("claude")[0].startswith(("/dev/tty", "/dev/pts/")) and machine.log("claude")[0] != "/dev/tty"
 
 
 def test_a_second_run_keeps_the_token_and_the_clone_and_asks_for_nothing(machine: Machine) -> None:

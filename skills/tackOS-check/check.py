@@ -386,23 +386,26 @@ def repo_credential_files() -> dict[Path, dict[str, str]]:
     return listing
 
 
-def helper_for(repo: Path, listing: dict[Path, dict[str, str]]) -> str | None:
-    """The one helper a repo takes, or None when no Loadout lists it or two disagree."""
-    files = sorted(set(listing.get(repo, {}).values()))
-    return f"store --file {files[0]}" if len(files) == 1 else None
+def active_chain_names() -> set[str]:
+    active = active_name()
+    return {file.name for file in read_chain(active)[0]} if active else set()
 
 
-def repo_credentials(repo: Path, listing: dict[Path, dict[str, str]]) -> list[Finding]:
+def helper_for(repo: Path, listing: dict[Path, dict[str, str]], active: set[str]) -> str | None:
+    """A repo several Loadouts list uses the Active Loadout's chain's file, else the first listing Loadout's, by name.
+    Switching re-runs sync, so each Loadout's token is used, and proved, while it is active."""
+    by = listing.get(repo, {})
+    chosen = next((name for name in sorted(by) if name in active), next(iter(sorted(by)), None))
+    return f"store --file {by[chosen]}" if chosen else None
+
+
+def repo_credentials(repo: Path, listing: dict[Path, dict[str, str]], active: set[str]) -> list[Finding]:
     origin = git(repo, "config", "--get", "remote.origin.url").stdout.strip()
     helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.split("\n")[:-1]
     reachable = git(repo, "ls-remote", "origin", "HEAD").returncode == 0
-    by = listing.get(repo, {})
-    clash = len(set(by.values())) > 1
-    helper = helper_for(repo, listing)
+    helper = helper_for(repo, listing, active)
     return [
         *([] if origin.startswith("https://") else [fail(f"{tilde(repo)}: origin is not https ({origin or 'none'})", SYNC)]),
-        *([fail(f"{tilde(repo)} is listed by Loadouts {' and '.join(sorted(by))}, which have different credentials",
-                "list it in one Loadout, or in a parent they share")] if clash else []),
         *([] if helper is None or helpers == ["", helper] else [fail(f"{tilde(repo)}: credential helper is not set", SYNC)]),
         *([] if reachable else [fail(f"{tilde(repo)}: cannot reach origin", TOKEN)]),
     ]
@@ -418,14 +421,14 @@ def credential_findings() -> list[Finding]:
     missing = [fail(f"{tilde(LOADOUTS / name / 'credentials')} is missing", TOKEN)
                for name in names if parent_of(name) is None and not (LOADOUTS / name / "credentials").is_file()]
     own = missing + [finding for file in sorted(LOADOUTS.glob("*/credentials")) for finding in private_file(file)]
-    listing = repo_credential_files()
-    return own + [finding for findings in parallel(lambda repo: repo_credentials(repo, listing), tackos_repos()) for finding in findings]
+    listing, active = repo_credential_files(), active_chain_names()
+    return own + [finding for findings in parallel(lambda repo: repo_credentials(repo, listing, active), tackos_repos()) for finding in findings]
 
 
 def helpers() -> int:
     """Each pool repo and the helper sync sets on it: the credentials of the Loadout that lists it."""
-    listing = repo_credential_files()
-    for repo, helper in ((repo, helper_for(repo, listing)) for repo in tackos_repos()):
+    listing, active = repo_credential_files(), active_chain_names()
+    for repo, helper in ((repo, helper_for(repo, listing, active)) for repo in tackos_repos()):
         if helper:
             print(f"{tilde(repo)} {helper}")
     return 0

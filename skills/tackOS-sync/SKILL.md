@@ -136,7 +136,7 @@ git -c credential.helper= -c credential.helper='store --file ~/.tackOS/loadouts/
   clone https://github.com/<owner>/tackOS ~/.tackOS/layers/tackOS
 ```
 
-Every root Loadout has its own `credentials`. A child may have its own too (for repos under another account or organisation); without one it uses its parent's. Each repo uses the file of the Loadout that lists it. Renaming a Loadout moves its file, so run step 3 again to reset the helpers. A repo has one helper file, because git stores a token that works into every helper it lists. Two Loadouts with different files cannot both list one repo; list it in a parent they share. Store a new Loadout's token with a first clone or `ls-remote` that names its file.
+Every root Loadout has its own `credentials`. A child may have its own too (for repos under another account or organisation); without one it uses its parent's. Each repo uses the file of the Loadout that lists it. A repo several Loadouts list (tackOS, at least, when there are two root Loadouts) uses the file of the Active Loadout's chain, else of the first listing Loadout by name; a switch re-runs this step, so each Loadout's token is used and proved while it is active. Renaming a Loadout moves its file, so run step 3 again to reset the helpers. A repo has one helper file, because git stores a token that works into every helper it lists. Store a new Loadout's token with a first clone or `ls-remote` that names its file.
 
 When a token expires, fetches and pushes fail: replace the token in its one line in its credentials file.
 

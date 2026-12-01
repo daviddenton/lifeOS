@@ -805,13 +805,25 @@ def test_a_loadouts_credentials_must_be_private(machine: Machine) -> None:
             " · fix: chmod 600 ~/.tackOS/loadouts/manager/credentials") in lines
 
 
-def test_a_repo_listed_by_two_loadouts_with_different_credentials_fails(machine: Machine) -> None:
-    add_manager_with_its_own_credentials(machine)
-    machine.write(".tackOS/loadouts/coach/loadout.md", MANAGER_WITH_LAYER)
-    machine.write(".tackOS/loadouts/coach/credentials", "").chmod(0o600)
-    lines = machine.run()[1]
-    assert ("FAIL  Credentials: ~/.tackOS/layers/team is listed by Loadouts coach and manager, which have different credentials"
-            " · fix: list it in one Loadout, or in a parent they share") in lines
+CAREER = f"---\nlayers:\n  - url: {GITHUB}tackOS\nprojects: []\n---\n"
+
+
+def test_a_repo_two_loadouts_list_uses_the_active_loadouts_credentials(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/career/loadout.md", CAREER)
+    machine.write(".tackOS/loadouts/career/credentials", "").chmod(0o600)
+    machine.write(".tackOS/loadouts/active", "default\n")
+    assert "~/.tackOS/layers/tackOS store --file ~/.tackOS/loadouts/default/credentials" in machine.run("--helpers")[1]
+    assert problems(machine.run()[1]) == ["Check: ok"]
+
+    machine.write(".tackOS/loadouts/active", "career\n")
+    assert "~/.tackOS/layers/tackOS store --file ~/.tackOS/loadouts/career/credentials" in machine.run("--helpers")[1]
+
+
+def test_a_repo_the_active_loadout_does_not_list_uses_the_first_listing_loadout(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/career/loadout.md", CAREER)
+    machine.write(".tackOS/loadouts/career/credentials", "").chmod(0o600)
+    machine.write(".tackOS/loadouts/active", "career\n")
+    assert "~/.tackOS/layers/work store --file ~/.tackOS/loadouts/default/credentials" in machine.run("--helpers")[1]
 
 
 def test_a_child_without_its_own_credentials_uses_its_parents(machine: Machine) -> None:

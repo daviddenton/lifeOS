@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from itertools import groupby
-from functools import reduce
+from functools import cache, reduce
 from pathlib import Path
 from typing import NamedTuple, Any, Callable, Iterable, Mapping
 
@@ -27,6 +27,7 @@ import yaml
 HOME = Path.home()
 LIFE = HOME / ".tackOS"
 LAYERS = LIFE / "layers"
+PROJECTS = LIFE / "projects"
 LOADOUTS = LIFE / "loadouts"
 AGENTS = ("claude", "opencode")
 SYNC = "/tackOS-sync"
@@ -139,6 +140,10 @@ def git(repo: Path | str, *args: str, timeout: int = 30) -> subprocess.Completed
     return run(["git", "-C", str(repo), *args], timeout=timeout)
 
 
+def plural(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def parallel(function: Callable[[Any], Any], items: Iterable[Any]) -> list[Any]:
     with ThreadPoolExecutor(max_workers=8) as pool:
         return list(pool.map(function, items))
@@ -225,12 +230,13 @@ def ref_problems(entry: dict[str, Any], is_project: bool = False) -> list[tuple[
     ref = entry["ref"]
     if "folder" in entry:
         return [(f"folder {entry['folder']} cannot have a ref, since it has no git history", "remove the ref line")]
-    if not (ref.startswith(("refs/tags/", "refs/heads/")) or SHA.fullmatch(ref)):
+    pinned = is_pinned(ref)
+    if not (pinned or ref.startswith("refs/heads/")):
         return [(f"{entry['url']} ref {ref} is not refs/tags/<name>, refs/heads/<name> or a commit SHA",
                  f"write refs/tags/{ref} or refs/heads/{ref}")]
-    if is_pinned(ref) and is_project:
+    if pinned and is_project:
         return [(f"Project {entry['url']} cannot be pinned, since Harvest pushes to it", "remove the ref, or use refs/heads/<branch>")]
-    if is_pinned(ref) and "read-only" in entry:
+    if pinned and "read-only" in entry:
         return [(f"{entry['url']} is read-only through its tag or SHA ref", "remove the read-only line")]
     return []
 
@@ -249,11 +255,15 @@ def long_form(entry: Any) -> Any:
     return {"url": entry} if isinstance(entry, str) else entry
 
 
+def loadout_names() -> list[str]:
+    return sorted(file.parent.name for file in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+
+
 def active_name() -> str:
     """The Active Loadout's name, or "" when no Loadout is active. With no active file, a machine's only Loadout is active."""
     path = LOADOUTS / "active"
     named = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
-    loadouts = sorted(file.parent.name for file in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    loadouts = loadout_names()
     return named or (loadouts[0] if len(loadouts) == 1 else "")
 
 
@@ -354,37 +364,36 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
             for entry in layers for name, is_git in [layer_name(entry)]
         ),
         projects=tuple(
-            ProjectRef(name, LIFE / "projects" / name, is_git, entry.get("ref", ""))
+            ProjectRef(name, PROJECTS / name, is_git, entry.get("ref", ""))
             for entry in projects for name, is_git in [project_name(entry)]
         ),
         agents=agents,
     )
     missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
     nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per sync's Machine name section")]
-    checkouts = [finding for entry in (*loadout.layers, *loadout.projects)
-                 if entry.ref and entry.path.is_dir() for finding in checkout_findings(entry.path, entry.ref)]
+    pinned = [entry for entry in (*loadout.layers, *loadout.projects) if entry.ref and entry.path.is_dir()]
+    checkouts = [finding for findings in parallel(lambda entry: checkout_findings(entry.path, entry.ref), pinned) for finding in findings]
     return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing), *checkouts]
 
 
 def checkout_findings(path: Path, ref: str) -> list[Finding]:
     """A clone is at its entry's ref: HEAD at the tag's or SHA's commit, or on the branch."""
     if ref.startswith("refs/heads/"):
-        on = git(path, "symbolic-ref", "-q", "HEAD").stdout.strip()
-        return [] if on == ref else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
-    wanted = git(path, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").stdout.strip()
-    if not wanted:
-        return [fail(f"{tilde(path)} does not have {ref}", SYNC)]
-    head = git(path, "rev-parse", "HEAD").stdout.strip()
-    at = [] if head == wanted else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
-    return at + behind_latest(path, ref)
+        at_ref = git(path, "symbolic-ref", "-q", "HEAD").stdout.strip() == ref
+    else:
+        wanted = git(path, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").stdout.strip()
+        if not wanted:
+            return [fail(f"{tilde(path)} does not have {ref}", SYNC)]
+        at_ref = git(path, "rev-parse", "HEAD").stdout.strip() == wanted
+    return ([] if at_ref else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]) + behind_latest(path, ref)
 
 
 def behind_latest(path: Path, ref: str) -> list[Finding]:
     """A pin is kept by hand, so the check says when the remote has a newer version tag."""
     if not ref.startswith("refs/tags/"):
         return []
-    listed = git(path, "ls-remote", "--tags", "--refs", "--sort=-v:refname", "origin", "v*").stdout.split()
-    newest = next((name.removeprefix("refs/tags/") for name in listed if name.startswith("refs/tags/")), None)
+    lines = git(path, "ls-remote", "--tags", "--refs", "--sort=-v:refname", "origin", "v*").stdout.splitlines()
+    newest = next((line.partition("\t")[2].removeprefix("refs/tags/") for line in lines), None)
     pinned = ref.removeprefix("refs/tags/")
     if newest is None or newest == pinned or not pinned.startswith("v"):
         return []
@@ -407,14 +416,27 @@ def machine_name() -> str:
 
 
 def tackos_repos() -> list[Path]:
-    roots = [LAYERS, LIFE / "projects"]
+    roots = [LAYERS, PROJECTS]
     return sorted(child for root in roots if root.is_dir() for child in root.iterdir() if (child / ".git").exists())
 
 
-def parent_of(name: str) -> str | None:
+@cache
+def loadout_data(name: str) -> dict[str, Any]:
+    """A Loadout's frontmatter read leniently, for the machine-wide views (credentials, the Project pool) that must not
+    stop at a sibling Loadout the check reports elsewhere. A switch changes no Loadout file, so one read per run holds."""
     path = LOADOUTS / name / "loadout.md"
-    data = frontmatter(path)[0] if path.is_file() else None
-    parent = (data or {}).get("extends")
+    return (frontmatter(path)[0] if path.is_file() else None) or {}
+
+
+def listed(name: str, key: str) -> list[tuple[str, bool]]:
+    """The names a Loadout's own layers or projects list, and whether each is a git repo."""
+    entries = loadout_data(name).get(key)
+    named = layer_name if key == "layers" else project_name
+    return [found for entry in (entries if isinstance(entries, list) else []) if (found := named(long_form(entry)))]
+
+
+def parent_of(name: str) -> str | None:
+    parent = loadout_data(name).get("extends")
     return parent if isinstance(parent, str) else None
 
 
@@ -429,15 +451,12 @@ def credentials_file(name: str, seen: tuple[str, ...] = ()) -> str:
 
 def listed_repos(name: str) -> list[Path]:
     """The git repos a Loadout lists itself, not through its parent."""
-    data, _ = frontmatter(LOADOUTS / name / "loadout.md")
-    entries = [(LAYERS, layer_name(long_form(entry))) for entry in (data or {}).get("layers", []) or []] + \
-              [(LIFE / "projects", project_name(long_form(entry))) for entry in (data or {}).get("projects", []) or []]
-    return [root / found[0] for root, found in entries if found and found[1]]
+    return [root / found for root, key in ((LAYERS, "layers"), (PROJECTS, "projects")) for found, is_git in listed(name, key) if is_git]
 
 
 def repo_credential_files() -> dict[Path, dict[str, str]]:
     """For each pool repo, each Loadout that lists it and the credentials file that Loadout uses."""
-    names = sorted(path.parent.name for path in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    names = loadout_names()
     listing: dict[Path, dict[str, str]] = {}
     for name in names:
         for repo in listed_repos(name):
@@ -454,13 +473,13 @@ def helper_for(repo: Path, listing: dict[Path, dict[str, str]], active: set[str]
     """A repo several Loadouts list uses the Active Loadout's chain's file, else the first listing Loadout's, by name.
     Switching re-runs sync, so each Loadout's token is used, and proved, while it is active."""
     by = listing.get(repo, {})
-    chosen = next((name for name in sorted(by) if name in active), next(iter(sorted(by)), None))
-    return f"store --file {by[chosen]}" if chosen else None
+    ordered = sorted(by, key=lambda name: (name not in active, name))
+    return f"store --file {by[ordered[0]]}" if ordered else None
 
 
 def repo_credentials(repo: Path, listing: dict[Path, dict[str, str]], active: set[str]) -> list[Finding]:
     origin = git(repo, "config", "--get", "remote.origin.url").stdout.strip()
-    helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.split("\n")[:-1]
+    helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.splitlines()
     reachable = git(repo, "ls-remote", "origin", "HEAD").returncode == 0
     helper = helper_for(repo, listing, active)
     return [
@@ -476,7 +495,7 @@ def private_file(path: Path) -> list[Finding]:
 
 
 def credential_findings() -> list[Finding]:
-    names = sorted(path.parent.name for path in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    names = loadout_names()
     missing = [fail(f"{tilde(LOADOUTS / name / 'credentials')} is missing", TOKEN)
                for name in names if parent_of(name) is None and not (LOADOUTS / name / "credentials").is_file()]
     own = missing + [finding for file in sorted(LOADOUTS.glob("*/credentials")) for finding in private_file(file)]
@@ -627,16 +646,13 @@ def mcp_findings(loadout: Loadout) -> list[Finding]:
 
 def projects_any_loadout_lists() -> set[str]:
     """The Project pool is shared: a Project listed by any Loadout belongs, even when that Loadout is not active."""
-    files = sorted(LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
-    entries = [entry for file in files for data in [frontmatter(file)[0] or {}]
-               for entry in (data.get("projects") if isinstance(data.get("projects"), list) else [])]
-    return {named[0] for entry in entries if (named := project_name(long_form(entry)))}
+    return {found for name in loadout_names() for found, _ in listed(name, "projects")}
 
 
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
-    root = LIFE / "projects"
+    root = PROJECTS
     folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
-    listed = {ref.path for ref in loadout.projects} | {LIFE / "projects" / name for name in projects_any_loadout_lists()}
+    listed = {ref.path for ref in loadout.projects} | {PROJECTS / name for name in projects_any_loadout_lists()}
 
     def read(folder: Path) -> tuple[Project | None, list[Finding]]:
         file = folder / "project.md"
@@ -687,7 +703,7 @@ def assistant_text(record: dict[str, Any]) -> str:
 
 
 def local_day(timestamp: str) -> date:
-    return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone().date()
+    return instant(timestamp).astimezone().date()
 
 
 def session_records(path: Path) -> list[dict[str, Any]]:
@@ -1325,9 +1341,8 @@ def plan_report(loadout: Loadout, apply: bool) -> int:
     applying = apply and not collisions
     for act in acts if applying else []:
         act()
-    count = lambda n, noun: f"{n} {noun}{'' if n == 1 else 's'}"
-    head = count(counted, "change") if counted and (applying or not apply) else ("nothing" if apply else "nothing to do")
-    tail = "".join(f", {count(n, noun)}" for n, noun in ((collisions, "collision"), (conflicts, "conflict")) if n)
+    head = plural(counted, "change") if counted and (applying or not apply) else ("nothing" if apply else "nothing to do")
+    tail = "".join(f", {plural(n, noun)}" for n, noun in ((collisions, "collision"), (conflicts, "conflict")) if n)
     print(f"{'Applied' if apply else 'Plan'}: {head}{tail}")
     return 1 if collisions else 0
 
@@ -1384,7 +1399,7 @@ def loadout_report(days: int) -> int:
     since = datetime.now().astimezone().date() - timedelta(days=days - 1)
     transcripts = {path.stem: path for path in (HOME / ".claude" / "projects").glob("*/*.jsonl")}
     sessions: dict[str, str] = {}
-    for entry in sorted((LIFE / "projects").glob("*/activity/*/*.md")):
+    for entry in sorted((PROJECTS).glob("*/activity/*/*.md")):
         data = frontmatter(entry)[0] or {}
         day = data.get("date")
         if not isinstance(day, date) or day < since:
@@ -1405,26 +1420,29 @@ def loadout_report(days: int) -> int:
         share = round(100 * hours / all_hours) if all_hours else 0
         unknown = f"  ({missing} without a transcript)" if missing else ""
         print(f"{name:<{width}}  {count} {'session ' if count == 1 else 'sessions'}  {hours:.1f}h  {share}%{unknown}")
-    print(f"Report: {days} days, {len(sessions)} {'session' if len(sessions) == 1 else 'sessions'}, {all_hours:.1f}h")
+    print(f"Report: {days} days, {plural(len(sessions), 'session')}, {all_hours:.1f}h")
     return 0
+
+
+def reported_chain(name: str) -> tuple[list[LoadoutFile], bool]:
+    """A Loadout's chain, printing each problem as a Loadout line; the flag says whether it resolved."""
+    chain, problems = read_chain(name)
+    for finding in problems:
+        print(finding_line("Loadout", finding))
+    return chain, not problems
 
 
 def projects_of(name: str) -> int:
     """The Projects a Loadout's sessions may route to: its own and every ancestor's."""
-    chain, problems = read_chain(name)
-    for finding in problems:
-        print(finding_line("Loadout", finding))
+    chain, resolved = reported_chain(name)
     for entry in (entry for file in chain for entry in file.projects):
         print(project_name(entry)[0])
-    return 1 if problems else 0
+    return 0 if resolved else 1
 
 
 def switch(name: str) -> int:
     """Makes a Loadout active and logs the switch; sync then rewires the agents."""
-    _, problems = read_chain(name)
-    for finding in problems:
-        print(finding_line("Loadout", finding))
-    if problems:
+    if not reported_chain(name)[1]:
         print("Switched: nothing")
         return 1
     before = active_name() or "none"

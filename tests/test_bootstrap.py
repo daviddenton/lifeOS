@@ -1,9 +1,11 @@
 """bootstrap.sh run as a process: a sandboxed HOME, fake tools first on PATH, and local bare repos in place of GitHub."""
 import getpass
 import os
+import pty
 import select
 import stat
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -114,19 +116,32 @@ class Machine:
 
     def run_in_terminal(self, typed: str) -> str:
         """As curl | bash runs it: stdin is a pipe, stdout and stderr are a terminal, and the answers are typed there."""
-        pid, terminal = os.forkpty()
-        if pid == 0:
-            os.environ.update(self.env())
-            os.execvp("bash", ["bash", "-c", f'true | bash "{SCRIPT}"'])
+        terminal, device = pty.openpty()
+        # subprocess forks safely in a multi-threaded runner (pytest-xdist), where os.forkpty may deadlock;
+        # the wrapper makes the pty the child's controlling terminal, as forkpty did, then runs the script.
+        wrapper = ("import fcntl, os, sys, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); "
+                   "os.execvp('bash', ['bash', '-c', 'true | bash \"' + sys.argv[1] + '\"'])")
+        child = subprocess.Popen([sys.executable, "-c", wrapper, str(SCRIPT)], env=self.env(), start_new_session=True,
+                                 stdin=device, stdout=device, stderr=device)
+        os.close(device)
         os.write(terminal, typed.encode())
         output, deadline = b"", time.time() + 30
-        while time.time() < deadline and not os.waitpid(pid, os.WNOHANG)[0]:
+        while time.time() < deadline and child.poll() is None:
             if select.select([terminal], [], [], 0.2)[0]:
                 try:
                     output += os.read(terminal, 4096)
                 except OSError:
                     # Linux raises EIO on a pty whose child has closed it, where macOS reads end of file.
                     break
+        while select.select([terminal], [], [], 0.2)[0]:
+            try:
+                chunk = os.read(terminal, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output += chunk
+        os.close(terminal)
         return output.decode(errors="replace")
 
 

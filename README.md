@@ -29,8 +29,8 @@ The [GLOSSARY](GLOSSARY.md) defines every term. The [tour](https://tackos.dev/to
 
 ## Contributing
 
-- If you change `skills/tackOS-check/check.py`, update the check list in its `SKILL.md` to match, then run its tests: `uv run --with pytest --with pyyaml pytest skills/tackOS-check/tests`.
-- If you change `bootstrap.sh`, run its tests: `uv run --with pytest pytest tests`.
+- If you change `skills/tackOS-check/check.py`, update the check list in its `SKILL.md` to match, then run its tests: `uv run --with pytest --with pytest-xdist --with pyyaml pytest -n auto skills/tackOS-check/tests`.
+- If you change `bootstrap.sh`, run its tests: `uv run --with pytest --with pytest-xdist pytest -n auto tests`.
 - The [glossary page](https://tackos.dev/docs/reference/glossary/) and the licence page on tackos.dev load `GLOSSARY.md` and `LICENSE` when the site builds, so a change to either shows after the site's next build.
 - If you add, remove or rename a skill, or change what one does, update its page in the [skill references](https://tackos.dev/docs/skills/), and the landing page and tour on [tackos.dev](https://tackos.dev).
 

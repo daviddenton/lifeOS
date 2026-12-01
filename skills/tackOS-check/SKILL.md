@@ -26,7 +26,7 @@ Done when the report shows every failure and warning, or says `Check: ok`.
 
 ## Checks
 
-This list defines what `check.py` checks: change both together. After a change, run its tests: `uv run --with pytest --with pyyaml pytest ~/.tackOS/layers/tackOS/skills/tackOS-check/tests`. The target state is defined once, in the Wiring and Config sections of `../tackOS-sync/SKILL.md`.
+This list defines what `check.py` checks: change both together. After a change, run its tests: `uv run --with pytest --with pytest-xdist --with pyyaml pytest -n auto ~/.tackOS/layers/tackOS/skills/tackOS-check/tests`. The target state is defined once, in the Wiring and Config sections of `../tackOS-sync/SKILL.md`.
 
 ### Sources
 

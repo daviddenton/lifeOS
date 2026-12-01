@@ -25,4 +25,4 @@ jobs:
         run: |
           git config --global user.name "tackOS build"
           git config --global user.email "build@users.noreply.github.com"
-          uv run --with pytest --with pyyaml pytest -q skills/tackOS-check/tests tests
+          uv run --with pytest --with pytest-xdist --with pyyaml pytest -q -n auto skills/tackOS-check/tests tests

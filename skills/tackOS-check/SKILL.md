@@ -37,7 +37,7 @@ Every check runs, even after one fails. When the Loadout itself fails, skip the 
 - **External Skillsets:** every `skills-lock.json` under an `external/<skillset>/` folder anywhere in a layer (Ruleset folders included) has a folder in that skillset's `.agents/skills/` for every entry. Every entry has a `ref`, or its upstream publishes no tags (`git ls-remote --tags https://github.com/<source>` returns nothing).
 - **Skills:** every Personal Skill's `SKILL.md` opens with frontmatter that parses as strict YAML (quote a value that holds `: `), whose `name` equals its folder name and which has a `description`. Every **pointer** it holds exists, relative to its own folder: a relative Markdown link target, or a backticked `./…` or `../…` path ending in `.md`, outside code blocks. Other relative paths (code examples, the user's working files) are not pointers. Skill folder names are unique across all layers, counting Personal Skills and External Skills (installed folders, or lock entries where a set is not installed).
 - **MCP:** every entry in a layer's `config/mcp.json` has exactly one of `command` or `url`.
-- **Config:** every layer's agent fragments (each agent's Config section) parse as JSON. (MCP covers `config/mcp.json`.) A fragment still in its old place (`config/claude-settings.json`, `config/opencode.json`) is read, and warns with its new place as the fix.
+- **Config:** every layer's agent fragments (each agent's Config section) parse, as TOML when the name ends in `.toml` and as JSON otherwise. (MCP covers `config/mcp.json`.) A fragment still in its old place (`config/claude-settings.json`, `config/opencode.json`) is read, and warns with its new place as the fix.
 - **Projects:** every `projects/*/project.md` has `project` and at least one of `repos` or `dirs`. No repo (compared as `host/owner/name`) and no dir appears in two Projects. Every folder under `projects/` is listed in some Loadout, active or not, since the Project pool is shared.
 - **Freshness** (a warning, never a failure): after `git fetch`, warn for each git layer or git Project behind its remote; the fix is `/tackOS-recap` or `/tackOS-sync`.
 - **Retention** (a warning, never a failure): some agents delete their sessions (each agent's Sessions section says how long it keeps them; [Agents](../tackOS-sync/SKILL.md#agents)). For each such agent, find its top-level sessions last modified within 5 days of that age, or older. Split each into stretches at its claims and route each stretch as `../tackOS-harvest/SKILL.md` step 4 does. Warn for each stretch that routes to a Project with no Day Entry for the stretch's last day of activity.
@@ -46,9 +46,10 @@ Every check runs, even after one fails. When the Loadout itself fails, skip the 
 
 With `--sources`, only the unmanaged-name check runs, as `Collisions`: sync must stop before it overwrites such an entry.
 
-A gap that a sync run would close (a missing or stale managed link, a managed set not yet applied) after the layers changed shape is **stale**: report it as one warning, `Wiring: stale, run /tackOS-sync`, not as failures. Any other gap fails.
+A gap that a sync run would close (a missing or stale managed link, a written file out of date with the layers, a managed set not yet applied) after the layers changed shape is **stale**: report it as one warning, `Wiring: stale, run /tackOS-sync`, not as failures. Any other gap fails.
 
 - Every symlink the target state names exists, and each one resolves.
+- Every file a wired agent's Wiring section says sync writes whole holds what sync would write now; a different file at that path, without tackOS's first line, fails as unmanaged. Such a file for an agent no longer wired is gone.
 - No managed symlink (one pointing into `~/.tackOS/`) remains that the target state does not name.
 - No unmanaged entry in a wired agent's skills folder shares a name with a Loadout skill.
 - Each wired agent's Prerequisites hold (as sync step 1 checks them).
@@ -63,7 +64,7 @@ A gap that a sync run would close (a missing or stale managed link, a managed se
 
 ### Overview
 
-`--overview` prints the Loadout for `/tackOS-overview` and always exits 0: each layer in Loadout order with its source, `writable` or `read-only`, `rules` when it has an `AGENTS.md`, its Personal Skills and each External Skillset (`<skillset> (<upstream>, <tag or unpinned>): <skills in its lock>`), with each Ruleset's skills and sets grouped under `Ruleset <folder>`; then each Project with its repos, dirs and latest Day Entry. The output has ANSI colour when stdout is a terminal or `FORCE_COLOR` is set, and never when `NO_COLOR` is set. A Loadout that fails to load gives the full check report instead.
+`--overview` prints the Loadout for `/tackOS-overview` as two Markdown tables and always exits 0. The Layers table has one row per layer in Loadout order: its source, `writable` or `**read-only**`, `✓` when it has an `AGENTS.md`, its Personal Skills and each External Skillset (`<skillset> (<upstream>, <tag or **unpinned**>): <skills in its lock>`). Each Ruleset has its own row, `<layer> › <folder>`, under its layer. The Projects table has each Project's repos, dirs and latest Day Entry. A Loadout that fails to load gives the full check report instead.
 
 ### Private
 

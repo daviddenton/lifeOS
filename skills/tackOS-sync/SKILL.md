@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Build this machine's **Active Loadout**: fetch the OS Layers and Projects of every Loadout into `~/.tackOS/`, install their External Skillsets, and wire each agent the Active Loadout names ([Agents](#agents)) to the Active Loadout's layers. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
-You own exactly two things: the symlinks that point into `~/.tackOS/` from the folders each agent's Wiring section names, and the **managed entries** it writes into the config files each agent's Config section lists. Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
+You own exactly three things: the symlinks that point into `~/.tackOS/` from the folders each agent's Wiring section names, the files that a Wiring section says sync writes whole, and the **managed entries** it writes into the config files each agent's Config section lists. Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
 
 ## Steps
 
@@ -17,7 +17,7 @@ Check, never install:
 - Node at least 22.20 (`node --version`). Hint: `nvm install --lts && nvm alias default 'lts/*'`.
 - `git`, and a token in each root Loadout's `credentials` that reaches its chain's repos: `git -c credential.helper= -c credential.helper='<helper>' ls-remote <url> HEAD` per repo, with the helper that `check.py --helpers` prints for it. Hint: [Credentials](#credentials).
 - `uv`, which runs the `tackOS-check` script (and any `uvx` server in `config/mcp.json`). Hint: `brew install uv`.
-- Each agent the Loadout names (every agent, when it names none): the checks in its file's Prerequisites section ([Agents](#agents)).
+- Each agent the Loadout names (Claude Code and opencode, when a root names none): the checks in its file's Prerequisites section ([Agents](#agents)).
 
 Done when every check passes, or you have stopped and listed each failure with its hint.
 
@@ -102,7 +102,7 @@ layers:                  # order matters: later layers win config scalars
 projects:
   - url: https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
-agents: [claude, opencode]  # the agents sync wires; every agent when a root names none
+agents: [claude, opencode]  # the agents sync wires; claude and opencode when a root names none
 ---
 ```
 
@@ -162,9 +162,9 @@ Find skills with `**/skills/*/SKILL.md` and `**/external/*/.agents/skills/*/SKIL
 
 ### Wiring
 
-Wire only the agents in the Loadout's `agents` (every agent when absent). An agent dropped from the list loses its managed symlinks and managed config entries on the next run.
+Wire only the agents in the Loadout's `agents` (`claude` and `opencode` when a root names none, so that a newly supported agent is opt-in). An agent dropped from the list loses its managed symlinks and managed config entries on the next run.
 
-- Each wired agent gets every layer's rules, every skill found in every layer, and a way to run each user-invoked skill after `/`, as its file's Wiring section says.
+- Each wired agent gets every layer's rules, every skill found in every layer, and a way to run each user-invoked skill by name, as its file's Wiring section says.
 - Remove managed symlinks that are no longer in the target; leave every other entry alone.
 
 ### Config
@@ -182,7 +182,7 @@ Compute every change in memory, then write the output and its record once:
 3. **New:** for each managed leaf not yet recorded: if the output already holds the same value, record it as `found` and change nothing. If the path holds a different value, replace it and record that value as the prior. If absent, add it (append, for an array) and record `absent`.
 4. **Tidy:** remove an object or array that step 1 emptied, if the record lists it as `created`. Dropped leaves, including dropped conflicts, leave the record.
 
-A **conflict** (the owner changed or removed a leaf sync applied, or a path's shape does not fit, such as a scalar where the fragment needs an object) is never overwritten or re-added. The plan lists each one on every run until the owner settles it by editing the fragment or the output. Leaves sync does not own are never touched. Keys keep their order; an edited array element moves to the end, since it is dropped and added. Between layers, a later layer's value replaces an earlier one of a different shape. An empty `{}` or `[]` in a fragment has no effect. Write JSON with two-space indentation, in the file's existing key order. Write every path sync puts into a config or record under the home folder as `~/…`, so that `~/.tackOS/` stays free of absolute paths. Lasting tweaks belong in a fragment.
+A **conflict** (the owner changed or removed a leaf sync applied, or a path's shape does not fit, such as a scalar where the fragment needs an object) is never overwritten or re-added. The plan lists each one on every run until the owner settles it by editing the fragment or the output. Leaves sync does not own are never touched. Keys keep their order; an edited array element moves to the end, since it is dropped and added. Between layers, a later layer's value replaces an earlier one of a different shape. An empty `{}` or `[]` in a fragment has no effect. Write JSON with two-space indentation, in the file's existing key order. A `.toml` output or fragment is TOML, merged as the same data. Write every path sync puts into a config or record under the home folder as `~/…`, so that `~/.tackOS/` stays free of absolute paths. Lasting tweaks belong in a fragment.
 
 Each output belongs to its agent, so it is applied only when that agent is wired. Each agent's file lists its outputs, their managed sets and their records in its Config section.
 
@@ -198,11 +198,12 @@ Each agent tackOS can wire has one file in `agents/`, named in a Loadout's `agen
 |---|---|
 | `claude` | [Claude Code](agents/claude-code.md) |
 | `opencode` | [opencode](agents/opencode.md) |
+| `codex` | [Codex](agents/codex.md) |
 
 Every file has the same sections. Read each one when its branch comes up, for every agent it concerns:
 
 - **Prerequisites:** what sync step 1 and the check prove before wiring the agent.
-- **Wiring:** where its rules and skills go, and how it runs a user-invoked skill after `/`.
+- **Wiring:** where its rules and skills go, any file sync writes whole for it, and how the owner runs a user-invoked skill.
 - **Config:** its outputs, managed sets, records, and the part of each output that Drift reads.
 - **MCP servers:** the key that holds its servers, and its form of a local and a remote entry.
 - **Skills folder:** the folder Drift reads, and any entry the agent writes there itself.

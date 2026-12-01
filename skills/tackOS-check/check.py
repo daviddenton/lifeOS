@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6"]
+# dependencies = ["pyyaml>=6", "tomli-w>=1"]
 # ///
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tomllib
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -21,8 +22,9 @@ from datetime import date, datetime, timedelta, timezone
 from itertools import groupby
 from functools import cache, reduce
 from pathlib import Path
-from typing import NamedTuple, Any, Callable, Iterable, Mapping
+from typing import NamedTuple, Any, Callable, Iterable
 
+import tomli_w
 import yaml
 
 HOME = Path.home()
@@ -204,6 +206,20 @@ def lenient_frontmatter(path: Path) -> dict[str, Any]:
     return {key: value.strip().strip("\"'") for key, value in pairs}
 
 
+def read_toml(path: Path) -> tuple[Any, str]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8")), ""
+    except FileNotFoundError:
+        return MISSING, ""
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+        return MISSING, f"{tilde(path)} does not parse ({error})"
+
+
+def read_document(path: Path) -> tuple[Any, str]:
+    """A config file or fragment, in the format its extension names."""
+    return read_toml(path) if path.suffix == ".toml" else read_json(path)
+
+
 def read_json(path: Path) -> tuple[Any, str]:
     try:
         return json.loads(path.read_text(encoding="utf-8")), ""
@@ -313,7 +329,7 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
     parent = data.get("extends")
     is_root = parent is None
     layers, projects = data.get("layers", None if is_root else []), data.get("projects", [])
-    agents = data.get("agents", list(AGENT_NAMES) if is_root else [])
+    agents = data.get("agents", list(DEFAULT_AGENTS) if is_root else [])
     edit = "fix the file"
     bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
     layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
@@ -336,7 +352,7 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
         *(problem for kind, entries in ((LAYER, layers), (PROJECT, projects)) if isinstance(entries, list)
           for entry in entries if isinstance(entry, dict) for problem in ref_problems(kind, entry)),
         *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENT_NAMES)
-          else [(f"agents may name only {' and '.join(AGENT_NAMES)}", edit)]),
+          else [(f"agents may name only {', '.join(AGENT_NAMES[:-1])} and {AGENT_NAMES[-1]}", edit)]),
     ]
     found = [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
     return LoadoutFile(name, shown, parent if isinstance(parent, str) else None,
@@ -697,15 +713,20 @@ def local_day(timestamp: str) -> date:
     return instant(timestamp).astimezone().date()
 
 
-def session_records(path: Path) -> list[dict[str, Any]]:
+def jsonl_records(path: Path) -> list[dict[str, Any]]:
+    """Each line of a transcript that parses to an object; a torn last line is skipped."""
     def parse(line: str) -> Any:
         try:
             return json.loads(line)
         except json.JSONDecodeError:
             return None
     with path.open(encoding="utf-8", errors="replace") as lines:
-        records = [parse(line) for line in lines]
-    return [r for r in records if isinstance(r, dict) and r.get("type") in ("user", "assistant") and r.get("timestamp")]
+        return [record for record in map(parse, lines) if isinstance(record, dict)]
+
+
+def session_records(path: Path) -> list[dict[str, Any]]:
+    """A Claude transcript's messages."""
+    return [r for r in jsonl_records(path) if r.get("type") in ("user", "assistant") and r.get("timestamp")]
 
 
 def prompted(record: dict[str, Any]) -> bool:
@@ -819,6 +840,33 @@ def link_changes(targets: dict[Path, Path]) -> list[Change]:
     return [change for change in (wanted(link, target) for link, target in targets.items()) if change] + removed
 
 
+def file_changes(wanted: dict[Path, str | None]) -> list[Change]:
+    """Files sync writes whole, such as a rules file for an agent that reads only one. None means the file should go."""
+    def ours(path: Path) -> bool:
+        return path.is_file() and path.read_text(encoding="utf-8", errors="replace").startswith(GENERATED)
+
+    def write(path: Path, text: str) -> Callable[[], None]:
+        def act() -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return act
+
+    def change(path: Path, text: str | None) -> Change | None:
+        shown = tilde(path)
+        if text is None:
+            return Change(f"file  remove {shown}", (5, shown), path.unlink, stale(f"{shown} is no longer in the Loadout")) if ours(path) else None
+        if not path.exists():
+            return Change(f"file  write {shown}", (5, shown), write(path, text), stale(f"missing {shown}"))
+        if not ours(path):
+            return Change(f"collision  {shown} is not written by tackOS · fix: move it aside, then plan again", (9, shown), None,
+                          fail(f"{shown} is not written by tackOS", f"move it aside, then run {SYNC}"), collision=True)
+        if path.read_text(encoding="utf-8") != text:
+            return Change(f"file  rewrite {shown}", (5, shown), write(path, text), stale(f"{shown} is out of date with the layers"))
+        return None
+
+    return [found for found in (change(path, text) for path, text in wanted.items()) if found]
+
+
 def link_findings(targets: dict[Path, Path]) -> list[Finding]:
     return [change.gap for change in link_changes(targets)]
 
@@ -859,7 +907,7 @@ def show(path: tuple[str, ...]) -> str:
 
 def fragments(loadout: Loadout, *paths: str) -> tuple[list[Any], list[Finding]]:
     """Each layer's fragments at these paths, in Loadout order, and a failure for each that does not parse."""
-    loaded = [read_json(layer.path / path) for layer in loadout.layers for path in paths]
+    loaded = [read_document(layer.path / path) for layer in loadout.layers for path in paths if path]
     return [data for data, _ in loaded if data is not MISSING], [fail(error, "fix the file") for _, error in loaded if error]
 
 
@@ -906,12 +954,13 @@ class Agent:
     link_folders: tuple[Path, ...]
     links: Callable[[Wiring], dict[Path, Path]]
     fragment: str
-    old_fragment: str
+    old_fragment: str | None
     configs: Callable[[Wiring], list[ConfigTarget]]
     session_times: Callable[[str], list[datetime]]
     prerequisites: Callable[[], list[Finding]] = lambda: []
     expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
     own_skills: frozenset[str] = frozenset()
+    files: Callable[[Wiring], dict[Path, str | None]] = lambda wiring: {}
 
 
 CLAUDE = HOME / ".claude"
@@ -1027,18 +1076,76 @@ def opencode_times(session: str) -> list[datetime]:
     return [datetime.fromtimestamp(ms / 1000, timezone.utc) for ms in created if isinstance(ms, (int, float))]
 
 
+CODEX = HOME / ".codex"
+CODEX_FRAGMENT = "agents/codex/config.toml"
+# Not ~/.agents/skills, which opencode reads too, so a machine with both would list every skill twice.
+CODEX_SKILLS = CODEX / "skills"
+GENERATED = "<!-- Written by tackOS sync from your layers' AGENTS.md files. Edit the layers, not this file. -->"
+
+
+def codex_links(wiring: Wiring) -> dict[Path, Path]:
+    return {CODEX_SKILLS / skill.name: skill.path for skill in wiring.skills}
+
+
+def codex_rules(wiring: Wiring) -> dict[Path, str | None]:
+    """Codex reads one global rules file, so sync writes the layers' rules into it, in Loadout order."""
+    layers = ruled_layers(wiring.loadout)
+    sections = [f"<!-- tackOS: from {tilde(layer.path / 'AGENTS.md')} -->\n{(layer.path / 'AGENTS.md').read_text(encoding='utf-8').rstrip()}\n"
+                for layer in layers]
+    return {CODEX / "AGENTS.md": "\n".join([GENERATED + "\n", *sections]) if layers else None}
+
+
+def codex_server(entry: dict[str, Any]) -> dict[str, Any]:
+    if "command" in entry:
+        return {key: entry[key] for key in ("command", "args", "env") if key in entry}
+    return {"url": entry["url"], **({"http_headers": entry["headers"]} if "headers" in entry else {})}
+
+
+def codex_owned(document: Any) -> Any:
+    """Codex records each folder's trust in its config, so that part is the agent's own, never drift."""
+    return {key: value for key, value in document.items() if key != "projects"}
+
+
+def codex_configs(wiring: Wiring) -> list[ConfigTarget]:
+    generated = {"mcp_servers": {name: codex_server(entry) for name, entry in wiring.servers.items()}}
+    return [ConfigTarget(CODEX / "config.toml", LIFE / "applied" / "codex-config.json",
+                         merge(reduce(merge, fragments(wiring.loadout, CODEX_FRAGMENT)[0], {}), generated), codex_owned)]
+
+
+def codex_prerequisites() -> list[Finding]:
+    override = CODEX / "AGENTS.override.md"
+    hides = override.is_file() and override.read_text(encoding="utf-8", errors="replace").strip()
+    return [fail(f"{tilde(override)} hides the layers' rules", "move it aside")] if hides else []
+
+
+def codex_times(session: str) -> list[datetime]:
+    """Each record's time in the session's rollout file, which Codex names after the session."""
+    found = sorted((CODEX / "sessions").glob(f"*/*/*/rollout-*-{session}.jsonl"))
+    return [instant(record["timestamp"]) for path in found for record in jsonl_records(path) if record.get("timestamp")]
+
+
 AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
           fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
           own_skills=frozenset({"synced"})),
     Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills", OPENCODE / "plugins"), links=opencode_links,
           fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
+    Agent("codex", skills=CODEX_SKILLS, link_folders=(CODEX_SKILLS,), links=codex_links, fragment=CODEX_FRAGMENT, old_fragment=None,
+          configs=codex_configs, session_times=codex_times, prerequisites=codex_prerequisites, files=codex_rules),
 )
 AGENT_NAMES = tuple(agent.name for agent in AGENTS)
+# A root Loadout with no agents line keeps the agents tackOS wired before it knew more, so a new agent is opt-in.
+DEFAULT_AGENTS = ("claude", "opencode")
 
 
 def wired(loadout: Loadout) -> list[Agent]:
     return [agent for agent in AGENTS if agent.name in loadout.agents]
+
+
+def file_targets(wiring: Wiring) -> dict[Path, str | None]:
+    """An agent dropped from the Loadout keeps its files' paths with nothing wanted, so sync removes what it wrote."""
+    wired_agents = wired(wiring.loadout)
+    return {path: text if agent in wired_agents else None for agent in AGENTS for path, text in agent.files(wiring).items()}
 
 
 def link_targets(wiring: Wiring) -> dict[Path, Path]:
@@ -1053,7 +1160,7 @@ def fragment_findings(loadout: Loadout) -> list[Finding]:
     """Each agent fragment that does not parse, and each one still in the old config/ folder, which is read until the owner moves it."""
     unparsed = [finding for agent in AGENTS for finding in fragments(loadout, agent.old_fragment, agent.fragment)[1]]
     old = [warn(f"{tilde(layer.path / agent.old_fragment)} is in the old place", f"move it to {agent.fragment}")
-           for agent in AGENTS for layer in loadout.layers if (layer.path / agent.old_fragment).is_file()]
+           for agent in AGENTS if agent.old_fragment for layer in loadout.layers if (layer.path / agent.old_fragment).is_file()]
     return [*unparsed, *old]
 
 
@@ -1112,7 +1219,7 @@ def unrecorded(value: Any, recorded: list[tuple[tuple[str, ...], Any]], path: tu
 
 
 def config_drift(target: ConfigTarget) -> list[str]:
-    document, _ = read_json(target.output)
+    document, _ = read_document(target.output)
     if not isinstance(document, dict):
         return []
     return [f"{tilde(target.output)}: {show(path)} {json.dumps(value)}"
@@ -1269,6 +1376,14 @@ def put(node: Any, path: tuple[str, ...], value: Any) -> Any:
     return {**base, head: put({} if child is MISSING else child, rest, value)}
 
 
+def write_document(path: Path, value: Any) -> None:
+    """A config file, in the format its extension names. TOML comes back without the owner's comments."""
+    if path.suffix != ".toml":
+        return write_json(path, value)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(tomli_w.dumps(value), encoding="utf-8")
+
+
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
@@ -1397,7 +1512,7 @@ def merge_plan(document: Any, record: dict[str, Any], wanted: dict[str, Any]) ->
 
 
 def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], None]]]:
-    document, output_error = read_json(target.output)
+    document, output_error = read_document(target.output)
     record, record_error = read_json(target.record)
     broken = [error for error in (output_error, record_error) if error]
     if broken:
@@ -1416,13 +1531,13 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
     changes = [Change(f"config  {output}: {step.line}", (3, f"{output}\0{index:06d}"), None, stale(f"{output}: {step.gap}"))
                for index, step in enumerate(merged.steps)]
     conflicts = [conflict(index, leaf) for index, leaf in enumerate(merged.conflicts)]
-    writes = [lambda: write_json(target.output, merged.document), lambda: write_json(target.record, merged.record)]
+    writes = [lambda: write_document(target.output, merged.document), lambda: write_json(target.record, merged.record)]
     return [*changes, *conflicts], writes if merged.steps else []
 
 
 def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
     wiring = wiring_of(loadout, find_skills(loadout, find_skillsets(loadout)))
-    links = link_changes(link_targets(wiring))
+    links = [*link_changes(link_targets(wiring)), *file_changes(file_targets(wiring))]
     configs = [config_plan(target) for target in config_targets(wiring)]
     changes = [*links, *(change for found, _ in configs for change in found)]
     acts = [*(change.act for change in links if change.act), *(act for _, writes in configs for act in writes)]
@@ -1591,7 +1706,7 @@ def main(argv: list[str]) -> int:
     skills = find_skills(loadout, skillsets)
     projects, project_problems = read_projects(loadout)
     wiring = wiring_of(loadout, skills)
-    links = link_findings(link_targets(wiring))
+    links = link_findings(link_targets(wiring)) + [change.gap for change in file_changes(file_targets(wiring))]
     checks = (
         [("Collisions", [finding for finding in links if finding.level == "fail"])]
         if sources_only

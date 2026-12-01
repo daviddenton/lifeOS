@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
+import tomllib
 from abc import ABC, abstractmethod
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +23,7 @@ class Driver(ABC):
     name: str
     skills: str
     fragment: str
-    old_fragment: str
+    old_fragment: str | None
 
     @abstractmethod
     def rules(self, machine: Machine) -> set[Path]:
@@ -46,6 +48,9 @@ class Driver(ABC):
     @abstractmethod
     def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
         """A session with a message at each minute after start."""
+
+    def write_fragment(self, machine: Machine, layer: str, fragment: str, value: dict[str, Any]) -> None:
+        machine.write_json(f".tackOS/layers/{layer}/{fragment}", value)
 
     def skill_links(self, machine: Machine) -> dict[str, Path]:
         folder = machine.home / self.skills
@@ -126,7 +131,52 @@ class Opencode(Driver):
                 for seq, minute in enumerate(minutes)])
 
 
-DRIVERS: list[Driver] = [Claude(), Opencode()]
+class Codex(Driver):
+    name = "codex"
+    skills = ".codex/skills"
+    fragment = "agents/codex/config.toml"
+    old_fragment = None
+    config = ".codex/config.toml"
+
+    def toml(self, machine: Machine) -> dict[str, Any]:
+        path = machine.home / self.config
+        return tomllib.loads(path.read_text()) if path.is_file() else {}
+
+    def rules(self, machine: Machine) -> set[Path]:
+        path = machine.home / ".codex" / "AGENTS.md"
+        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.M) if path.is_file() else []
+        return {Path(source.replace("~", str(machine.home), 1)) for source in sources}
+
+    def slash(self, machine: Machine) -> set[str]:
+        return set(self.skill_links(machine))
+
+    def server(self, machine: Machine, name: str) -> Server | None:
+        entry = self.toml(machine).get("mcp_servers", {}).get(name)
+        if entry is None:
+            return None
+        return {("headers" if key == "http_headers" else key): value for key, value in entry.items()}
+
+    def setting(self, machine: Machine, key: str) -> Any:
+        return self.toml(machine).get(key)
+
+    def write_fragment(self, machine: Machine, layer: str, fragment: str, value: dict[str, Any]) -> None:
+        machine.write(f".tackOS/layers/{layer}/{fragment}", "".join(f"{key} = {json.dumps(item)}\n" for key, item in value.items()))
+
+    def add_owner_setting(self, machine: Machine) -> str:
+        path = machine.home / self.config
+        path.write_text('model = "gpt-5"\n' + path.read_text())
+        return 'drift  ~/.codex/config.toml: model "gpt-5"'
+
+    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
+        folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = lambda minute: (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        meta = {"timestamp": stamp(minutes[0]), "type": "session_meta", "payload": {"id": session, "session_id": session, "cwd": str(machine.home)}}
+        turns = [{"timestamp": stamp(minute), "type": "event_msg", "payload": {"type": "user_message"}} for minute in minutes]
+        (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in [meta, *turns]))
+
+
+DRIVERS: list[Driver] = [Claude(), Opencode(), Codex()]
 
 
 def name_agents(machine: Machine, *names: str) -> None:
@@ -194,7 +244,7 @@ def add_servers(machine: Machine) -> None:
 
 
 def test_a_setting_in_a_layers_agent_fragment_reaches_the_agent(wired: Machine, agent: Driver) -> None:
-    wired.write_json(f".tackOS/layers/work/{agent.fragment}", {"tackosProbe": "on"})
+    agent.write_fragment(wired, "work", agent.fragment, {"tackosProbe": "on"})
 
     assert wired.run("--apply")[0] == 0
 
@@ -202,7 +252,9 @@ def test_a_setting_in_a_layers_agent_fragment_reaches_the_agent(wired: Machine, 
 
 
 def test_a_fragment_in_the_old_config_folder_still_applies_and_warns(wired: Machine, agent: Driver) -> None:
-    wired.write_json(f".tackOS/layers/work/{agent.old_fragment}", {"tackosProbe": "old"})
+    if agent.old_fragment is None:
+        pytest.skip(f"{agent.name} came after the config/ folder")
+    agent.write_fragment(wired, "work", agent.old_fragment, {"tackosProbe": "old"})
 
     assert wired.run("--apply")[0] == 0
     code, lines = wired.run()
@@ -252,3 +304,60 @@ def test_the_report_counts_the_agents_sessions(wired: Machine, agent: Driver) ->
                 f"---\ntitle: x\ndate: {start.date()}\nsessions: [{agent.name}:s1]\n---\n")
 
     assert wired.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
+
+
+# Codex reads one global rules file, so sync writes it whole; these are the promises that file brings with it.
+
+@pytest.fixture
+def codex(machine: Machine) -> Machine:
+    name_agents(machine, "codex")
+    assert machine.run("--apply")[0] == 0
+    return machine
+
+
+def test_codex_has_its_rules_in_loadout_order_under_a_header(codex: Machine) -> None:
+    text = (codex.home / ".codex" / "AGENTS.md").read_text()
+
+    assert text.splitlines()[0].startswith("<!-- Written by tackOS sync")
+    assert text.index("layers/tackOS/AGENTS.md") < text.index("layers/work/AGENTS.md")
+    assert (codex.life / "layers" / "work" / "AGENTS.md").read_text() in text
+
+
+def test_a_layer_edit_makes_codexs_rules_stale_until_sync(codex: Machine) -> None:
+    rules = codex.life / "layers" / "work" / "AGENTS.md"
+    rules.write_text(rules.read_text() + "\nA new rule.\n")
+
+    assert "warn  Wiring: stale, run /tackOS-sync (1 gap: ~/.codex/AGENTS.md is out of date with the layers)" in codex.run()[1]
+    assert codex.run("--apply")[0] == 0
+    assert "A new rule." in (codex.home / ".codex" / "AGENTS.md").read_text()
+
+
+def test_a_codex_rules_file_the_owner_wrote_is_a_collision(machine: Machine) -> None:
+    machine.write(".codex/AGENTS.md", "My own rules.\n")
+    name_agents(machine, "codex")
+
+    code, lines = machine.run("--apply")
+
+    assert code == 1
+    assert "collision  ~/.codex/AGENTS.md is not written by tackOS · fix: move it aside, then plan again" in lines
+    assert (machine.home / ".codex" / "AGENTS.md").read_text() == "My own rules.\n"
+
+
+def test_codexs_override_file_fails_the_check_because_it_hides_the_layers(codex: Machine) -> None:
+    codex.write(".codex/AGENTS.override.md", "Override.\n")
+
+    code, lines = codex.run()
+
+    assert code == 1
+    assert "FAIL  Wiring: ~/.codex/AGENTS.override.md hides the layers' rules · fix: move it aside" in lines
+
+
+def test_codexs_own_keys_survive_sync_and_are_not_drift(codex: Machine) -> None:
+    path = codex.home / ".codex" / "config.toml"
+    path.write_text('[projects."/work/repo"]\ntrust_level = "trusted"\n\n' + path.read_text())
+    codex.write(".codex/skills/.system/review/SKILL.md", "---\nname: review\ndescription: x\n---\n")
+
+    assert codex.run("--apply")[0] == 0
+
+    assert tomllib.loads(path.read_text())["projects"] == {"/work/repo": {"trust_level": "trusted"}}
+    assert codex.run("--drift") == (0, ["Drift: none"])

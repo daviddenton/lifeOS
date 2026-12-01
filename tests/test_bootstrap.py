@@ -53,7 +53,7 @@ class Machine:
 
     @property
     def credentials(self) -> Path:
-        return self.tackOS / "credentials"
+        return self.tackOS / "loadouts/default/credentials"
 
     def loadout(self) -> str:
         return (self.tackOS / "loadouts/default/loadout.md").read_text()
@@ -145,7 +145,7 @@ def test_a_blank_machine_ends_in_claude_running_sync_from_the_tackOS_clone(machi
     assert stat.S_IMODE(machine.credentials.stat().st_mode) == 0o600
     assert (machine.clone / "README.md").read_text() == "tackOS\n"
     assert origin(machine) == DEFAULT_TACKOS
-    assert helpers(machine) == ["", "store --file ~/.tackOS/credentials"]
+    assert helpers(machine) == ["", "store --file ~/.tackOS/loadouts/default/credentials"]
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"]
 
 
@@ -180,7 +180,7 @@ def test_a_second_run_keeps_the_token_and_the_clone_and_asks_for_nothing(machine
     assert result.returncode == 0, result.stderr
     assert machine.credentials.read_text() == "https://tackOS:secret@github.com\n"
     assert (machine.clone / "local-note").read_text() == "kept\n"
-    assert helpers(machine) == ["", "store --file ~/.tackOS/credentials"]
+    assert helpers(machine) == ["", "store --file ~/.tackOS/loadouts/default/credentials"]
     assert machine.log("claude") == [f"{machine.clone} /tackOS-sync"] * 2
 
 
@@ -324,21 +324,6 @@ def test_a_first_run_makes_default_the_active_loadout_and_logs_it(machine: Machi
     assert len(log) == 1 and log[0].endswith(" default")
 
 
-def test_a_machine_from_before_loadouts_is_rerun_without_questions(machine: Machine) -> None:
-    machine.publish(FORK, "fork\n")
-    machine.logging_fake("opencode")
-    machine.tackOS.mkdir()
-    (machine.tackOS / "loadout.md").write_text(f"---\nauthor: ann\nlayers:\n  - url: {FORK}\nprojects: []\nagents: [opencode]\n---\n")
-    machine.credentials.write_text("https://tackOS:secret@github.com\n")
-
-    result = machine.run()
-
-    assert result.returncode == 0, result.stderr
-    assert origin(machine) == FORK
-    assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"]
-    assert not (machine.tackOS / "loadouts").exists()
-
-
 def test_a_rerun_reads_a_default_loadout_whose_lists_are_not_indented(machine: Machine) -> None:
     machine.publish(FORK, "fork\n")
     default = machine.tackOS / "loadouts/default/loadout.md"
@@ -361,6 +346,7 @@ def test_the_first_loadout_takes_the_name_given_and_a_rerun_reads_it(machine: Ma
     assert (machine.tackOS / "loadouts/switches.log").read_text().endswith(" dev\n")
     assert f"layers:\n  - url: {FORK}\n" in (machine.tackOS / "loadouts/dev/loadout.md").read_text()
     assert not (machine.tackOS / "loadouts/default").exists()
+    assert (machine.tackOS / "loadouts/dev/credentials").read_text() == "https://tackOS:secret@github.com\n"
 
     result = machine.run()
 

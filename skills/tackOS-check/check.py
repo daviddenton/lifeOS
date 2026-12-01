@@ -26,7 +26,6 @@ HOME = Path.home()
 LIFE = HOME / ".tackOS"
 LAYERS = LIFE / "layers"
 LOADOUTS = LIFE / "loadouts"
-HELPER = ["", "store --file ~/.tackOS/credentials"]
 AGENTS = ("claude", "opencode")
 SYNC = "/tackOS-sync"
 TOKEN = "the token, per sync's Credentials section"
@@ -353,24 +352,83 @@ def tackos_repos() -> list[Path]:
     return sorted(child for root in roots if root.is_dir() for child in root.iterdir() if (child / ".git").exists())
 
 
-def repo_credentials(repo: Path) -> list[Finding]:
+def parent_of(name: str) -> str | None:
+    path = LOADOUTS / name / "loadout.md"
+    data = frontmatter(path)[0] if path.is_file() else None
+    parent = (data or {}).get("extends")
+    return parent if isinstance(parent, str) else None
+
+
+def credentials_file(name: str, seen: tuple[str, ...] = ()) -> str:
+    """A Loadout's own credentials, else its parent's. A root Loadout always has its own."""
+    own = LOADOUTS / name / "credentials"
+    parent = parent_of(name)
+    if own.is_file() or parent is None or parent in seen:
+        return tilde(own)
+    return credentials_file(parent, (*seen, name))
+
+
+def listed_repos(name: str) -> list[Path]:
+    """The git repos a Loadout lists itself, not through its parent."""
+    data, _ = frontmatter(LOADOUTS / name / "loadout.md")
+    entries = [(LAYERS, layer_name(long_form(entry))) for entry in (data or {}).get("layers", []) or []] + \
+              [(LIFE / "projects", project_name(long_form(entry))) for entry in (data or {}).get("projects", []) or []]
+    return [root / found[0] for root, found in entries if found and found[1]]
+
+
+def repo_credential_files() -> dict[Path, dict[str, str]]:
+    """For each pool repo, each Loadout that lists it and the credentials file that Loadout uses."""
+    names = sorted(path.parent.name for path in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    listing: dict[Path, dict[str, str]] = {}
+    for name in names:
+        for repo in listed_repos(name):
+            listing.setdefault(repo, {})[name] = credentials_file(name)
+    return listing
+
+
+def helper_for(repo: Path, listing: dict[Path, dict[str, str]]) -> str | None:
+    """The one helper a repo takes, or None when no Loadout lists it or two disagree."""
+    files = sorted(set(listing.get(repo, {}).values()))
+    return f"store --file {files[0]}" if len(files) == 1 else None
+
+
+def repo_credentials(repo: Path, listing: dict[Path, dict[str, str]]) -> list[Finding]:
     origin = git(repo, "config", "--get", "remote.origin.url").stdout.strip()
     helpers = git(repo, "config", "--local", "--get-all", "credential.helper").stdout.split("\n")[:-1]
     reachable = git(repo, "ls-remote", "origin", "HEAD").returncode == 0
+    by = listing.get(repo, {})
+    clash = len(set(by.values())) > 1
+    helper = helper_for(repo, listing)
     return [
         *([] if origin.startswith("https://") else [fail(f"{tilde(repo)}: origin is not https ({origin or 'none'})", SYNC)]),
-        *([] if helpers == HELPER else [fail(f"{tilde(repo)}: credential helper is not set", SYNC)]),
+        *([fail(f"{tilde(repo)} is listed by Loadouts {' and '.join(sorted(by))}, which have different credentials",
+                "list it in one Loadout, or in a parent they share")] if clash else []),
+        *([] if helper is None or helpers == ["", helper] else [fail(f"{tilde(repo)}: credential helper is not set", SYNC)]),
         *([] if reachable else [fail(f"{tilde(repo)}: cannot reach origin", TOKEN)]),
     ]
 
 
-def credential_findings() -> list[Finding]:
-    path = LIFE / "credentials"
-    if not path.is_file():
-        return [fail("~/.tackOS/credentials is missing", TOKEN)]
+def private_file(path: Path) -> list[Finding]:
     mode = path.stat().st_mode & 0o777
-    own = [] if mode == 0o600 else [fail(f"~/.tackOS/credentials has mode {mode:o}", "chmod 600 ~/.tackOS/credentials")]
-    return own + [finding for findings in parallel(repo_credentials, tackos_repos()) for finding in findings]
+    return [] if mode == 0o600 else [fail(f"{tilde(path)} has mode {mode:o}", f"chmod 600 {tilde(path)}")]
+
+
+def credential_findings() -> list[Finding]:
+    names = sorted(path.parent.name for path in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    missing = [fail(f"{tilde(LOADOUTS / name / 'credentials')} is missing", TOKEN)
+               for name in names if parent_of(name) is None and not (LOADOUTS / name / "credentials").is_file()]
+    own = missing + [finding for file in sorted(LOADOUTS.glob("*/credentials")) for finding in private_file(file)]
+    listing = repo_credential_files()
+    return own + [finding for findings in parallel(lambda repo: repo_credentials(repo, listing), tackos_repos()) for finding in findings]
+
+
+def helpers() -> int:
+    """Each pool repo and the helper sync sets on it: the credentials of the Loadout that lists it."""
+    listing = repo_credential_files()
+    for repo, helper in ((repo, helper_for(repo, listing)) for repo in tackos_repos()):
+        if helper:
+            print(f"{tilde(repo)} {helper}")
+    return 0
 
 
 def walk_dirs(root: Path) -> Iterable[Path]:
@@ -1202,69 +1260,9 @@ def plan_report(loadout: Loadout, apply: bool) -> int:
     return 1 if collisions else 0
 
 
-class LoadoutDumper(yaml.SafeDumper):
-    """Writes a list of names inline (agents: [claude]), as bootstrap reads it, and lists of entries as blocks."""
-
-
-LoadoutDumper.add_representer(list, lambda dumper, items: dumper.represent_sequence(
-    "tag:yaml.org,2002:seq", items, flow_style=all(isinstance(item, str) for item in items)))
-
-
-def write_front(path: Path, data: dict[str, Any], body: str = "") -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"---\n{yaml.dump(data, Dumper=LoadoutDumper, sort_keys=False)}---\n{body}", encoding="utf-8")
-
-
 def switch_line(name: str) -> str:
     """One line of switches.log: Harvest finds a session's Loadout from the last switch before it started."""
     return f"{datetime.now().astimezone().isoformat(timespec='seconds')} {name}\n"
-
-
-def migrate() -> int:
-    """Moves a pre-Loadouts ~/.tackOS/loadout.md into Loadout default and ~/.tackOS/author, and an earlier ~/.tackOS/machine.md into each root Loadout."""
-    old = LIFE / "loadout.md"
-    if old.is_file() and not (LOADOUTS / "default" / "loadout.md").exists():
-        return migrate_loadout_file(old)
-    machine = LIFE / "machine.md"
-    if machine.is_file():
-        return migrate_machine_file(machine)
-    print("Migrated: nothing to do")
-    return 0
-
-
-def migrate_loadout_file(old: Path) -> int:
-    data, error = frontmatter(old)
-    if data is None:
-        print(f"FAIL  {tilde(old)}: {error}")
-        return 1
-    text = old.read_text(encoding="utf-8")
-    kept = {key: value for key, value in data.items() if key not in ("author", "layers")}
-    layers = [long_form(entry) for entry in data.get("layers", [])]
-    write_front(LOADOUTS / "default" / "loadout.md", {"layers": layers, **kept}, text[FRONT.match(text).end():])
-    (LIFE / "author").write_text(f"{data.get('author', '')}\n", encoding="utf-8")
-    (LOADOUTS / "active").write_text("default\n", encoding="utf-8")
-    (LOADOUTS / "switches.log").write_text(switch_line("default"), encoding="utf-8")
-    old.unlink()
-    print(f"Migrated: {tilde(old)} is now Loadout default")
-    return 0
-
-
-def migrate_machine_file(machine: Path) -> int:
-    """Each Loadout lists its own Machine and Local Layers, so a root Loadout takes them last."""
-    data, error = frontmatter(machine)
-    if data is None:
-        print(f"FAIL  {tilde(machine)}: {error}")
-        return 1
-    added = [long_form(entry) for entry in data.get("layers", [])]
-    roots = sorted(path for path in LOADOUTS.glob("*/loadout.md") if "extends" not in (frontmatter(path)[0] or {}))
-    for path in roots:
-        own, _ = frontmatter(path)
-        text = path.read_text(encoding="utf-8")
-        listed = [long_form(entry) for entry in own.get("layers", [])]
-        write_front(path, {**own, "layers": [*listed, *(entry for entry in added if entry not in listed)]}, text[FRONT.match(text).end():])
-    machine.unlink()
-    print(f"Migrated: {tilde(machine)} is now in Loadout {', '.join(path.parent.name for path in roots)}")
-    return 0
 
 
 def instant(text: str) -> datetime:
@@ -1334,10 +1332,10 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if "--migrate" in argv:
-        return migrate()
     if "--loadout-at" in argv:
         return loadout_at(argv[argv.index("--loadout-at") + 1])
+    if "--helpers" in argv:
+        return helpers()
     if "--projects-of" in argv:
         return projects_of(argv[argv.index("--projects-of") + 1])
     if "--switch" in argv:

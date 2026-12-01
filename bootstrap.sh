@@ -6,11 +6,7 @@ set -euo pipefail
 
 ROOT="$HOME/.tackOS"
 CLONE="$ROOT/layers/tackOS"
-CREDENTIALS="$ROOT/credentials"
 LOADOUTS="$ROOT/loadouts"
-# A machine from before Loadouts keeps its single file until sync migrates it.
-OLD_LOADOUT="$ROOT/loadout.md"
-HELPER='store --file ~/.tackOS/credentials'
 DEFAULT_TACKOS=https://github.com/tackOS-dev/tackOS
 # opencode offers only global commands after /, and sync is what creates them.
 OPENCODE_PROMPT='Read skills/tackOS-sync/SKILL.md and follow it.'
@@ -29,7 +25,7 @@ install_tools() {
 
 is_url() { [[ "$1" == https://* ]]; }
 
-# The Loadout a re-run reads: the one active names, else the only one, else the single file of a machine from before Loadouts.
+# The Loadout a re-run reads: the one active names, else the only one.
 existing_loadout() {
   local active="" files=()
   [[ -f "$LOADOUTS/active" ]] && active=$(<"$LOADOUTS/active")
@@ -37,8 +33,7 @@ existing_loadout() {
   shopt -s nullglob
   files=("$LOADOUTS"/*/loadout.md)
   shopt -u nullglob
-  if [[ ${#files[@]} -eq 1 ]]; then echo "${files[0]}"; return; fi
-  if [[ -f "$OLD_LOADOUT" ]]; then echo "$OLD_LOADOUT"; fi
+  if [[ ${#files[@]} -eq 1 ]]; then echo "${files[0]}"; fi
 }
 
 # The tackOS repo: the Loadout's first layer, or the owner's choice on a first run.
@@ -113,13 +108,22 @@ check_tools() {
   return "$missing"
 }
 
-# GitHub ignores the user name in a token login, so one fixed name serves every repo the token reaches.
-store_token() {
-  local token
-  [[ -s "$CREDENTIALS" ]] && return
+# The token lives with the Loadout. A first run asks for it before the Loadout has a folder, so it is held until then.
+ask_token() {
+  local token loadout
+  loadout=$(existing_loadout)
+  [[ -n "$loadout" && -s "$(dirname "$loadout")/credentials" ]] && return
   read -rsp "GitHub token that reaches your tackOS, layer and Project repos: " token
   echo >&2
-  (umask 077 && printf 'https://tackOS:%s@github.com\n' "$token" > "$CREDENTIALS")
+  echo "$token"
+}
+
+# GitHub ignores the user name in a token login, so one fixed name serves every repo the token reaches.
+store_token() {
+  local token=$1 credentials
+  credentials="$(dirname "$(existing_loadout)")/credentials"
+  if [[ -n "$token" ]]; then (umask 077 && printf 'https://tackOS:%s@github.com\n' "$token" > "$credentials"); fi
+  chmod 600 "$credentials"
 }
 
 # Reads repo URLs until an empty line, and prints them one per line.
@@ -164,10 +168,11 @@ write_loadout() {
 }
 
 clone_tackOS() {
-  local url=$1
-  [[ -d "$CLONE/.git" ]] || git -c credential.helper= -c credential.helper="$HELPER" clone -q "$url" "$CLONE"
+  local url=$1 helper
+  helper="store --file ~/.tackOS/loadouts/$(basename "$(dirname "$(existing_loadout)")")/credentials"
+  [[ -d "$CLONE/.git" ]] || git -c credential.helper= -c credential.helper="$helper" clone -q "$url" "$CLONE"
   git -C "$CLONE" config --replace-all credential.helper ''
-  git -C "$CLONE" config --add credential.helper "$HELPER"
+  git -C "$CLONE" config --add credential.helper "$helper"
 }
 
 # Starts the first chosen agent that is installed on sync, or says how to once one is.
@@ -185,7 +190,7 @@ main() {
   if [[ ! -t 0 ]]; then
     if [[ -t 2 ]]; then exec 0<&2; elif (: </dev/tty) 2>/dev/null; then exec </dev/tty; fi
   fi
-  local tackOS agents
+  local tackOS agents token
   tackOS=$(choose_tackOS)
   agents=$(choose_agents)
   install_tools
@@ -195,9 +200,9 @@ main() {
   install_agents $agents
   check_tools
   mkdir -p "$ROOT"
-  store_token
-  chmod 600 "$CREDENTIALS"
+  token=$(ask_token)
   write_loadout "$tackOS" "$agents"
+  store_token "$token"
   clone_tackOS "$tackOS"
   cd "$CLONE"
   # shellcheck disable=SC2086

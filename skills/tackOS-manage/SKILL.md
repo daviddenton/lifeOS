@@ -33,5 +33,5 @@ The check enforces the shape of each Loadout chain (no cycle, no duplicate, tack
 - **History stays as it was.** `switches.log` lines and the `loadout:` stamps on Day Entries keep the names they were written with.
 - **Renaming the Active Loadout** also rewrites `~/.tackOS/loadouts/active` and appends a `switches.log` line with the new name, so Harvest finds it from then on. Renaming any Loadout updates every `extends` that names it.
 - **The Active Loadout and every parent stay.** To delete one, switch away first, or repoint its children.
-- **Machine-wide files** (`author`, `credentials`, `applied/`) hold what belongs to the machine; a Loadout never names them.
+- **Machine-wide files** (`author`, `applied/`) hold what belongs to the machine; a Loadout never names them.
 - **Layer content** moves with its history: a moved skill or rule is removed from one layer and added to the other in commits that say so.

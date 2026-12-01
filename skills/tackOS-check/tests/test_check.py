@@ -78,7 +78,7 @@ class Machine:
         self.git(repo, "remote", "add", "origin", f"{GITHUB}{name}")
         self.git(repo, "push", "-q", "-u", "origin", "main")
         self.git(repo, "config", "--replace-all", "credential.helper", "")
-        self.git(repo, "config", "--add", "credential.helper", "store --file ~/.tackOS/credentials")
+        self.git(repo, "config", "--add", "credential.helper", "store --file ~/.tackOS/loadouts/default/credentials")
 
     def command(self, name: str, script: str) -> None:
         path = self.bin / name
@@ -104,8 +104,7 @@ def sound_machine(root: Path) -> Machine:
     machine.command("scutil", 'echo box')
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT)
     machine.write(".tackOS/author", "ann\n")
-    machine.write(".tackOS/credentials", "")
-    (machine.life / "credentials").chmod(0o600)
+    machine.write(".tackOS/loadouts/default/credentials", "").chmod(0o600)
 
     machine.write(".tackOS/layers/tackOS/AGENTS.md", "# tackOS\n")
     machine.write(".tackOS/layers/tackOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
@@ -313,7 +312,11 @@ def test_a_machine_without_a_name_fails(machine: Machine) -> None:
 
 
 def loosen_credentials(machine: Machine) -> None:
-    (machine.life / "credentials").chmod(0o644)
+    (machine.life / "loadouts" / "default" / "credentials").chmod(0o644)
+
+
+def drop_root_credentials(machine: Machine) -> None:
+    (machine.life / "loadouts" / "default" / "credentials").unlink()
 
 
 def drop_helper(machine: Machine) -> None:
@@ -379,7 +382,8 @@ FAILURES: list[tuple[Callable[[Machine], None], str]] = [
     (list_absent_local_layer, "FAIL  Loadout: ~/.tackOS/layers/local is missing · fix: make the folder, since sync never makes a Local Layer"),
     (list_absent_folder_project, "FAIL  Loadout: ~/.tackOS/projects/garden is missing · fix: make the folder with a project.md, since sync never makes a folder Project"),
 
-    (loosen_credentials, "FAIL  Credentials: ~/.tackOS/credentials has mode 644 · fix: chmod 600 ~/.tackOS/credentials"),
+    (loosen_credentials, "FAIL  Credentials: ~/.tackOS/loadouts/default/credentials has mode 644 · fix: chmod 600 ~/.tackOS/loadouts/default/credentials"),
+    (drop_root_credentials, "FAIL  Credentials: ~/.tackOS/loadouts/default/credentials is missing · fix: the token, per sync's Credentials section"),
     (drop_helper, "FAIL  Credentials: ~/.tackOS/layers/work: credential helper is not set · fix: /tackOS-sync"),
     (break_frontmatter, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: frontmatter is not valid YAML (mapping values are not allowed here) · fix: quote any value that holds ': '"),
     (rename_skill, "FAIL  Skills: ~/.tackOS/layers/tackOS/skills/alpha/SKILL.md: name is not alpha · fix: fix the name"),
@@ -683,67 +687,6 @@ def test_a_project_no_loadout_lists_is_unlisted(machine: Machine) -> None:
     assert "FAIL  Projects: ~/.tackOS/projects/team is not in any Loadout · fix: add it to a Loadout or remove it" in lines
 
 
-OLD_LOADOUT = f"""---
-author: ann
-layers:
-  - url: {GITHUB}tackOS
-  - url: {GITHUB}tackOS-layer-work
-    read-only: true
-  - url: {GITHUB}tackOS-layer-box
-  - folder: local
-projects:
-  - url: {GITHUB}tackOS-project-demo
-agents: [claude]
----
-
-Notes stay with the Loadout.
-"""
-
-
-def front(path: Path) -> dict[str, object]:
-    import yaml
-    return yaml.safe_load(path.read_text().split("---\n")[1])
-
-
-def test_migrate_moves_a_machine_file_into_each_root_loadout(machine: Machine) -> None:
-    machine.write(".tackOS/machine.md", "---\nlayers:\n  - folder: local\n---\n")
-    machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
-
-    code, lines = machine.run("--migrate")
-    assert code == 0
-    assert lines[-1] == "Migrated: ~/.tackOS/machine.md is now in Loadout default"
-    assert not (machine.life / "machine.md").exists()
-    assert front(machine.life / "loadouts" / "default" / "loadout.md")["layers"][-1] == {"folder": "local"}
-    assert machine.run()[1][-1] == "Check: ok"
-
-
-def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> None:
-    for relative in (".tackOS/loadouts/default/loadout.md", ".tackOS/author"):
-        (machine.home / relative).unlink()
-    machine.write(".tackOS/loadout.md", OLD_LOADOUT)
-
-    code, lines = machine.run("--migrate")
-    assert code == 0
-    assert lines[-1] == "Migrated: ~/.tackOS/loadout.md is now Loadout default"
-    assert not (machine.life / "loadout.md").exists()
-    assert (machine.life / "author").read_text() == "ann\n"
-    assert not (machine.life / "machine.md").exists()
-    default = machine.life / "loadouts" / "default" / "loadout.md"
-    assert front(default) == {
-        "layers": [{"url": f"{GITHUB}tackOS"}, {"url": f"{GITHUB}tackOS-layer-work", "read-only": True},
-                   {"url": f"{GITHUB}tackOS-layer-box"}, {"folder": "local"}],
-        "projects": [{"url": f"{GITHUB}tackOS-project-demo"}],
-        "agents": ["claude"],
-    }
-    assert default.read_text().endswith("\nNotes stay with the Loadout.\n")
-    assert "\nagents: [claude]\n" in default.read_text()
-    assert (machine.life / "loadouts" / "active").read_text() == "default\n"
-    log = (machine.life / "loadouts" / "switches.log").read_text().splitlines()
-    assert len(log) == 1 and log[0].endswith(" default")
-
-    assert machine.run("--migrate") == (0, ["Migrated: nothing to do"])
-
-
 def test_switch_makes_a_sound_loadout_active_and_logs_it(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/manager/loadout.md", child())
     assert machine.run("--switch", "manager") == (0, ["Switched: none -> manager"])
@@ -762,7 +705,12 @@ def test_switch_refuses_a_loadout_that_does_not_resolve_and_changes_nothing(mach
 
 
 def rename_default(machine: Machine, name: str) -> None:
+    """Renames the Loadout, then sets each repo's helper from --helpers, as sync does."""
     (machine.life / "loadouts" / "default").rename(machine.life / "loadouts" / name)
+    for line in machine.run("--helpers")[1]:
+        repo, helper = line.split(" ", 1)
+        machine.git(machine.home / repo.removeprefix("~/"), "config", "--replace-all", "credential.helper", "")
+        machine.git(machine.home / repo.removeprefix("~/"), "config", "--add", "credential.helper", helper)
 
 
 def test_with_one_loadout_and_no_active_file_that_loadout_is_active_whatever_its_name(machine: Machine) -> None:
@@ -808,3 +756,65 @@ def test_projects_of_lists_a_loadouts_projects_with_its_parents(machine: Machine
 def test_projects_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
     code, lines = machine.run("--projects-of", "boss")
     assert (code, lines) == (1, ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync"])
+
+
+MANAGER_WITH_LAYER = f"---\nextends: default\nlayers:\n  - url: {GITHUB}tackOS-layer-team\n---\n"
+
+
+def add_manager_with_its_own_credentials(machine: Machine) -> Path:
+    machine.write(".tackOS/layers/team/AGENTS.md", "# team\n")
+    machine.publish(machine.life / "layers" / "team", "tackOS-layer-team")
+    machine.write(".tackOS/loadouts/manager/loadout.md", MANAGER_WITH_LAYER)
+    own = machine.write(".tackOS/loadouts/manager/credentials", "")
+    own.chmod(0o600)
+    machine.write(".tackOS/loadouts/active", "default\n")
+    return machine.life / "layers" / "team"
+
+
+def test_helpers_points_each_repo_at_the_credentials_of_the_loadout_that_lists_it(machine: Machine) -> None:
+    add_manager_with_its_own_credentials(machine)
+    code, lines = machine.run("--helpers")
+    assert code == 0
+    assert lines == [
+        "~/.tackOS/layers/tackOS store --file ~/.tackOS/loadouts/default/credentials",
+        "~/.tackOS/layers/team store --file ~/.tackOS/loadouts/manager/credentials",
+        "~/.tackOS/layers/work store --file ~/.tackOS/loadouts/default/credentials",
+        "~/.tackOS/projects/demo store --file ~/.tackOS/loadouts/default/credentials",
+    ]
+
+
+def test_a_repo_whose_helper_is_not_its_loadouts_credentials_fails(machine: Machine) -> None:
+    add_manager_with_its_own_credentials(machine)
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Credentials: ~/.tackOS/layers/team: credential helper is not set · fix: /tackOS-sync" in lines
+
+
+def test_a_repo_set_to_its_loadouts_credentials_passes(machine: Machine) -> None:
+    team = add_manager_with_its_own_credentials(machine)
+    machine.git(team, "config", "--replace-all", "credential.helper", "")
+    machine.git(team, "config", "--add", "credential.helper", "store --file ~/.tackOS/loadouts/manager/credentials")
+    assert problems(machine.run()[1]) == ["Check: ok"]
+
+
+def test_a_loadouts_credentials_must_be_private(machine: Machine) -> None:
+    add_manager_with_its_own_credentials(machine)
+    (machine.life / "loadouts" / "manager" / "credentials").chmod(0o644)
+    lines = machine.run()[1]
+    assert ("FAIL  Credentials: ~/.tackOS/loadouts/manager/credentials has mode 644"
+            " · fix: chmod 600 ~/.tackOS/loadouts/manager/credentials") in lines
+
+
+def test_a_repo_listed_by_two_loadouts_with_different_credentials_fails(machine: Machine) -> None:
+    add_manager_with_its_own_credentials(machine)
+    machine.write(".tackOS/loadouts/coach/loadout.md", MANAGER_WITH_LAYER)
+    machine.write(".tackOS/loadouts/coach/credentials", "").chmod(0o600)
+    lines = machine.run()[1]
+    assert ("FAIL  Credentials: ~/.tackOS/layers/team is listed by Loadouts coach and manager, which have different credentials"
+            " · fix: list it in one Loadout, or in a parent they share") in lines
+
+
+def test_a_child_without_its_own_credentials_uses_its_parents(machine: Machine) -> None:
+    add_manager_with_its_own_credentials(machine)
+    (machine.life / "loadouts" / "manager" / "credentials").unlink()
+    assert "~/.tackOS/layers/team store --file ~/.tackOS/loadouts/default/credentials" in machine.run("--helpers")[1]

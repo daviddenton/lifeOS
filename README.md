@@ -55,7 +55,7 @@ Each Loadout lists its own Machine Layer and Local Layer, usually last in the ro
   loadouts/active         the Active Loadout's name
   loadouts/switches.log   when each Loadout became active, so Harvest knows which one a session ran under
   author                  your name, for Day Entries
-  credentials             the token that reaches your tackOS repos
+  loadouts/<name>/credentials  the token that reaches that Loadout's repos (a child without one uses its parent's)
   layers/<layer>/         one checkout per layer, shared by every Loadout that lists it, the only working copy; <layer> is the repo name without tackOS-layer-, or a Local Layer's folder
   projects/<name>/        one folder per Project
   applied/                what sync wrote into each agent's config
@@ -129,9 +129,9 @@ You'll need git, Node 22.20 or later, [uv](https://docs.astral.sh/uv/) (`brew in
 
 1. **Host tackOS.** Put tackOS in a GitHub repo you can push to, such as your own copy called `tackOS`. The Retro and your own edits push to it.
 2. **Make a token.** Create a GitHub fine-grained token, owned by the account that holds your tackOS repos, with access to those repos only (`tackOS`, your other layers and your `tackOS-project-*` repos) and Contents read and write. Add each new tackOS repo to the token when you create it. If your repos sit under more than one owner, such as your own account and your company's organisation, a fine-grained token won't reach them all, because each one belongs to a single owner. Use a classic token with the `repo` scope instead. Bear in mind it reaches every repo your account can, so it's a bigger key to lose.
-3. **Clone tackOS.** Git asks for a username (anything will do) and a password (the token), and stores the token in `~/.tackOS/credentials`:
+3. **Clone tackOS.** Git asks for a username (anything will do) and a password (the token), and stores the token with your first Loadout, `default`:
    ```
-   git -c credential.helper= -c credential.helper='store --file ~/.tackOS/credentials' \
+   git -c credential.helper= -c credential.helper='store --file ~/.tackOS/loadouts/default/credentials' \
      clone https://github.com/<owner>/tackOS ~/.tackOS/layers/tackOS
    ```
 4. **Prepare opencode** (if you use it). Add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to your shell profile and open a new terminal, so that opencode only reads what tackOS wires up and ignores `~/.claude`.

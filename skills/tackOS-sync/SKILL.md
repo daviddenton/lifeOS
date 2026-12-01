@@ -15,7 +15,7 @@ You own exactly two things: symlinks in `~/.claude/rules/`, `~/.claude/skills/` 
 Check, never install:
 
 - Node at least 22.20 (`node --version`). Hint: `nvm install --lts && nvm alias default 'lts/*'`.
-- `git`, and a token in `~/.tackOS/credentials` that reaches every Loadout repo: `git -c credential.helper= -c credential.helper='store --file ~/.tackOS/credentials' ls-remote <url> HEAD` per repo. Hint: [Credentials](#credentials).
+- `git`, and a token in each root Loadout's `credentials` that reaches its chain's repos: `git -c credential.helper= -c credential.helper='<helper>' ls-remote <url> HEAD` per repo, with the helper that `check.py --helpers` prints for it. Hint: [Credentials](#credentials).
 - `uv`, which runs the `tackOS-check` script (and any `uvx` server in `config/mcp.json`). Hint: `brew install uv`.
 - When the Loadout names opencode (or names no agents): the shell profile (`~/.zshrc`, `~/.bashrc` or `~/.profile`) exports `OPENCODE_DISABLE_CLAUDE_CODE=1`, so that opencode reads only what tackOS wires and ignores `~/.claude`. Check the profile, not this shell: opencode reads the variable when it starts, and the shell running sync may predate it. Hint: add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to the profile and open a new terminal before starting opencode.
 
@@ -23,19 +23,17 @@ Done when every check passes, or you have stopped and listed each failure with i
 
 ### 2. Read the Loadout
 
-When `~/.tackOS/loadout.md` or `~/.tackOS/machine.md` exists, this machine predates the current layout. Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --migrate` and show what it prints. It moves `loadout.md` to Loadout `default` and its `author` to `~/.tackOS/author`, and appends the layers of `machine.md` to each root Loadout ([Loadout files](#loadout-files)).
-
-Read the Active Loadout: the name in `~/.tackOS/loadouts/active` (when it is absent, the only Loadout), its `loadout.md`, and each Loadout it `extends`, up to the root. Read `~/.tackOS/author` and `~/.tackOS/machine.md`. When `~/.tackOS/loadouts/` holds no Loadout, this is a fresh machine: ask the owner for the author, layer repos, Project repos and the agents to wire, ask the first Loadout's name (`default` unless the owner picks another), write that Loadout, `active`, the first `switches.log` line and the machine-wide files, and show them. When there are several Loadouts and no `active`, ask the owner which one to make active and run `check.py --switch <name>`.
+Read the Active Loadout: the name in `~/.tackOS/loadouts/active` (when it is absent, the only Loadout), its `loadout.md`, and each Loadout it `extends`, up to the root. Read `~/.tackOS/author`. When `~/.tackOS/loadouts/` holds no Loadout, this is a fresh machine: ask the owner for the author, layer repos, Project repos and the agents to wire, ask the first Loadout's name (`default` unless the owner picks another), write that Loadout, `active`, the first `switches.log` line and the machine-wide files, and show them. When there are several Loadouts and no `active`, ask the owner which one to make active and run `check.py --switch <name>`.
 
 Done when `author` is set, the root of the chain lists tackOS first, and the machine has a name ([Machine name](#machine-name)).
 
 ### 3. Fetch
 
-First, on every repo already under `~/.tackOS/` (tackOS itself included, since its first clone used one-off flags), set `origin` to its Loadout https URL (`git remote set-url origin <url>`) and set the helper, so that every fetch and push uses the token and nothing else:
+First, on every repo already under `~/.tackOS/` (tackOS itself included, since its first clone used one-off flags), set `origin` to its Loadout https URL (`git remote set-url origin <url>`) and set the helper, so that every fetch and push uses its Loadout's token and nothing else. `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --helpers` prints each repo with its helper ([Credentials](#credentials)); for each line:
 
 ```
 git config --replace-all credential.helper ''
-git config --add credential.helper 'store --file ~/.tackOS/credentials'
+git config --add credential.helper '<helper>'
 ```
 
 Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, not only the Active Loadout's. Each repo has one clone, shared by every Loadout that lists it:
@@ -45,7 +43,7 @@ Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, not only t
 - Each git Project: `~/.tackOS/projects/<name>`, where `<name>` is the repo name without the `tackOS-project-` prefix. Clone if absent; otherwise `git pull --rebase`.
 - Each folder Project: `~/.tackOS/projects/<name>` must already exist.
 
-Clone with the same two `-c credential.helper` flags as step 1, then set the helper on the new clone the same way.
+Clone with the two `-c credential.helper` flags of step 1, naming the credentials file of the Loadout that lists the repo. Then run `--helpers` again and set the helper on the new clone the same way.
 
 A repo with uncommitted changes or a failed pull is left as it is and named in the report; carry on with the rest. Done when every Loadout entry exists on disk with the helper set.
 
@@ -129,16 +127,18 @@ The machine's name is the output of `scutil --get LocalHostName 2>/dev/null || h
 
 ### Credentials
 
-tackOS repos are reached over https with one GitHub fine-grained token per machine: owner is the account that holds them, access to the tackOS repos only (`tackOS`, the other layers, `tackOS-project-*`), permission Contents read and write. Each new tackOS repo must be added to the token. A fine-grained token has one owner, so it cannot reach a Loadout with repos under more than one owner (a user and an organisation, for example). For that Loadout, use a classic token with the `repo` scope. It reaches every repo that the account can reach. It lives in `~/.tackOS/credentials`, read by git's built-in `store` helper and configured per repo, so global git config and development repos are untouched. The empty `credential.helper` entry clears any system helper (such as `osxkeychain`) so the token is stored nowhere else.
+tackOS repos are reached over https with one GitHub fine-grained token per root Loadout: owner is the account that holds them, access to the tackOS repos only (`tackOS`, the other layers, `tackOS-project-*`), permission Contents read and write. Each new tackOS repo must be added to the token. A fine-grained token has one owner, so it cannot reach a Loadout with repos under more than one owner (a user and an organisation, for example). For that Loadout, use a classic token with the `repo` scope. It reaches every repo that the account can reach. It lives in the Loadout's `~/.tackOS/loadouts/<name>/credentials`, mode 600, read by git's built-in `store` helper and configured per repo, so global git config and development repos are untouched. The empty `credential.helper` entry clears any system helper (such as `osxkeychain`) so the token is stored nowhere else.
 
 The owner's first clone stores it (git asks for a username, which can be anything, and a password, which is the token):
 
 ```
-git -c credential.helper= -c credential.helper='store --file ~/.tackOS/credentials' \
+git -c credential.helper= -c credential.helper='store --file ~/.tackOS/loadouts/default/credentials' \
   clone https://github.com/<owner>/tackOS ~/.tackOS/layers/tackOS
 ```
 
-When the token expires, fetches and pushes fail: replace the token in its one line in `~/.tackOS/credentials`.
+Every root Loadout has its own `credentials`. A child may have its own too (for repos under another account or organisation); without one it uses its parent's. Each repo uses the file of the Loadout that lists it. Renaming a Loadout moves its file, so run step 3 again to reset the helpers. A repo has one helper file, because git stores a token that works into every helper it lists. Two Loadouts with different files cannot both list one repo; list it in a parent they share. Store a new Loadout's token with a first clone or `ls-remote` that names its file.
+
+When a token expires, fetches and pushes fail: replace the token in its one line in its credentials file.
 
 ### Layer anatomy
 

@@ -926,7 +926,7 @@ def test_a_layer_pinned_behind_the_latest_tag_warns(machine: Machine) -> None:
     pin_work(machine, "    ref: refs/tags/v1.9.0\n")
     code, lines = machine.run()
     assert code == 0
-    assert "warn  Loadout: ~/.tackOS/layers/work refs/tags/v1.9.0 is behind v1.10.0 · fix: edit the ref, then /tackOS-sync" in lines
+    assert "warn  Loadout: ~/.tackOS/layers/work refs/tags/v1.9.0 is behind v1.10.0 · fix: /tackOS-upgrade" in lines
 
 
 def test_a_layer_pinned_to_the_latest_tag_does_not_warn(machine: Machine) -> None:

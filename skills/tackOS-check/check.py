@@ -429,7 +429,7 @@ def behind_latest(path: Path, ref: str) -> list[Finding]:
     pinned = ref.removeprefix("refs/tags/")
     if newest is None or newest == pinned or not pinned.startswith("v"):
         return []
-    return [warn(f"{tilde(path)} {ref} is behind {newest}", "edit the ref, then /tackOS-sync")]
+    return [warn(f"{tilde(path)} {ref} is behind {newest}", "/tackOS-upgrade")]
 
 
 def machine_name() -> str:

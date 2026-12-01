@@ -1,6 +1,6 @@
 # tackOS
 
-A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in Claude Code and opencode.
+A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in any agent harness (today, Claude Code and opencode).
 
 ## Language
 

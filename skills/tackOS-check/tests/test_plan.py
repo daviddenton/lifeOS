@@ -7,12 +7,7 @@ from typing import Any
 
 import pytest
 
-from test_check import LOADOUT, SETTINGS_FRAGMENT, Machine, skill, sound_machine
-
-
-@pytest.fixture
-def machine(tmp_path: Path) -> Machine:
-    return sound_machine(tmp_path)
+from test_check import LOADOUT, SETTINGS_FRAGMENT, Machine, skill
 
 
 ITERM = {"hooks": [{"type": "command", "command": "~/.config/iterm2/cc-status"}]}

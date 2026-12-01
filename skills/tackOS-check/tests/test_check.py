@@ -166,11 +166,6 @@ def sound_machine(root: Path) -> Machine:
     return machine
 
 
-@pytest.fixture
-def machine(tmp_path: Path) -> Machine:
-    return sound_machine(tmp_path)
-
-
 def problems(lines: list[str]) -> list[str]:
     return [line for line in lines if not line.startswith("ok ")]
 

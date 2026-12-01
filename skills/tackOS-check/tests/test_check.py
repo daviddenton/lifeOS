@@ -859,22 +859,6 @@ def test_report_splits_active_hours_and_sessions_by_loadout(machine: Machine) ->
     ])
 
 
-def test_report_counts_opencode_sessions_from_its_database(machine: Machine) -> None:
-    import sqlite3
-    start = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
-    path = machine.home / ".local/share/opencode/opencode.db"
-    path.parent.mkdir(parents=True)
-    with sqlite3.connect(path) as db:
-        db.execute("create table session_message (session_id text, type text, seq integer, data text)")
-        db.executemany("insert into session_message values (?, ?, ?, ?)", [
-            ("ses_1", "user", seq, json.dumps({"time": {"created": int((start + timedelta(minutes=minute)).timestamp() * 1000)}}))
-            for seq, minute in enumerate([0, 10, 20, 30])])
-    machine.write(f".tackOS/projects/demo/activity/{start:%Y}/{start.date()}--ann--box.md",
-                  f"---\ntitle: x\ndate: {start.date()}\nsessions: [opencode:ses_1]\n---\n")
-
-    assert machine.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
-
-
 def pin_work(machine: Machine, entry: str) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md",
                   LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n{entry}"))

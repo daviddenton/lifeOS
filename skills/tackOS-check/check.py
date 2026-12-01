@@ -5,6 +5,7 @@
 # ///
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -29,11 +30,8 @@ LIFE = HOME / ".tackOS"
 LAYERS = LIFE / "layers"
 PROJECTS = LIFE / "projects"
 LOADOUTS = LIFE / "loadouts"
-AGENTS = ("claude", "opencode")
 SYNC = "/tackOS-sync"
 TOKEN = "the token, per sync's Credentials section"
-PROFILES = (".zshrc", ".bashrc", ".profile")
-OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
 FRONT = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
 FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1", re.S | re.M)
 INLINE = re.compile(r"`[^`\n]*`")
@@ -315,7 +313,7 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
     parent = data.get("extends")
     is_root = parent is None
     layers, projects = data.get("layers", None if is_root else []), data.get("projects", [])
-    agents = data.get("agents", list(AGENTS) if is_root else [])
+    agents = data.get("agents", list(AGENT_NAMES) if is_root else [])
     edit = "fix the file"
     bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
     layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
@@ -337,8 +335,8 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
           else [("projects must be a list of url or folder entries", edit)]),
         *(problem for kind, entries in ((LAYER, layers), (PROJECT, projects)) if isinstance(entries, list)
           for entry in entries if isinstance(entry, dict) for problem in ref_problems(kind, entry)),
-        *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENTS)
-          else [("agents may name only claude and opencode", edit)]),
+        *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENT_NAMES)
+          else [(f"agents may name only {' and '.join(AGENT_NAMES)}", edit)]),
     ]
     found = [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
     return LoadoutFile(name, shown, parent if isinstance(parent, str) else None,
@@ -377,7 +375,7 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     ]
     if twice:
         return None, twice
-    agents = tuple(agent for agent in AGENTS if any(agent in file.agents for file in chain))
+    agents = tuple(agent for agent in AGENT_NAMES if any(agent in file.agents for file in chain))
     loadout = Loadout(
         author=author,
         machine=machine_name(),
@@ -772,42 +770,6 @@ def router(projects: list[Project]) -> Callable[[str], Project | None]:
     return route
 
 
-def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Finding]:
-    root = HOME / ".claude" / "projects"
-    cutoff = time.time() - 25 * 86400
-    old = sorted(path for path in root.glob("*/*.jsonl") if path.stat().st_mtime <= cutoff) if root.is_dir() else []
-    route = router(projects)
-    gaps: dict[str, set[date]] = {}
-    named = {project.name: project for project in projects}
-    sessions = filter(None, (transcript_stretches(path, set(named)) for path in old))
-    for launch, claim, day in ((launch, claim, day) for launch, stretches in sessions for claim, day in stretches):
-        project = named[claim] if claim else route(launch)
-        entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
-        if project and not entry.is_file():
-            gaps[project.name] = gaps.get(project.name, set()) | {day}
-    return [
-        warn(
-            f"{name}: no Day Entry for {', '.join(f'{d:%m-%d}' for d in sorted(days))}; "
-            f"transcripts expire from {min(days) + timedelta(days=30):%Y-%m-%d}",
-            "ask the owner whether to backfill those days, then run Harvest's named-days mode",
-        )
-        for name, days in sorted(gaps.items())
-    ]
-
-
-def link_targets(loadout: Loadout, skills: list[Skill]) -> dict[Path, Path]:
-    claude = {
-        **{HOME / ".claude" / "rules" / f"{layer.name}.md": layer.path / "AGENTS.md"
-           for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()},
-        **{HOME / ".claude" / "skills" / skill.name: skill.path for skill in skills},
-    }
-    opencode = {HOME / ".config" / "opencode" / "skills" / skill.name: skill.path for skill in skills}
-    return {**(claude if "claude" in loadout.agents else {}), **(opencode if "opencode" in loadout.agents else {})}
-
-
-LINK_FOLDERS = (HOME / ".claude" / "rules", HOME / ".claude" / "skills", HOME / ".config" / "opencode" / "skills")
-
-
 def managed(entry: Path) -> bool:
     if not entry.is_symlink():
         return False
@@ -851,7 +813,7 @@ def link_changes(targets: dict[Path, Path]) -> list[Change]:
 
     removed = [
         Change(f"link  remove {tilde(entry)}", (2, tilde(entry)), entry.unlink, stale(f"{tilde(entry)} is no longer in the Loadout"))
-        for folder in LINK_FOLDERS if folder.is_dir()
+        for folder in (folder for agent in AGENTS for folder in agent.link_folders) if folder.is_dir()
         for entry in sorted(folder.iterdir()) if managed(entry) and entry not in targets
     ]
     return [change for change in (wanted(link, target) for link, target in targets.items()) if change] + removed
@@ -859,15 +821,6 @@ def link_changes(targets: dict[Path, Path]) -> list[Change]:
 
 def link_findings(targets: dict[Path, Path]) -> list[Finding]:
     return [change.gap for change in link_changes(targets)]
-
-
-def profile_findings(loadout: Loadout) -> list[Finding]:
-    if "opencode" not in loadout.agents:
-        return []
-    texts = [(HOME / name).read_text(encoding="utf-8", errors="replace") for name in PROFILES if (HOME / name).is_file()]
-    exported = any(OPENCODE_EXPORT.search(text) for text in texts)
-    return [] if exported else [fail("no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1",
-                                     "add the export to the profile and open a new terminal")]
 
 
 def merge(left: Any, right: Any) -> Any:
@@ -909,17 +862,106 @@ def fragments(loadout: Loadout, name: str) -> tuple[list[Any], list[Finding]]:
     return [data for data, _ in loaded if data is not MISSING], [fail(error, "fix the file") for _, error in loaded if error]
 
 
-AGENT_FRAGMENTS = ("claude-settings.json", "opencode.json")
+@dataclass(frozen=True)
+class ConfigTarget:
+    """One agent config file sync merges into, its ownership record, and the managed set it should hold.
+
+    Drift reads only the part of the output that sync may own: all of it, unless the agent keeps its own state there too."""
+    output: Path
+    record: Path
+    wanted: dict[str, Any]
+    owned: Callable[[Any], Any] = lambda document: document
 
 
-def fragment_findings(loadout: Loadout) -> list[Finding]:
-    return [finding for name in AGENT_FRAGMENTS for finding in fragments(loadout, name)[1]]
+@dataclass(frozen=True)
+class Wiring:
+    """What sync wires into each agent: the Loadout, its skills, and its MCP servers in agent-neutral form."""
+    loadout: Loadout
+    skills: list[Skill]
+    servers: dict[str, Any]
+
+
+def wiring_of(loadout: Loadout, skills: list[Skill]) -> Wiring:
+    return Wiring(loadout, skills, reduce(merge, fragments(loadout, "mcp.json")[0], {}))
+
+
+def ruled_layers(loadout: Loadout) -> list[Entry]:
+    return [layer for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
+
+
+Stretches = tuple[str, list[tuple[str | None, date]]]
+
+
+@dataclass(frozen=True)
+class Agent:
+    """One agent tackOS wires: where its rules, skills and config go, what it needs from the shell, and how its sessions read.
+
+    Adding an agent is adding one of these to AGENTS, and a driver to the agent contract in tests/test_agents.py."""
+    name: str
+    skills: Path
+    link_folders: tuple[Path, ...]
+    links: Callable[[Wiring], dict[Path, Path]]
+    fragment: str
+    configs: Callable[[Wiring], list[ConfigTarget]]
+    session_times: Callable[[str], list[datetime]]
+    prerequisites: Callable[[], list[Finding]] = lambda: []
+    expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
+    own_skills: frozenset[str] = frozenset()
+
+
+CLAUDE = HOME / ".claude"
+CLAUDE_FRAGMENT = "claude-settings.json"
+
+
+def claude_links(wiring: Wiring) -> dict[Path, Path]:
+    return {
+        **{CLAUDE / "rules" / f"{layer.name}.md": layer.path / "AGENTS.md" for layer in ruled_layers(wiring.loadout)},
+        **{CLAUDE / "skills" / skill.name: skill.path for skill in wiring.skills},
+    }
 
 
 def claude_server(entry: dict[str, Any]) -> dict[str, Any]:
     if "command" in entry:
         return {"type": "stdio", **{key: entry[key] for key in ("command", "args", "env") if key in entry}}
     return {"type": "http", **{key: entry[key] for key in ("url", "headers") if key in entry}}
+
+
+def claude_configs(wiring: Wiring) -> list[ConfigTarget]:
+    applied = LIFE / "applied"
+    return [
+        ConfigTarget(CLAUDE / "settings.json", applied / "claude-settings.json", reduce(merge, fragments(wiring.loadout, CLAUDE_FRAGMENT)[0], {})),
+        ConfigTarget(HOME / ".claude.json", applied / "claude-mcp.json",
+                     {"mcpServers": {name: claude_server(entry) for name, entry in wiring.servers.items()}},
+                     lambda document: {"mcpServers": document.get("mcpServers", {})}),
+    ]
+
+
+@cache
+def claude_transcripts() -> dict[str, Path]:
+    return {path.stem: path for path in (CLAUDE / "projects").glob("*/*.jsonl")}
+
+
+def claude_times(session: str) -> list[datetime]:
+    transcripts = claude_transcripts()
+    return [instant(record["timestamp"]) for record in session_records(transcripts[session])] if session in transcripts else []
+
+
+def claude_expiring(names: set[str]) -> list[Stretches]:
+    """Claude deletes transcripts at 30 days, so the ones 25 days old must reach a Day Entry first."""
+    root = CLAUDE / "projects"
+    cutoff = time.time() - 25 * 86400
+    old = sorted(path for path in root.glob("*/*.jsonl") if path.stat().st_mtime <= cutoff) if root.is_dir() else []
+    return [stretches for stretches in (transcript_stretches(path, names) for path in old) if stretches]
+
+
+OPENCODE = HOME / ".config" / "opencode"
+OPENCODE_FRAGMENT = "opencode.json"
+PROFILES = (".zshrc", ".bashrc", ".profile")
+OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
+
+
+def opencode_links(wiring: Wiring) -> dict[Path, Path]:
+    return {OPENCODE / "skills" / skill.name: skill.path for skill in wiring.skills}
 
 
 def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
@@ -929,57 +971,103 @@ def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
     return {"type": "remote", **{key: entry[key] for key in ("url", "headers") if key in entry}}
 
 
-@dataclass(frozen=True)
-class ConfigTarget:
-    """One agent config file sync merges into, its ownership record, and the managed set it should hold."""
-    output: Path
-    record: Path
-    wanted: dict[str, Any]
-
-
-def config_targets(loadout: Loadout, skills: list[Skill]) -> list[ConfigTarget]:
-    settings = fragments(loadout, "claude-settings.json")[0]
-    servers = reduce(merge, fragments(loadout, "mcp.json")[0], {})
-    opencode = fragments(loadout, "opencode.json")[0]
+def opencode_configs(wiring: Wiring) -> list[ConfigTarget]:
+    """opencode reads rules, commands and servers from its one config file, so sync generates them there."""
     commands = {
         skill.name: {
             "description": skill.meta.get("description", ""),
             "template": f"Load the {skill.name} skill with your skill tool and follow it. $ARGUMENTS",
         }
-        for skill in skills if skill.user_invoked
+        for skill in wiring.skills if skill.user_invoked
     }
-    instructions = [f"{tilde(layer.path)}/AGENTS.md" for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
     generated = {
-        "instructions": instructions,
+        "instructions": [f"{tilde(layer.path)}/AGENTS.md" for layer in ruled_layers(wiring.loadout)],
         "commands": commands,
-        "mcp": {"servers": {name: opencode_server(entry) for name, entry in servers.items()}},
+        "mcp": {"servers": {name: opencode_server(entry) for name, entry in wiring.servers.items()}},
     }
-    applied = LIFE / "applied"
-    claude = [
-        ConfigTarget(HOME / ".claude" / "settings.json", applied / "claude-settings.json", reduce(merge, settings, {})),
-        ConfigTarget(HOME / ".claude.json", applied / "claude-mcp.json",
-                     {"mcpServers": {name: claude_server(entry) for name, entry in servers.items()}}),
+    return [ConfigTarget(OPENCODE / "opencode.json", LIFE / "applied" / "opencode.json",
+                         merge(reduce(merge, fragments(wiring.loadout, OPENCODE_FRAGMENT)[0], {}), generated))]
+
+
+def opencode_prerequisites() -> list[Finding]:
+    """The export makes opencode read only what tackOS wires and ignore ~/.claude."""
+    texts = [(HOME / name).read_text(encoding="utf-8", errors="replace") for name in PROFILES if (HOME / name).is_file()]
+    exported = any(OPENCODE_EXPORT.search(text) for text in texts)
+    return [] if exported else [fail("no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1",
+                                     "add the export to the profile and open a new terminal")]
+
+
+def opencode_times(session: str) -> list[datetime]:
+    """Each message's created time, read-only, as Harvest reads opencode's database."""
+    path = HOME / ".local" / "share" / "opencode" / "opencode.db"
+    if not path.is_file():
+        return []
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+        rows = db.execute("select data from session_message where session_id = ? order by seq", (session,)).fetchall()
+    created = [(json.loads(data).get("time") or {}).get("created") for (data,) in rows]
+    return [datetime.fromtimestamp(ms / 1000, timezone.utc) for ms in created if isinstance(ms, (int, float))]
+
+
+AGENTS: tuple[Agent, ...] = (
+    Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
+          fragment=CLAUDE_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
+          own_skills=frozenset({"synced"})),
+    Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills",), links=opencode_links,
+          fragment=OPENCODE_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
+)
+AGENT_NAMES = tuple(agent.name for agent in AGENTS)
+
+
+def wired(loadout: Loadout) -> list[Agent]:
+    return [agent for agent in AGENTS if agent.name in loadout.agents]
+
+
+def link_targets(wiring: Wiring) -> dict[Path, Path]:
+    return {link: target for agent in wired(wiring.loadout) for link, target in agent.links(wiring).items()}
+
+
+def prerequisite_findings(loadout: Loadout) -> list[Finding]:
+    return [finding for agent in wired(loadout) for finding in agent.prerequisites()]
+
+
+def fragment_findings(loadout: Loadout) -> list[Finding]:
+    return [finding for agent in AGENTS for finding in fragments(loadout, agent.fragment)[1]]
+
+
+def config_targets(wiring: Wiring) -> list[ConfigTarget]:
+    """An agent dropped from the Loadout keeps its targets with nothing managed, so its record is released."""
+    wired_agents = wired(wiring.loadout)
+    return [target if agent in wired_agents else dataclasses.replace(target, wanted={})
+            for agent in AGENTS for target in agent.configs(wiring)]
+
+
+def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Finding]:
+    route = router(projects)
+    gaps: dict[str, set[date]] = {}
+    named = {project.name: project for project in projects}
+    sessions = [session for agent in AGENTS for session in agent.expiring(set(named))]
+    for launch, claim, day in ((launch, claim, day) for launch, stretches in sessions for claim, day in stretches):
+        project = named[claim] if claim else route(launch)
+        entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
+        if project and not entry.is_file():
+            gaps[project.name] = gaps.get(project.name, set()) | {day}
+    return [
+        warn(
+            f"{name}: no Day Entry for {', '.join(f'{d:%m-%d}' for d in sorted(days))}; "
+            f"transcripts expire from {min(days) + timedelta(days=30):%Y-%m-%d}",
+            "ask the owner whether to backfill those days, then run Harvest's named-days mode",
+        )
+        for name, days in sorted(gaps.items())
     ]
-    opencode_out = [ConfigTarget(HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json",
-                                 merge(reduce(merge, opencode, {}), generated))]
-
-    def wired(agent: str, targets: list[ConfigTarget]) -> list[ConfigTarget]:
-        """An agent dropped from the Loadout keeps its targets with nothing managed, so its record is released."""
-        return targets if agent in loadout.agents else [ConfigTarget(each.output, each.record, {}) for each in targets]
-
-    return [*wired("claude", claude), *wired("opencode", opencode_out)]
 
 
-def config_outputs(loadout: Loadout, skills: list[Skill]) -> list[Finding]:
+def config_outputs(wiring: Wiring) -> list[Finding]:
     """The Wiring check's config findings: the gaps in sync's own plan, so the two never disagree."""
     def findings(target: ConfigTarget) -> list[Finding]:
         if not target.output.exists() and leaves(target.wanted):
             return [stale(f"{tilde(target.output)} is not applied")]
         return [change.gap for change in config_plan(target)[0]]
-    return [finding for target in config_targets(loadout, skills) for finding in findings(target)]
-
-
-AGENT_OWNED = frozenset({"synced"})  # skill folders an agent writes itself, such as Claude's claude.ai sync
+    return [finding for target in config_targets(wiring) for finding in findings(target)]
 
 
 def recorded_leaves(record_path: Path) -> list[tuple[tuple[str, ...], Any]]:
@@ -1000,38 +1088,32 @@ def unrecorded(value: Any, recorded: list[tuple[tuple[str, ...], Any]], path: tu
     return [] if any(p == path and same(v, value) for p, v in recorded) else [(path, value)]
 
 
-def config_drift(output: Path, record_path: Path, part: Callable[[Any], Any] = lambda document: document) -> list[str]:
-    document, _ = read_json(output)
+def config_drift(target: ConfigTarget) -> list[str]:
+    document, _ = read_json(target.output)
     if not isinstance(document, dict):
         return []
-    return [f"{tilde(output)}: {show(path)} {json.dumps(value)}" for path, value in unrecorded(part(document), recorded_leaves(record_path))]
+    return [f"{tilde(target.output)}: {show(path)} {json.dumps(value)}"
+            for path, value in unrecorded(target.owned(document), recorded_leaves(target.record))]
 
 
-def skill_drift(folder: Path) -> list[str]:
-    entries = sorted(folder.iterdir()) if folder.is_dir() else []
+def skill_drift(agent: Agent) -> list[str]:
+    entries = sorted(agent.skills.iterdir()) if agent.skills.is_dir() else []
     return [
         f"{tilde(entry)}: unmanaged skill"
-        for entry in entries if not managed(entry) and entry.name not in AGENT_OWNED and not entry.name.startswith(".")
+        for entry in entries if not managed(entry) and entry.name not in agent.own_skills and not entry.name.startswith(".")
     ]
 
 
-def drift(loadout: Loadout) -> list[str]:
-    applied = LIFE / "applied"
-    claude = [
-        *config_drift(HOME / ".claude" / "settings.json", applied / "claude-settings.json"),
-        *config_drift(HOME / ".claude.json", applied / "claude-mcp.json", lambda document: {"mcpServers": document.get("mcpServers", {})}),
-    ]
-    opencode = config_drift(HOME / ".config" / "opencode" / "opencode.json", applied / "opencode.json")
+def drift(wiring: Wiring) -> list[str]:
+    agents = wired(wiring.loadout)
     return [
-        *(claude if "claude" in loadout.agents else []),
-        *(opencode if "opencode" in loadout.agents else []),
-        *(skill_drift(HOME / ".claude" / "skills") if "claude" in loadout.agents else []),
-        *(skill_drift(HOME / ".config" / "opencode" / "skills") if "opencode" in loadout.agents else []),
+        *(item for agent in agents for target in agent.configs(wiring) for item in config_drift(target)),
+        *(item for agent in agents for item in skill_drift(agent)),
     ]
 
 
 def drift_report(loadout: Loadout) -> int:
-    items = drift(loadout)
+    items = drift(wiring_of(loadout, find_skills(loadout, find_skillsets(loadout))))
     for item in items:
         print(f"drift  {item}")
     print(f"Drift: {len(items)} item{'' if len(items) == 1 else 's'}" if items else "Drift: none")
@@ -1316,9 +1398,9 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
 
 
 def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
-    skills = find_skills(loadout, find_skillsets(loadout))
-    links = link_changes(link_targets(loadout, skills))
-    configs = [config_plan(target) for target in config_targets(loadout, skills)]
+    wiring = wiring_of(loadout, find_skills(loadout, find_skillsets(loadout)))
+    links = link_changes(link_targets(wiring))
+    configs = [config_plan(target) for target in config_targets(wiring)]
     changes = [*links, *(change for found, _ in configs for change in found)]
     acts = [*(change.act for change in links if change.act), *(act for _, writes in configs for act in writes)]
     return sorted(changes, key=lambda change: change.order), acts
@@ -1367,21 +1449,6 @@ def loadout_at(at: str) -> int:
 IDLE = timedelta(minutes=15)
 
 
-def claude_times(transcripts: dict[str, Path], session: str) -> list[datetime]:
-    return [instant(record["timestamp"]) for record in session_records(transcripts[session])] if session in transcripts else []
-
-
-def opencode_times(session: str) -> list[datetime]:
-    """Each message's created time, read-only, as Harvest reads opencode's database."""
-    path = HOME / ".local" / "share" / "opencode" / "opencode.db"
-    if not path.is_file():
-        return []
-    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
-        rows = db.execute("select data from session_message where session_id = ? order by seq", (session,)).fetchall()
-    created = [(json.loads(data).get("time") or {}).get("created") for (data,) in rows]
-    return [datetime.fromtimestamp(ms / 1000, timezone.utc) for ms in created if isinstance(ms, (int, float))]
-
-
 def active_hours(times: list[datetime]) -> float:
     """Time between consecutive records, leaving out any gap longer than IDLE, so a session left open overnight counts no more than its work."""
     return sum(((later - earlier) for earlier, later in zip(times, times[1:]) if later - earlier <= IDLE), timedelta()).total_seconds() / 3600
@@ -1390,7 +1457,6 @@ def active_hours(times: list[datetime]) -> float:
 def loadout_report(days: int) -> int:
     """Sessions and active hours per Loadout over the last days, from the Day Entries' sessions and the agents' transcripts."""
     since = datetime.now().astimezone().date() - timedelta(days=days - 1)
-    transcripts = {path.stem: path for path in (HOME / ".claude" / "projects").glob("*/*.jsonl")}
     sessions: dict[str, str] = {}
     for entry in sorted((PROJECTS).glob("*/activity/*/*.md")):
         data = frontmatter(entry)[0] or {}
@@ -1403,7 +1469,8 @@ def loadout_report(days: int) -> int:
     totals: dict[str, tuple[int, float, int]] = {}
     for session, stamped in sessions.items():
         agent, _, key = session.partition(":")
-        times = opencode_times(key) if agent == "opencode" else claude_times(transcripts, key)
+        reader = next((each.session_times for each in AGENTS if each.name == agent), lambda _: [])
+        times = reader(key)
         name = loadout_name_at(times[0]) if times else stamped or "unknown"
         count, hours, missing = totals.get(name, (0, 0.0, 0))
         totals[name] = (count + 1, hours + active_hours(times), missing + (0 if times else 1))
@@ -1500,11 +1567,12 @@ def main(argv: list[str]) -> int:
     skillsets = find_skillsets(loadout)
     skills = find_skills(loadout, skillsets)
     projects, project_problems = read_projects(loadout)
-    links = link_findings(link_targets(loadout, skills))
-    wiring = (
+    wiring = wiring_of(loadout, skills)
+    links = link_findings(link_targets(wiring))
+    checks = (
         [("Collisions", [finding for finding in links if finding.level == "fail"])]
         if sources_only
-        else [("Wiring", links + profile_findings(loadout) + config_outputs(loadout, skills))]
+        else [("Wiring", links + prerequisite_findings(loadout) + config_outputs(wiring))]
     )
     return report(head + [
         ("External Skillsets", external_findings(skillsets)),
@@ -1514,7 +1582,7 @@ def main(argv: list[str]) -> int:
         ("Projects", project_problems),
         ("Freshness", freshness_findings(loadout)),
         ("Retention", retention_findings(loadout, projects)),
-        *wiring,
+        *checks,
     ])
 
 

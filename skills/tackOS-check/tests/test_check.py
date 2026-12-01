@@ -47,7 +47,7 @@ class Machine:
 
     def env(self) -> dict[str, str]:
         return {
-            **{key: value for key, value in os.environ.items() if key not in ("FORCE_COLOR", "NO_COLOR")},
+            **os.environ,
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.home),
             "GIT_CONFIG_GLOBAL": str(self.root / "gitconfig"),
@@ -574,61 +574,42 @@ def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None
     assert machine.run("--private", str(draft)) == (0, ["Private: none"])
 
 
-def test_overview_lists_each_layer_with_its_skills_and_skillsets_then_each_project(machine: Machine) -> None:
+LAYERS_HEADER = ["| Layer | Source | State | Rules | Skills | External Skillsets |", "|---|---|---|---|---|---|"]
+PROJECTS_HEADER = ["| Project | Repos | Dirs | Latest Day Entry |", "|---|---|---|---|"]
+
+
+def test_overview_tables_each_layer_with_its_skills_and_skillsets_then_each_project(machine: Machine) -> None:
     assert machine.run("--overview") == (0, [
-        "Layers, in Loadout order",
-        f"  tackOS  {GITHUB}tackOS  writable",
-        "    rules     AGENTS.md",
-        "    skills    alpha, recap",
-        f"  work  {GITHUB}tackOS-layer-work  writable",
-        "    rules     AGENTS.md",
-        "    skillset  acme (acme/skills, v1): ext",
-        "Projects",
-        "  demo",
-        "    repos     github.com/acme/app",
-        "    dirs      ~/work/demo",
-        "    latest    none",
+        "## Layers, in Loadout order",
+        "",
+        *LAYERS_HEADER,
+        "| tackOS | daviddenton/tackOS | writable | ✓ | alpha, recap |  |",
+        "| work | daviddenton/tackOS-layer-work | writable | ✓ |  | acme (acme/skills, v1): ext |",
+        "",
+        "## Projects",
+        "",
+        *PROJECTS_HEADER,
+        "| demo | github.com/acme/app | ~/work/demo | none |",
     ])
 
 
-def test_overview_colours_its_output_when_forced(machine: Machine) -> None:
+def test_overview_marks_read_only_layers_and_unpinned_skillsets_and_gives_each_ruleset_a_row(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
     machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
-    machine.write_json(".tackOS/layers/work/external/loose/skills-lock.json", {"version": 2, "skills": {"free": {"source": "loose/skills"}}})
-
-    status, lines = machine.run("--overview", env={"FORCE_COLOR": "1"})
-
-    assert status == 0
-    assert lines[0] == "\x1b[1mLayers, in Loadout order\x1b[0m"
-    assert f"  \x1b[1;36mtackOS\x1b[0m  {GITHUB}tackOS  \x1b[32mwritable\x1b[0m" in lines
-    assert f"  \x1b[1;36mwork\x1b[0m  {GITHUB}tackOS-layer-work  \x1b[33mread-only\x1b[0m" in lines
-    assert "    \x1b[2mrules\x1b[0m     AGENTS.md" in lines
-    assert "    Ruleset \x1b[35mkotlin\x1b[0m" in lines
-    assert "    \x1b[2mskillset\x1b[0m  loose (loose/skills, \x1b[33munpinned\x1b[0m): free" in lines
-    assert "      \x1b[2mskills\x1b[0m    kotlin-style" in lines
-    assert "  \x1b[1;36mdemo\x1b[0m" in lines
-    assert "    \x1b[2mlatest\x1b[0m    none" in lines
-
-
-def test_overview_is_plain_when_no_color_is_set(machine: Machine) -> None:
-    status, lines = machine.run("--overview", env={"FORCE_COLOR": "1", "NO_COLOR": "1"})
-
-    assert status == 0
-    assert not any("\x1b[" in line for line in lines)
-
-
-def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machine: Machine) -> None:
-    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
-    machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
-    machine.write(".tackOS/projects/demo/activity/2026/2026-11-28--ann--box.md", "---\n---\n")
-    machine.write(".tackOS/projects/demo/activity/2026/2026-11-29--bob--lap.md", "---\n---\n")
+    machine.write_json(".tackOS/layers/work/kotlin/external/loose/skills-lock.json", {"version": 2, "skills": {"free": {"source": "loose/skills"}}})
 
     status, lines = machine.run("--overview")
 
     assert status == 0
-    assert f"  work  {GITHUB}tackOS-layer-work  read-only" in lines
-    assert lines[lines.index("    Ruleset kotlin") + 1] == "      skills    kotlin-style"
-    assert "    latest    2026-11-29 bob@lap" in lines
+    work = lines.index("| work | daviddenton/tackOS-layer-work | **read-only** | ✓ |  | acme (acme/skills, v1): ext |")
+    assert lines[work + 1] == "| work › kotlin |  |  |  | kotlin-style | loose (loose/skills, **unpinned**): free |"
+
+
+def test_overview_names_each_projects_latest_day_entry(machine: Machine) -> None:
+    machine.write(".tackOS/projects/demo/activity/2026/2026-11-28--ann--box.md", "---\n---\n")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-11-29--bob--lap.md", "---\n---\n")
+
+    assert machine.run("--overview")[1][-1] == "| demo | github.com/acme/app | ~/work/demo | 2026-11-29 bob@lap |"
 
 
 def child(extends: str = "default", body: str = "") -> str:

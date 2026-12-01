@@ -1292,43 +1292,40 @@ def owner_part(layer: Entry, folder: Path) -> str:
     return "" if relative == Path(".") else str(relative)
 
 
-OVERVIEW_STYLES = {"heading": "1", "name": "1;36", "label": "2", "writable": "32", "notice": "33", "ruleset": "35"}
-Paint = Callable[[str, str], str]
+def row(*cells: str) -> str:
+    return f"| {' | '.join(cells)} |"
 
 
-def painter(environ: Mapping[str, str], is_terminal: bool) -> Paint:
-    """Styles text with ANSI colour on a terminal or under FORCE_COLOR; NO_COLOR always wins."""
-    colour = not environ.get("NO_COLOR") and (bool(environ.get("FORCE_COLOR")) or is_terminal)
-    return (lambda text, style: f"\x1b[{OVERVIEW_STYLES[style]}m{text}\x1b[0m") if colour else (lambda text, _: text)
+def table(header: tuple[str, ...], rows: list[str]) -> list[str]:
+    return [row(*header), "|" + "---|" * len(header), *rows]
 
 
-def labelled(paint: Paint, indent: str, label: str, value: str) -> str:
-    return f"{indent}{paint(label, 'label')}{' ' * (10 - len(label))}{value}"
+def short_source(source: str) -> str:
+    return source.removeprefix("https://github.com/")
 
 
-def skillset_summary(skillset: ExternalSkillset, paint: Paint) -> str:
+def skillset_summary(skillset: ExternalSkillset) -> str:
     entries = lock_entries(skillset)
     sources = sorted({str(entry.get("source", "?")) for entry in entries.values()})
-    refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or [paint("unpinned", "notice")]
+    refs = sorted({str(entry["ref"]) for entry in entries.values() if entry.get("ref")}) or ["**unpinned**"]
     return f"{skillset.path.name} ({', '.join(sources)}, {', '.join(refs)}): {', '.join(sorted(entries))}"
 
 
-def layer_overview(layer: Entry, skills: list[Skill], skillsets: list[ExternalSkillset], paint: Paint) -> list[str]:
+def layer_rows(layer: Entry, skills: list[Skill], skillsets: list[ExternalSkillset]) -> list[str]:
+    """The layer's row, then one row per Ruleset in it, each with the skills and skillsets in that part."""
     personal = [(owner_part(layer, s.path.parent), s.name) for s in skills if not s.external and s.path.is_relative_to(layer.path)]
-    own_skillsets = [(owner_part(layer, s.path.parent), skillset_summary(s, paint)) for s in skillsets if s.path.is_relative_to(layer.path)]
+    own_skillsets = [(owner_part(layer, s.path.parent), skillset_summary(s)) for s in skillsets if s.path.is_relative_to(layer.path)]
 
-    def part_lines(part: str, indent: str) -> list[str]:
-        names = [name for owner, name in personal if owner == part]
-        return [*([labelled(paint, indent, "skills", ", ".join(names))] if names else []),
-                *(labelled(paint, indent, "skillset", summary) for owner, summary in own_skillsets if owner == part)]
+    def part_cells(part: str) -> tuple[str, str]:
+        return (", ".join(name for owner, name in personal if owner == part),
+                "; ".join(summary for owner, summary in own_skillsets if owner == part))
 
     rulesets = sorted({owner for owner, _ in [*personal, *own_skillsets] if owner})
-    state = paint("read-only", "notice") if layer.read_only else paint("writable", "writable")
+    state = "**read-only**" if layer.read_only else "writable"
+    rules = "✓" if (layer.path / "AGENTS.md").is_file() else ""
     return [
-        f"  {paint(layer.name, 'name')}  {layer.source}  {state}",
-        *([labelled(paint, "    ", "rules", "AGENTS.md")] if (layer.path / "AGENTS.md").is_file() else []),
-        *part_lines("", "    "),
-        *(line for ruleset in rulesets for line in [f"    Ruleset {paint(ruleset, 'ruleset')}", *part_lines(ruleset, "      ")]),
+        row(layer.name, short_source(layer.source), state, rules, *part_cells("")),
+        *(row(f"{layer.name} › {ruleset}", "", "", "", *part_cells(ruleset)) for ruleset in rulesets),
     ]
 
 
@@ -1340,25 +1337,23 @@ def latest_entry(project: Project) -> str:
     return f"{day} {author}@{machine}"
 
 
-def project_overview(project: Project, paint: Paint) -> list[str]:
-    return [
-        f"  {paint(project.name, 'name')}",
-        *([labelled(paint, "    ", "repos", ", ".join(sorted(project.repos)))] if project.repos else []),
-        *([labelled(paint, "    ", "dirs", ", ".join(project.dirs))] if project.dirs else []),
-        labelled(paint, "    ", "latest", latest_entry(project)),
-    ]
+def project_row(project: Project) -> str:
+    return row(project.name, ", ".join(sorted(project.repos)), ", ".join(project.dirs), latest_entry(project))
 
 
 def overview_report(loadout: Loadout) -> int:
-    paint = painter(os.environ, sys.stdout.isatty())
     skillsets = find_skillsets(loadout)
     skills = find_skills(loadout, skillsets)
     projects, _ = read_projects(loadout)
     lines = [
-        paint("Layers, in Loadout order", "heading"),
-        *(line for layer in loadout.layers for line in layer_overview(layer, skills, skillsets, paint)),
-        paint("Projects", "heading"),
-        *(line for project in projects for line in project_overview(project, paint)),
+        "## Layers, in Loadout order",
+        "",
+        *table(("Layer", "Source", "State", "Rules", "Skills", "External Skillsets"),
+               [line for layer in loadout.layers for line in layer_rows(layer, skills, skillsets)]),
+        "",
+        "## Projects",
+        "",
+        *table(("Project", "Repos", "Dirs", "Latest Day Entry"), [project_row(project) for project in projects]),
     ]
     print("\n".join(lines))
     return 0
@@ -1376,17 +1371,17 @@ def put(node: Any, path: tuple[str, ...], value: Any) -> Any:
     return {**base, head: put({} if child is MISSING else child, rest, value)}
 
 
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
 def write_document(path: Path, value: Any) -> None:
     """A config file, in the format its extension names. TOML comes back without the owner's comments."""
     if path.suffix != ".toml":
         return write_json(path, value)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(tomli_w.dumps(value), encoding="utf-8")
-
-
-def write_json(path: Path, value: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
 def cut(node: Any, path: tuple[str, ...], value: Any) -> Any:
@@ -1535,8 +1530,12 @@ def config_plan(target: ConfigTarget) -> tuple[list[Change], list[Callable[[], N
     return [*changes, *conflicts], writes if merged.steps else []
 
 
-def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
+def plan(loadout: Loadout, files_only: bool = False) -> tuple[list[Change], list[Callable[[], None]]]:
+    """Sync's whole plan; or, for the recap after a pull, only the written files of wired agents, which copy layer content."""
     wiring = wiring_of(loadout, find_skills(loadout, find_skillsets(loadout)))
+    if files_only:
+        changes = file_changes({path: text for path, text in file_targets(wiring).items() if text is not None})
+        return sorted(changes, key=lambda change: change.order), [change.act for change in changes if change.act]
     links = [*link_changes(link_targets(wiring)), *file_changes(file_targets(wiring))]
     configs = [config_plan(target) for target in config_targets(wiring)]
     changes = [*links, *(change for found, _ in configs for change in found)]
@@ -1544,8 +1543,8 @@ def plan(loadout: Loadout) -> tuple[list[Change], list[Callable[[], None]]]:
     return sorted(changes, key=lambda change: change.order), acts
 
 
-def plan_report(loadout: Loadout, apply: bool) -> int:
-    changes, acts = plan(loadout)
+def plan_report(loadout: Loadout, apply: bool, files_only: bool = False) -> int:
+    changes, acts = plan(loadout, files_only)
     collisions = sum(change.collision for change in changes)
     conflicts = sum(change.conflict for change in changes)
     counted = len(changes) - collisions - conflicts
@@ -1696,6 +1695,8 @@ def main(argv: list[str]) -> int:
         return overview_report(loadout)
     if "--private" in argv and loadout is not None:
         return private_report(loadout, Path(argv[argv.index("--private") + 1]))
+    if "--files" in argv and loadout is not None:
+        return plan_report(loadout, apply=True, files_only=True)
     if ("--plan" in argv or "--apply" in argv) and loadout is not None:
         return plan_report(loadout, apply="--apply" in argv)
     head = [("Loadout", loadout_problems), ("Credentials", credential_findings())]

@@ -101,3 +101,11 @@ _Avoid_: workspace, checkout, install, environment, setup, profile
 **Active Loadout**:
 The one Loadout that a machine's agents are wired to now. Switching changes it, and the wiring follows.
 _Avoid_: current loadout, selected loadout
+
+**Ref**:
+The point in a layer's or Project's history that a Loadout entry asks for: a tag, a branch or a commit. Without one, the entry follows its default branch.
+_Avoid_: version, revision
+
+**Pinned**:
+Said of an entry whose ref is a tag or a commit: it stays at that point until the Loadout names another, and nothing can push to it, so it is read-only.
+_Avoid_: locked, frozen

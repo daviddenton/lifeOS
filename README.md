@@ -27,7 +27,7 @@ tackOS                        the machinery, with nobody's opinions in it
 
 A **Local Layer** is for anything that should never be pushed, such as a setting that names a repo, person or client. List it in your Loadout as `- folder: local`, and create `~/.tackOS/layers/local` with a scope line saying it's never pushed. Nothing backs it up, so copy `~/.tackOS` across when you rebuild the machine.
 
-A **read-only layer** is one that this machine uses but doesn't change, such as a layer someone else owns. Give its Loadout entry `read-only: true`. Sync pulls and wires it like any other layer, but the Retro never proposes a change to it. A proposal that belongs there goes to the next writable layer after it in the Loadout instead, or onto the For you list if there isn't one.
+A **read-only layer** is one that this machine uses but doesn't change, such as a layer someone else owns. Give its Loadout entry `read-only: true`. Sync pulls and wires it like any other layer, but the Retro never proposes a change to it. A proposal that belongs there goes to the next writable layer after it in the Loadout instead, or onto the For you list if there isn't one. To run a definite version of a layer, give its entry a `ref:` such as `refs/tags/v1.2.0`: a tag or commit pins it, and a pinned layer is read-only without the flag. A branch (`refs/heads/stable`) is followed and stays writable.
 
 A layer can hold any of these:
 

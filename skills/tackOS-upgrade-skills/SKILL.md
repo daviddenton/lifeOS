@@ -14,7 +14,7 @@ A skillset is pinned by **tag**: each entry in its lock carries `"ref": "<tag>"`
 
 Find every `external/<skillset>/skills-lock.json` under each layer in `~/.tackOS/layers/`. For each skillset, read its upstream (`source`), its current tag (`ref`) and its skill names. Look up the upstream's latest release with `gh api repos/<source>/releases/latest --jq .tag_name`.
 
-Classify each skillset as **read-only** (its layer's Loadout entry has `read-only: true`, so the skillset is left as it is), **current** (its tag is the latest release), **behind** (it has a newer release), or **unpinned**. Only a behind skillset goes on to step 2.
+Classify each skillset as **read-only** (its layer's Loadout entry has `read-only: true` or a tag or SHA `ref`, so the skillset is left as it is), **current** (its tag is the latest release), **behind** (it has a newer release), or **unpinned**. Only a behind skillset goes on to step 2.
 
 Done when every skillset is classified.
 

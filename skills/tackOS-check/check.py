@@ -69,6 +69,7 @@ class Layer:
     is_git: bool
     source: str = ""
     read_only: bool = False
+    ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class ProjectRef:
     name: str
     path: Path
     is_git: bool
+    ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -200,12 +202,35 @@ def entry_name(entry: Any, prefix: str, flags: frozenset[str]) -> tuple[str, boo
     if not isinstance(entry, dict):
         return None
     sources = [key for key in ("url", "folder") if key in entry]
-    extra = set(entry) - set(sources)
+    extra = set(entry) - set(sources) - {"ref"}
     if len(sources) != 1 or not isinstance(entry[sources[0]], str) or not extra <= flags:
         return None
-    if not all(isinstance(entry[flag], bool) for flag in extra):
+    if not all(isinstance(entry[flag], bool) for flag in extra) or not isinstance(entry.get("ref", ""), str):
         return None
     return (repo_name(entry["url"]).removeprefix(prefix), True) if "url" in entry else (entry["folder"], False)
+
+
+SHA = re.compile(r"[0-9a-f]{7,40}")
+
+
+def is_pinned(ref: str) -> bool:
+    """A tag or a commit cannot be pushed to, so an entry pinned to one is read-only without a flag."""
+    return ref.startswith("refs/tags/") or bool(SHA.fullmatch(ref))
+
+
+def ref_problems(entry: dict[str, Any]) -> list[tuple[str, str]]:
+    """What is wrong with an entry's ref: a folder has no history, a ref is written in full, and a pinned entry needs no flag."""
+    if "ref" not in entry:
+        return []
+    ref = entry["ref"]
+    if "folder" in entry:
+        return [(f"folder {entry['folder']} cannot have a ref, since it has no git history", "remove the ref line")]
+    if not (ref.startswith(("refs/tags/", "refs/heads/")) or SHA.fullmatch(ref)):
+        return [(f"{entry['url']} ref {ref} is not refs/tags/<name>, refs/heads/<name> or a commit SHA",
+                 f"write refs/tags/{ref} or refs/heads/{ref}")]
+    if is_pinned(ref) and "read-only" in entry:
+        return [(f"{entry['url']} is read-only through its tag or SHA ref", "remove the read-only line")]
+    return []
 
 
 def layer_name(entry: Any) -> tuple[str, bool] | None:
@@ -275,6 +300,8 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[F
           else [("layers must be a list of url or folder entries, without tackOS, which the root lists", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
           else [("projects must be a list of url or folder entries", edit)]),
+        *(problem for entries in (layers, projects) if isinstance(entries, list)
+          for entry in entries if isinstance(entry, dict) for problem in ref_problems(entry)),
         *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENTS)
           else [("agents may name only claude and opencode", edit)]),
     ]
@@ -320,18 +347,33 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
         author=author,
         machine=machine_name(),
         layers=tuple(
-            Layer(name, LAYERS / name, is_git, entry.get("url", "folder"), entry.get("read-only", False))
+            Layer(name, LAYERS / name, is_git, entry.get("url", "folder"),
+                  entry.get("read-only", False) or is_pinned(entry.get("ref", "")), entry.get("ref", ""))
             for entry in layers for name, is_git in [layer_name(entry)]
         ),
         projects=tuple(
-            ProjectRef(name, LIFE / "projects" / name, is_git)
-            for name, is_git in (project_name(entry) for entry in projects)
+            ProjectRef(name, LIFE / "projects" / name, is_git, entry.get("ref", ""))
+            for entry in projects for name, is_git in [project_name(entry)]
         ),
         agents=agents,
     )
     missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
     nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per sync's Machine name section")]
-    return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing)]
+    checkouts = [finding for entry in (*loadout.layers, *loadout.projects)
+                 if entry.ref and entry.path.is_dir() for finding in checkout_findings(entry.path, entry.ref)]
+    return loadout, [*nameless, *(fail(f"{tilde(entry.path)} is missing", missing_fix(entry)) for entry in missing), *checkouts]
+
+
+def checkout_findings(path: Path, ref: str) -> list[Finding]:
+    """A clone is at its entry's ref: HEAD at the tag's or SHA's commit, or on the branch."""
+    if ref.startswith("refs/heads/"):
+        on = git(path, "symbolic-ref", "-q", "HEAD").stdout.strip()
+        return [] if on == ref else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
+    wanted = git(path, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").stdout.strip()
+    if not wanted:
+        return [fail(f"{tilde(path)} does not have {ref}", SYNC)]
+    head = git(path, "rev-parse", "HEAD").stdout.strip()
+    return [] if head == wanted else [fail(f"{tilde(path)} is not checked out at {ref}", SYNC)]
 
 
 def missing_fix(entry: Layer | ProjectRef) -> str:

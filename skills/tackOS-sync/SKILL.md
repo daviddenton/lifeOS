@@ -90,6 +90,8 @@ layers:                  # order matters: later layers win config scalars
   - url: https://github.com/tackOS-dev/tackOS    # a root lists tackOS first
   - url: https://github.com/someone/tackOS-layer-shared
     read-only: true      # pulled and wired, but the Retro never changes it
+  - url: https://github.com/someone/tackOS-layer-pinned
+    ref: refs/tags/v1.2.0  # pinned: read-only, so no read-only line
   - url: https://github.com/daviddenton/tackOS-layer-work
 projects:
   - url: https://github.com/daviddenton/tackOS-project-http4k
@@ -117,7 +119,7 @@ Machine-wide files, which no Loadout names:
 - `~/.tackOS/loadouts/active`: the Active Loadout's name. When it is absent, the only Loadout is active; with several, none is, and the check asks for a switch.
 - `~/.tackOS/loadouts/switches.log`: one line per switch, `<ISO time with offset> <name>`. Harvest finds a session's Loadout from the last line before the session started; a session before the first line belongs to the Loadout on that line.
 
-The wired layer order is: the root's layers, then each child's down the chain. A Loadout lists its own Machine Layer and Local Layer (`folder: local`, never committed or pushed), usually last in the root, so a child's layers come after them. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
+The wired layer order is: the root's layers, then each child's down the chain. A Loadout lists its own Machine Layer and Local Layer (`folder: local`, never committed or pushed), usually last in the root, so a child's layers come after them. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)). A `url:` layer or Project may carry `ref:`, written in full: `refs/tags/<name>`, `refs/heads/<name>` or a commit SHA. Its clone is checked out there; without one it follows its default branch. A tag or SHA **pins** the entry, which makes it read-only (nothing can push to it), so it takes no `read-only` line. A branch ref stays writable unless `read-only: true` says otherwise.
 
 `~/.tackOS/` stores no absolute paths.
 

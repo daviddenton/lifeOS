@@ -878,3 +878,65 @@ def test_report_counts_opencode_sessions_from_its_database(machine: Machine) -> 
                   f"---\ntitle: x\ndate: {start.date()}\nsessions: [opencode:ses_1]\n---\n")
 
     assert machine.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
+
+
+def pin_work(machine: Machine, entry: str) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md",
+                  LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n{entry}"))
+
+
+def tag_work(machine: Machine, tag: str) -> Path:
+    work = machine.life / "layers" / "work"
+    machine.git(work, "tag", tag)
+    return work
+
+
+def test_a_layer_checked_out_at_its_tag_passes(machine: Machine) -> None:
+    tag_work(machine, "v1")
+    pin_work(machine, "    ref: refs/tags/v1\n")
+    assert problems(machine.run()[1]) == ["Check: ok"]
+
+
+def test_a_layer_checked_out_on_its_branch_ref_passes(machine: Machine) -> None:
+    pin_work(machine, "    ref: refs/heads/main\n    read-only: true\n")
+    assert problems(machine.run()[1]) == ["Check: ok"]
+
+
+def test_a_layer_moved_off_its_tag_fails(machine: Machine) -> None:
+    work = tag_work(machine, "v1")
+    (work / "later.md").write_text("later\n")
+    machine.git(work, "add", "-A")
+    machine.git(work, "commit", "-q", "-m", "later")
+    pin_work(machine, "    ref: refs/tags/v1\n")
+    assert "FAIL  Loadout: ~/.tackOS/layers/work is not checked out at refs/tags/v1 · fix: /tackOS-sync" in machine.run()[1]
+
+
+def test_a_branch_ref_not_checked_out_fails(machine: Machine) -> None:
+    pin_work(machine, "    ref: refs/heads/stable\n")
+    assert "FAIL  Loadout: ~/.tackOS/layers/work is not checked out at refs/heads/stable · fix: /tackOS-sync" in machine.run()[1]
+
+
+REF_FAULTS = [
+    ("    ref: refs/tags/v9\n",
+     "FAIL  Loadout: ~/.tackOS/layers/work does not have refs/tags/v9 · fix: /tackOS-sync"),
+    ("    ref: refs/tags/v1\n    read-only: true\n",
+     f"FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: {GITHUB}tackOS-layer-work is read-only through its tag or SHA ref · fix: remove the read-only line"),
+    ("    ref: v1\n",
+     f"FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: {GITHUB}tackOS-layer-work ref v1 is not refs/tags/<name>, refs/heads/<name> or a commit SHA · fix: write refs/tags/v1 or refs/heads/v1"),
+]
+
+
+@pytest.mark.parametrize("entry, expected", REF_FAULTS, ids=["missing tag", "read-only beside a tag", "short ref"])
+def test_each_ref_fault_fails_with_its_fix(machine: Machine, entry: str, expected: str) -> None:
+    tag_work(machine, "v1")
+    pin_work(machine, entry)
+    code, lines = machine.run()
+    assert code == 1
+    assert expected in lines
+
+
+def test_a_folder_entry_cannot_have_a_ref(machine: Machine) -> None:
+    machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", "  - folder: local\n    ref: refs/heads/main\nprojects:"))
+    assert ("FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: folder local cannot have a ref, since it has no git history"
+            " · fix: remove the ref line") in machine.run()[1]

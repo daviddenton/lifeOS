@@ -1,13 +1,13 @@
 # tackOS
 
-A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in any agent harness (today, Claude Code, opencode, Codex and Antigravity CLI).
+A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in any coding agent (today, Claude Code, opencode, Codex and Antigravity CLI).
 
 ## Language
 
 ### Layers
 
 **OS Layer**:
-A version-controlled bundle of agent instructions and skills that stacks with other layers in a Loadout.
+A bundle of agent instructions, skills and settings, in a git repo or a local folder, that stacks with other layers in a Loadout.
 _Avoid_: config, dotfiles, harness
 
 **tackOS**:
@@ -19,7 +19,7 @@ An owner's OS Layer whose scope line says it holds ways of working for every dom
 _Avoid_: core, defaults, personal layer
 
 **Area OS Layer**:
-An OS Layer for one area of life or work, stacked on tackOS, and listed only by the Loadouts that need it. The owner's are **tackOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **tackOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
+An OS Layer for one area of life or work, stacked on tackOS, and listed only by the Loadouts that need it. For example, **tackOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **tackOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
 
 **Machine Layer**:
 An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Each Loadout on that machine lists it. Any name works; `tackOS-layer-<machine>`, after the name the machine reports, is the convention.
@@ -35,7 +35,7 @@ The first paragraph under the title of a layer's `AGENTS.md`, or of its `README.
 _Avoid_: description, purpose
 
 **Ruleset**:
-A technology-specific set of rules and skills, in its own folder within an OS Layer (e.g. Kotlin, http4k, TypeScript).
+A technology-specific set of skills, in its own folder within an OS Layer (e.g. Kotlin, http4k, TypeScript).
 _Avoid_: profile, stack
 
 ### Skills
@@ -83,7 +83,7 @@ A line an agent writes, exactly `tackOS: working on <project>`, when work moves 
 _Avoid_: tag, switch
 
 **Harvest**:
-The step that reads the agents' own sessions, up to the time it runs, and turns each stretch of one (split at claims) into an Activity Log entry in the one Project it belongs to. The only thing that writes to an Activity Log.
+The step that reads the agents' own sessions, up to the time it runs, and turns each stretch of one (split at claims) into a Day Entry in the one Project it belongs to: a paraphrase, never the transcript, code or logs. The only thing that writes to an Activity Log.
 _Avoid_: capture, sync, import
 
 **Retro**:
@@ -95,7 +95,7 @@ A setting, MCP server or skill that an agent holds but no OS Layer declares, fou
 _Avoid_: unmanaged config, local changes
 
 **Loadout**:
-A named set of OS Layers, Projects and agents for one kind of work, such as developing or managing people, and portable to another machine. A machine holds one or more; the first is usually named `default`. A Project exists independently of any machine or Loadout.
+A named set of OS Layers, Projects and agents for one kind of work, such as developing or managing people. Its file is private to the machine and holds no absolute paths, so it can be copied to another. A machine holds one or more; the first is usually named `default`. A Project exists independently of any machine or Loadout.
 _Avoid_: workspace, checkout, install, environment, setup, profile
 
 **Active Loadout**:

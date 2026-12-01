@@ -95,7 +95,7 @@ A setting, MCP server or skill that an agent holds but no OS Layer declares, fou
 _Avoid_: unmanaged config, local changes
 
 **Loadout**:
-A named set of OS Layers, Projects and agents for one kind of work, such as developing or managing people, and portable to another machine. A machine holds one or more; the first is named `default`. A Project exists independently of any machine or Loadout.
+A named set of OS Layers, Projects and agents for one kind of work, such as developing or managing people, and portable to another machine. A machine holds one or more; the first is usually named `default`. A Project exists independently of any machine or Loadout.
 _Avoid_: workspace, checkout, install, environment, setup, profile
 
 **Active Loadout**:

@@ -56,7 +56,10 @@ class Machine:
         return self.tackOS / "credentials"
 
     def loadout(self) -> str:
-        return (self.tackOS / "loadout.md").read_text()
+        return (self.tackOS / "loadouts/default/loadout.md").read_text()
+
+    def author(self) -> str:
+        return (self.tackOS / "author").read_text()
 
     def log(self, name: str) -> list[str]:
         path = self.home / f"{name}.log"
@@ -163,7 +166,7 @@ def test_piped_through_curl_claude_gets_the_terminal_device_not_dev_tty(machine:
 
     machine.run_in_terminal(answers())
 
-    assert (machine.tackOS / "loadout.md").exists()
+    assert (machine.tackOS / "loadouts/default/loadout.md").exists()
     assert len(machine.log("claude")) == 1
     assert machine.log("claude")[0].startswith("/dev/tty") and machine.log("claude")[0] != "/dev/tty"
 
@@ -207,8 +210,8 @@ def test_the_loadout_lists_tackOS_first_then_the_layers_and_Projects_asked_for(m
     result = machine.run(typed)
 
     assert result.returncode == 0, result.stderr
+    assert machine.author() == "Dave\n"
     assert machine.loadout() == f"""---
-author: Dave
 layers:
   - url: {DEFAULT_TACKOS}
   - url: https://github.com/someone/tackOS-layer-base
@@ -245,8 +248,8 @@ projects: []""" in machine.loadout()
 def test_with_every_default_the_loadout_holds_tackOS_alone(machine: Machine) -> None:
     machine.run(answers())
 
+    assert machine.author() == f"{getpass.getuser()}\n"
     assert machine.loadout() == f"""---
-author: {getpass.getuser()}
 layers:
   - url: {DEFAULT_TACKOS}
 projects: []
@@ -311,3 +314,39 @@ def test_a_second_run_takes_the_tackOS_repo_and_the_agents_from_the_loadout(mach
     assert result.returncode == 0, result.stderr
     assert origin(machine) == FORK
     assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"] * 2
+
+
+def test_a_first_run_makes_default_the_active_loadout_and_logs_it(machine: Machine) -> None:
+    machine.run(answers())
+
+    assert (machine.tackOS / "loadouts/active").read_text() == "default\n"
+    log = (machine.tackOS / "loadouts/switches.log").read_text().splitlines()
+    assert len(log) == 1 and log[0].endswith(" default")
+
+
+def test_a_machine_from_before_loadouts_is_rerun_without_questions(machine: Machine) -> None:
+    machine.publish(FORK, "fork\n")
+    machine.logging_fake("opencode")
+    machine.tackOS.mkdir()
+    (machine.tackOS / "loadout.md").write_text(f"---\nauthor: ann\nlayers:\n  - url: {FORK}\nprojects: []\nagents: [opencode]\n---\n")
+    machine.credentials.write_text("https://tackOS:secret@github.com\n")
+
+    result = machine.run()
+
+    assert result.returncode == 0, result.stderr
+    assert origin(machine) == FORK
+    assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"]
+    assert not (machine.tackOS / "loadouts").exists()
+
+
+def test_a_rerun_reads_a_default_loadout_whose_lists_are_not_indented(machine: Machine) -> None:
+    machine.publish(FORK, "fork\n")
+    default = machine.tackOS / "loadouts/default/loadout.md"
+    default.parent.mkdir(parents=True)
+    default.write_text(f"---\nlayers:\n- url: {FORK}\nprojects: []\nagents: [claude]\n---\n")
+    machine.credentials.write_text("https://tackOS:secret@github.com\n")
+
+    result = machine.run()
+
+    assert result.returncode == 0, result.stderr
+    assert origin(machine) == FORK

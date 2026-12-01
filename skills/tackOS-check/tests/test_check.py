@@ -722,6 +722,7 @@ def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> N
         "agents": ["claude"],
     }
     assert default.read_text().endswith("\nNotes stay with the Loadout.\n")
+    assert "\nagents: [claude]\n" in default.read_text()
     assert (machine.life / "loadouts" / "active").read_text() == "default\n"
     log = (machine.life / "loadouts" / "switches.log").read_text().splitlines()
     assert len(log) == 1 and log[0].endswith(" default")

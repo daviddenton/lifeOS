@@ -1210,9 +1210,17 @@ def plan_report(loadout: Loadout, apply: bool) -> int:
     return 1 if collisions else 0
 
 
+class LoadoutDumper(yaml.SafeDumper):
+    """Writes a list of names inline (agents: [claude]), as bootstrap reads it, and lists of entries as blocks."""
+
+
+LoadoutDumper.add_representer(list, lambda dumper, items: dumper.represent_sequence(
+    "tag:yaml.org,2002:seq", items, flow_style=all(isinstance(item, str) for item in items)))
+
+
 def write_front(path: Path, data: dict[str, Any], body: str = "") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}", encoding="utf-8")
+    path.write_text(f"---\n{yaml.dump(data, Dumper=LoadoutDumper, sort_keys=False)}---\n{body}", encoding="utf-8")
 
 
 def switch_line(name: str) -> str:

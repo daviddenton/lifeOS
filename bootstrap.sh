@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Takes a blank machine to an agent running /tackOS-sync: the tools, the agents you choose, the token, the Loadout, the tackOS clone.
+# Takes a blank machine to an agent running /tackOS-sync: the tools, the agents you choose, the token, Loadout default, the tackOS clone.
 # Run it with: curl -fsSL https://raw.githubusercontent.com/tackOS-dev/tackOS/main/bootstrap.sh | bash
 # Safe to run again: each step that is already done is skipped.
 set -euo pipefail
@@ -7,7 +7,10 @@ set -euo pipefail
 ROOT="$HOME/.tackOS"
 CLONE="$ROOT/layers/tackOS"
 CREDENTIALS="$ROOT/credentials"
-LOADOUT="$ROOT/loadout.md"
+LOADOUTS="$ROOT/loadouts"
+DEFAULT="$LOADOUTS/default/loadout.md"
+# A machine from before Loadouts keeps its single file until sync migrates it.
+OLD_LOADOUT="$ROOT/loadout.md"
 HELPER='store --file ~/.tackOS/credentials'
 DEFAULT_TACKOS=https://github.com/tackOS-dev/tackOS
 # opencode offers only global commands after /, and sync is what creates them.
@@ -27,11 +30,20 @@ install_tools() {
 
 is_url() { [[ "$1" == https://* ]]; }
 
+# The Loadout a re-run reads: default, or the single file of a machine from before Loadouts.
+existing_loadout() {
+  local file
+  for file in "$DEFAULT" "$OLD_LOADOUT"; do
+    if [[ -f "$file" ]]; then echo "$file"; return; fi
+  done
+}
+
 # The tackOS repo: the Loadout's first layer, or the owner's choice on a first run.
 choose_tackOS() {
-  local url
-  if [[ -f "$LOADOUT" ]]; then
-    sed -n '/^layers:/,/^[a-z]/s/^  - url: *//p' "$LOADOUT" | head -1
+  local url loadout
+  loadout=$(existing_loadout)
+  if [[ -n "$loadout" ]]; then
+    sed -n '/^layers:/,/^[a-z]/s/^ *- url: *//p' "$loadout" | head -1
     return
   fi
   while true; do
@@ -44,9 +56,10 @@ choose_tackOS() {
 
 # The agents the Loadout names (both when it names none), or the owner's choice on a first run.
 choose_agents() {
-  local answer agents
-  if [[ -f "$LOADOUT" ]]; then
-    agents=$(sed -n 's/^agents: *\[\(.*\)\]$/\1/p' "$LOADOUT" | tr -d ',')
+  local answer agents loadout
+  loadout=$(existing_loadout)
+  if [[ -n "$loadout" ]]; then
+    agents=$(sed -n 's/^agents: *\[\(.*\)\]$/\1/p' "$loadout" | tr -d ',')
     echo "${agents:-claude opencode}"
     return
   fi
@@ -124,7 +137,7 @@ layer_entry() {
 
 write_loadout() {
   local tackOS=$1 agents=$2 author layer_urls layers projects url
-  [[ -f "$LOADOUT" ]] && return
+  [[ -n "$(existing_loadout)" ]] && return
   read -rp "Your name, for Day Entries [$(id -un)]: " author || true
   echo "Layer repo URLs after tackOS, one per line, then an empty line:" >&2
   layer_urls=$(repo_urls)
@@ -132,11 +145,16 @@ write_loadout() {
   layers=$(for url in "$tackOS" $layer_urls; do layer_entry "$url"; done)
   echo "Project repo URLs, one per line, then an empty line:" >&2
   projects=$(repo_urls | sed 's/^/  - url: /')
+  mkdir -p "$(dirname "$DEFAULT")"
   {
-    printf -- '---\nauthor: %s\nlayers:\n%s\n' "${author:-$(id -un)}" "$layers"
+    printf -- '---\nlayers:\n%s\n' "$layers"
     if [[ -n "$projects" ]]; then printf 'projects:\n%s\n' "$projects"; else echo 'projects: []'; fi
     printf 'agents: [%s]\n---\n' "${agents// /, }"
-  } > "$LOADOUT"
+  } > "$DEFAULT"
+  echo "${author:-$(id -un)}" > "$ROOT/author"
+  echo default > "$LOADOUTS/active"
+  # One line per switch, as check.py --switch writes it: an ISO time with its offset, then the name.
+  echo "$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/') default" > "$LOADOUTS/switches.log"
 }
 
 clone_tackOS() {

@@ -25,7 +25,7 @@ tackOS                        the machinery, with nobody's opinions in it
         local                 a Local Layer: a folder on this machine, never pushed
 ```
 
-A **Local Layer** is for anything that should never be pushed, such as a setting that names a repo, person or client. List it last in the Loadout as `- folder: local`, and create `~/.tackOS/layers/local` with a scope line saying it's never pushed. Nothing backs it up, so copy `~/.tackOS` across when you rebuild the machine.
+A **Local Layer** is for anything that should never be pushed, such as a setting that names a repo, person or client. List it last in `~/.tackOS/machine.md` as `- folder: local`, and create `~/.tackOS/layers/local` with a scope line saying it's never pushed. Nothing backs it up, so copy `~/.tackOS` across when you rebuild the machine.
 
 A **read-only layer** is one that this machine uses but doesn't change, such as a layer someone else owns. Give its Loadout entry `read-only: true`. Sync pulls and wires it like any other layer, but the Retro never proposes a change to it. A proposal that belongs there goes to the next writable layer after it in the Loadout instead, or onto the For you list if there isn't one.
 
@@ -45,13 +45,19 @@ Skill names must be unique across all your layers, because agents find skills by
 
 ### The Loadout
 
-A **Loadout** is everything one machine carries: its layers, its Projects and the agents to wire up. It's a single file, `~/.tackOS/loadout.md`. Everything tackOS owns lives under `~/.tackOS/`, with no absolute paths, so you can zip it up and unpack it on another machine:
+A **Loadout** is a named set of layers, Projects and agents for one kind of work, such as developing or managing people. A machine holds one or more, and the first is `default`. One is the **Active Loadout**: the one your agents are wired to now. `/tackOS-switch <name>` changes it and rewires the agents. A Loadout can `extend` another and add to it, so `manager` can take everything in `default` and add a layer of its own.
+
+The Machine Layer and the Local Layer belong to the machine, not to a Loadout, so they come after every Loadout's layers. Everything tackOS owns lives under `~/.tackOS/`, with no absolute paths, so you can zip it up and unpack it on another machine:
 
 ```
 ~/.tackOS/
-  loadout.md              the Loadout (private to this machine, never committed)
+  loadouts/<name>/loadout.md  one Loadout (private to this machine, never committed)
+  loadouts/active         the Active Loadout's name
+  loadouts/switches.log   when each Loadout became active, so Harvest knows which one a session ran under
+  author                  your name, for Day Entries
+  machine.md              the Machine and Local Layers
   credentials             the token that reaches your tackOS repos
-  layers/<layer>/         one checkout per layer, the only working copy; <layer> is the repo name without tackOS-layer-, or a Local Layer's folder
+  layers/<layer>/         one checkout per layer, shared by every Loadout that lists it, the only working copy; <layer> is the repo name without tackOS-layer-, or a Local Layer's folder
   projects/<name>/        one folder per Project
   applied/                what sync wrote into each agent's config
 ```
@@ -138,12 +144,12 @@ If anything looks wrong, ask your agent to check tackOS. That runs `tackOS-check
 
 ## Growing from there
 
-Each step below ends the same way: change the Loadout or a layer, then run `/tackOS-sync`.
+Each step below ends the same way: change a Loadout or a layer, then run `/tackOS-sync`.
 
 ### Add a Project
 
 1. Create a private repo called `tackOS-project-<name>`, and add it to your token.
-2. Add `- url: <its URL>` under `projects:` in `~/.tackOS/loadout.md`. For a Project without git, add `- folder: <name>` instead.
+2. Add `- url: <its URL>` under `projects:` in the Loadout's `~/.tackOS/loadouts/<name>/loadout.md`. For a Project without git, add `- folder: <name>` instead.
 3. Run `/tackOS-sync`. It clones the repo to `~/.tackOS/projects/<name>/`.
 4. Write `project.md` there, then commit and push it:
    ```markdown

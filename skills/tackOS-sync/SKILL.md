@@ -156,7 +156,7 @@ Everything is optional except that a layer is a git repo, or a folder for a Loca
 - `skills/<name>/SKILL.md`: Personal Skills. A Ruleset is a folder in its layer with its own `skills/` and `external/`.
 - `external/<skillset>/skills-lock.json`: one External Skillset, written by `tackOS-upgrade-skills`. Its `.agents/` dir is gitignored and restored by step 4.
 - `config/mcp.json`: the agent-neutral MCP fragment ([MCP servers](#mcp-servers)).
-- `agents/<agent>/`: each agent's own config fragment, which its file's Config section names. Sync still reads a fragment in its old place, `config/claude-settings.json` or `config/opencode.json`, and the check warns until it moves.
+- `agents/<agent>/`: each agent's own config fragment, which its file's Config section names, and anything else its Wiring section links, such as opencode's `plugins/`. Sync still reads a fragment in its old place, `config/claude-settings.json` or `config/opencode.json`, and the check warns until it moves.
 
 Find skills with `**/skills/*/SKILL.md` and `**/external/*/.agents/skills/*/SKILL.md`; ignore anything else under `.agents/`.
 

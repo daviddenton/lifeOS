@@ -967,8 +967,20 @@ PROFILES = (".zshrc", ".bashrc", ".profile")
 OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
 
 
+OPENCODE_PLUGINS = "agents/opencode/plugins"
+
+
+def opencode_plugins(loadout: Loadout) -> list[Path]:
+    """Each layer's TUI plugin folders: opencode loads every folder in its plugins folder."""
+    folders = [layer.path / OPENCODE_PLUGINS for layer in loadout.layers]
+    return [plugin for folder in folders if folder.is_dir() for plugin in sorted(folder.iterdir()) if plugin.is_dir()]
+
+
 def opencode_links(wiring: Wiring) -> dict[Path, Path]:
-    return {OPENCODE / "skills" / skill.name: skill.path for skill in wiring.skills}
+    return {
+        **{OPENCODE / "skills" / skill.name: skill.path for skill in wiring.skills},
+        **{OPENCODE / "plugins" / plugin.name: plugin for plugin in opencode_plugins(wiring.loadout)},
+    }
 
 
 def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
@@ -1019,7 +1031,7 @@ AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
           fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
           own_skills=frozenset({"synced"})),
-    Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills",), links=opencode_links,
+    Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills", OPENCODE / "plugins"), links=opencode_links,
           fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
 )
 AGENT_NAMES = tuple(agent.name for agent in AGENTS)

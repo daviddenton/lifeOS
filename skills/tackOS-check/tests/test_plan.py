@@ -234,6 +234,21 @@ def test_a_skill_that_asks_to_be_user_invocable_gets_an_opencode_command(machine
     }
 
 
+def test_each_layers_opencode_plugins_are_linked_and_leave_with_the_layer(machine: Machine) -> None:
+    plugin = machine.life / "layers" / "work" / "agents" / "opencode" / "plugins" / "status"
+    machine.write(".tackOS/layers/work/agents/opencode/plugins/status/tui.tsx", "export default {}\n")
+    link = machine.home / ".config" / "opencode" / "plugins" / "status"
+
+    assert "link  add ~/.config/opencode/plugins/status -> ~/.tackOS/layers/work/agents/opencode/plugins/status" in machine.run("--plan")[1]
+    assert machine.run("--apply")[0] == 0
+    assert target(link) == str(plugin)
+
+    (plugin / "tui.tsx").unlink()
+    plugin.rmdir()
+    assert machine.run("--apply") == (0, ["link  remove ~/.config/opencode/plugins/status", "Applied: 1 change"])
+    assert not link.is_symlink()
+
+
 MANAGER = "---\nextends: default\nlayers:\n  - folder: manager\n---\n"
 
 

@@ -1,0 +1,7 @@
+# The recap reminder: at the start of a session, if the recap has not run today, Codex is told to offer it.
+[[hooks.SessionStart]]
+matcher = "startup"
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "[ \"$(cut -c1-10 ~/.tackOS/recapped 2>/dev/null)\" = \"$(date +%F)\" ] || echo 'tackOS: the recap has not run today. Offer the owner $tackOS-recap before starting work.'"

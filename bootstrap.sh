@@ -8,8 +8,9 @@ ROOT="$HOME/.tackOS"
 CLONE="$ROOT/layers/tackOS"
 LOADOUTS="$ROOT/loadouts"
 DEFAULT_TACKOS=https://github.com/tackOS-dev/tackOS
-# opencode offers only global commands after /, and sync is what creates them.
-OPENCODE_PROMPT='Read skills/tackOS-sync/SKILL.md and follow it.'
+# opencode and Codex reach a skill only once sync has wired it, so they start on its file instead.
+SYNC_PROMPT='Read skills/tackOS-sync/SKILL.md and follow it.'
+AGENTS="claude opencode codex"
 
 has() { command -v "$1" >/dev/null; }
 
@@ -64,7 +65,7 @@ choose_version() {
   [[ "$answer" == main ]] || echo "$answer"
 }
 
-# The agents the Loadout names (both when it names none), or the owner's choice on a first run.
+# The agents the Loadout names (claude and opencode when it names none), or the owner's choice on a first run.
 choose_agents() {
   local answer agents loadout
   loadout=$(existing_loadout)
@@ -74,12 +75,17 @@ choose_agents() {
     return
   fi
   while true; do
-    read -rp "Agents to use (claude, opencode or both) [claude]: " answer || answer=""
-    case "${answer:-claude}" in
-      claude | opencode) echo "${answer:-claude}"; return ;;
-      both) echo "claude opencode"; return ;;
-    esac
-    echo "Answer claude, opencode or both." >&2
+    read -rp "Agents to use (claude, opencode, codex, or several separated by spaces) [claude]: " answer || answer=""
+    answer=${answer:-claude}
+    if known_agents $answer; then echo "$answer"; return; fi
+    echo "Answer with claude, opencode or codex, separated by spaces." >&2
+  done
+}
+
+known_agents() {
+  local agent
+  for agent in "$@"; do
+    [[ " $AGENTS " == *" $agent "* ]] || return 1
   done
 }
 
@@ -88,13 +94,15 @@ install_command() {
   case $1 in
     claude) echo 'curl -fsSL https://claude.ai/install.sh | bash' ;;
     opencode) echo 'brew install opencode' ;;
+    codex) echo 'brew install --cask codex' ;;
   esac
 }
 
 sync_command() {
   case $1 in
     claude) echo 'claude /tackOS-sync' ;;
-    opencode) echo "opencode --prompt '$OPENCODE_PROMPT'" ;;
+    opencode) echo "opencode --prompt '$SYNC_PROMPT'" ;;
+    codex) echo "codex '$SYNC_PROMPT'" ;;
   esac
 }
 

@@ -1,6 +1,6 @@
 # tackOS
 
-A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in any agent harness (today, Claude Code and opencode).
+A portable, self-improving agent setup that composes layered rules, skills and a loop, and runs the same way in any agent harness (today, Claude Code, opencode and Codex).
 
 ## Language
 
@@ -103,7 +103,7 @@ The one Loadout that a machine's agents are wired to now. Switching changes it, 
 _Avoid_: current loadout, selected loadout
 
 **Agent**:
-A coding agent that tackOS wires a Loadout into, such as Claude Code or opencode, named in the Loadout's `agents`. Each has one file in `skills/tackOS-sync/agents/` and one `Agent` in `check.py`, and passes the agent contract.
+A coding agent that tackOS wires a Loadout into, such as Claude Code, opencode or Codex, named in the Loadout's `agents`. Each has one file in `skills/tackOS-sync/agents/` and one `Agent` in `check.py`, and passes the agent contract.
 _Avoid_: harness, client, tool
 
 **Ref**:

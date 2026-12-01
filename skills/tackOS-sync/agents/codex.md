@@ -31,7 +31,11 @@ The output and the fragment are TOML. Sync reads and writes them as data, so a c
 ## Sessions
 
 - Store: `~/.codex/sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<id>.jsonl`, one file per session, in the folder of the day it started. Read only.
-- Each line is a JSON object with a `timestamp`. The first is `session_meta`: its `payload` has the session's `id` and its `cwd`. A message is a `response_item` line whose `payload.type` is `message`, with `role` `user` or `assistant`, and its text in the `text` of each item in `payload.content`.
+- Each line is a JSON object with a `timestamp`, a `type` and a `payload`. The first is `session_meta`: its `payload` has the session's `id` and its `cwd`.
+- Messages: `response_item` lines whose `payload.type` is `message`, with `role` `user` or `assistant`, and their text in the `text` of each item in `payload.content`. Codex adds its own context too, so skip `developer` messages and a user message whose text starts with `<environment_context>` or `# AGENTS.md instructions`. Read messages only from `response_item` lines: `event_msg` lines repeat them.
+- Edits: a `response_item` whose `payload.type` is `custom_tool_call` and whose `name` is `apply_patch`. Its `input` names each file on an `*** Add File:`, `*** Update File:` or `*** Delete File:` line.
+- Commands: a `response_item` whose `payload.type` is `function_call` (its `arguments` hold the command) or `local_shell_call`. Its result is the `function_call_output` with the same `call_id`, whose `output` shows the exit code.
+- Not read: `reasoning` items, and `compacted` lines, which are compaction records.
 - Launch dir: the `cwd` in `session_meta`.
 - Not top-level: a session whose `session_meta` has `parent_thread_id`, which a sub-agent runs.
 - Kept: tackOS relies on no expiry. A `rollout-*.jsonl.zst` file is one that Codex compressed: skip it, and say so in the report.

@@ -361,3 +361,14 @@ def test_codexs_own_keys_survive_sync_and_are_not_drift(codex: Machine) -> None:
 
     assert tomllib.loads(path.read_text())["projects"] == {"/work/repo": {"trust_level": "trusted"}}
     assert codex.run("--drift") == (0, ["Drift: none"])
+
+
+def test_files_mode_refreshes_codexs_rules_and_nothing_else(codex: Machine) -> None:
+    rules = codex.life / "layers" / "work" / "AGENTS.md"
+    rules.write_text(rules.read_text() + "\nA new rule.\n")
+    codex.write(".tackOS/layers/work/agents/codex/config.toml", 'model = "gpt-5"\n')
+
+    assert codex.run("--files") == (0, ["file  rewrite ~/.codex/AGENTS.md", "Applied: 1 change"])
+
+    assert "A new rule." in (codex.home / ".codex" / "AGENTS.md").read_text()
+    assert Codex().setting(codex, "model") is None

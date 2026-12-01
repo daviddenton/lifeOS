@@ -314,10 +314,10 @@ def test_choosing_opencode_wires_it_and_starts_it_on_sync(machine: Machine) -> N
     assert machine.log("claude") == []
 
 
-def test_choosing_both_installs_only_the_missing_one_and_starts_claude(machine: Machine) -> None:
+def test_choosing_two_agents_installs_only_the_missing_one_and_starts_the_first(machine: Machine) -> None:
     machine.fake("brew", 'echo "$*" >> "$HOME/brew.log"')
 
-    result = machine.run(answers(agents="both", installs=("",)))
+    result = machine.run(answers(agents="claude opencode", installs=("",)))
 
     assert result.returncode == 0, result.stderr
     assert machine.log("brew") == ["install opencode"]
@@ -408,3 +408,26 @@ def test_answering_main_follows_the_default_branch(machine: Machine) -> None:
     assert f"layers:\n  - url: {DEFAULT_TACKOS}\nprojects" in machine.loadout()
     assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip() == "main"
+
+
+def test_choosing_codex_installs_its_cask_and_starts_it_on_sync(machine: Machine) -> None:
+    machine.logging_fake("codex")
+    staged = (machine.bin / "codex").rename(machine.home / "codex.staged")
+    machine.fake("brew", f'echo "$*" >> "$HOME/brew.log"; cp "{staged}" "{machine.bin / "codex"}"')
+
+    result = machine.run(answers(agents="codex", installs=("",)))
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("brew") == ["install --cask codex"]
+    assert "agents: [codex]" in machine.loadout()
+    assert machine.log("codex") == [f"{machine.clone} {OPENCODE_PROMPT}"]
+
+
+def test_an_unknown_agent_is_asked_again(machine: Machine) -> None:
+    machine.logging_fake("codex")
+
+    result = machine.run(answers(agents="cursor\ncodex"))
+
+    assert result.returncode == 0, result.stderr
+    assert "Answer with claude, opencode or codex, separated by spaces." in result.stderr
+    assert "agents: [codex]" in machine.loadout()

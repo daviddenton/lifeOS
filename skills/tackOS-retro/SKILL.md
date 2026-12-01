@@ -4,7 +4,7 @@ description: Review recent sessions for friction and the agents' config for drif
 disable-model-invocation: true
 ---
 
-The **Retro** reads recent sessions for **friction**, and the agents' config for **Drift** (what an agent holds that no layer declares), and turns both into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories; the only harness change it makes is removing a skill folder it adopted into a layer. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+The **Retro** reads recent sessions for **friction**, and the agents' config for **Drift** (what an agent holds that no layer declares), and turns both into proposed changes to the OS Layers. Each change lands only when the owner approves it. It changes layers, never Projects or development Repositories; the only change it makes to an agent is removing a skill folder it adopted into a layer. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
 Layers hold nothing private. Every proposal, diff and commit message is written so that no Project, client, person or repo could be identified from it. The one exception is a **Local Layer**, which is never committed or pushed: it can hold a value that names a repo, person or client. Transcripts are read locally and stay there.
 
@@ -12,13 +12,13 @@ Layers hold nothing private. Every proposal, diff and commit message is written 
 
 ### 1. Window
 
-The window runs from the time in `~/.tackOS/retro-since` (an ISO 8601 local time, such as `2026-11-28T22:45`; a bare date means its midnight) to now. If the file is absent, start 7 days ago. Claude deletes transcripts after 30 days, so nothing older than that can be read.
+The window runs from the time in `~/.tackOS/retro-since` (an ISO 8601 local time, such as `2026-11-28T22:45`; a bare date means its midnight) to now. If the file is absent, start 7 days ago. An agent that deletes its sessions (its Sessions section in [Agents](../tackOS-sync/SKILL.md#agents)) leaves nothing older than it keeps them.
 
 Done when you hold the window's start and end.
 
 ### 2. Collect
 
-Find every top-level session in the window from both agents, using step 3 of `../tackOS-harvest/SKILL.md`. Include sessions that route to no Project. Exclude this session.
+Find every top-level session in the window from every agent, using step 3 of `../tackOS-harvest/SKILL.md`. Include sessions that route to no Project. Exclude this session.
 
 Done when you hold every session's id, agent, launch dir and Loadout (Harvest's step 3 gives it).
 
@@ -36,11 +36,11 @@ Note each signal with its sessions and a one-line paraphrase.
 
 Done when every collected session and every layer's `AGENTS.md` has been read, and every signal seen in two or more sessions, or once with clear cost, is on the list.
 
-### 4. Read the harness for drift
+### 4. Read the agents for drift
 
 Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --drift`. Each `drift` line is one entry a wired agent holds that no layer declares: a config value with its path and its value as JSON (a changed managed value shows its current value), or a skill folder that is not a managed link.
 
-Then read `.claude/settings.local.json` in each collected session's launch dir, read-only. Note each `permissions` entry that names no path, host or client: `Bash(./gradlew test:*)` qualifies, `Read(~/dev/acme/**)` does not. The rest stays in its repo.
+Then read, read-only, what each collected session's agent keeps in its launch dir (its Project settings section in [Agents](../tackOS-sync/SKILL.md#agents)). Note each permission entry that names no path, host or client: `Bash(./gradlew test:*)` qualifies, `Read(~/dev/acme/**)` does not. The rest stays in its repo.
 
 Done when you hold every drift line and every generic local permission.
 
@@ -56,7 +56,7 @@ Turn signals and drift into **proposals**. Each proposal has:
   - **Rule:** an edit to the layer's `AGENTS.md`.
   - **Skill edit:** a change to a Personal Skill in the layer.
   - **New skill:** a new Personal Skill in the layer.
-  - **Config:** drift adopted into one of the layer's `config/` fragments. A server from `mcpServers` (Claude) or `mcp.servers` (opencode) goes in `config/mcp.json` in its agent-neutral form ([MCP servers](../tackOS-sync/SKILL.md#mcp-servers)), so every agent gets it; any other value goes in that agent's fragment at the same path. Group the drift lines of one change (such as one tool's hooks) into one proposal. Copy each value exactly as the agent holds it, so that sync records it as found and adds no second copy. When the item goes to a layer wider than this machine and its value holds an absolute home path, write the path as `~/…` instead, and put the agent's copy on the For you list: the owner removes it before the next sync.
+  - **Config:** drift adopted into one of the layer's `config/` fragments. A server from an agent's MCP servers key (its MCP servers section in [Agents](../tackOS-sync/SKILL.md#agents)) goes in `config/mcp.json` in its agent-neutral form ([MCP servers](../tackOS-sync/SKILL.md#mcp-servers)), so every agent gets it; any other value goes in that agent's fragment at the same path. Group the drift lines of one change (such as one tool's hooks) into one proposal. Copy each value exactly as the agent holds it, so that sync records it as found and adds no second copy. When the item goes to a layer wider than this machine and its value holds an absolute home path, write the path as `~/…` instead, and put the agent's copy on the For you list: the owner removes it before the next sync.
   - **Adopt skill:** an unmanaged skill folder moved into the layer. A skill installed from an upstream joins an External Skillset by "Adding a skillset" in `../tackOS-upgrade-skills/SKILL.md`; ask the owner when the folder does not show its upstream. Any other becomes a Personal Skill at `skills/<name>/`. The diff also removes the unmanaged folder, since sync's Collisions check fails while it is there.
 - **Diff**, against `~/.tackOS/layers/<layer>`. Draft every Skill edit and New skill with `skill-creator`, including its evals and description tuning.
 - **Reason:** one line naming the friction in generic terms.

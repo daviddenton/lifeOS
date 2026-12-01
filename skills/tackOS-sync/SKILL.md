@@ -4,9 +4,9 @@ description: Build or refresh this machine's Active Loadout from ~/.tackOS/loado
 disable-model-invocation: true
 ---
 
-Build this machine's **Active Loadout**: fetch the OS Layers and Projects of every Loadout into `~/.tackOS/`, install their External Skillsets, and wire each agent the Active Loadout names (Claude Code, opencode) to the Active Loadout's layers. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+Build this machine's **Active Loadout**: fetch the OS Layers and Projects of every Loadout into `~/.tackOS/`, install their External Skillsets, and wire each agent the Active Loadout names ([Agents](#agents)) to the Active Loadout's layers. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
-You own exactly two things: symlinks in `~/.claude/rules/`, `~/.claude/skills/` and `~/.config/opencode/skills/` that point into `~/.tackOS/`, and the **managed entries** it writes into the config files listed in [Config](#config). Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
+You own exactly two things: the symlinks that point into `~/.tackOS/` from the folders each agent's Wiring section names, and the **managed entries** it writes into the config files each agent's Config section lists. Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
 
 ## Steps
 
@@ -17,7 +17,7 @@ Check, never install:
 - Node at least 22.20 (`node --version`). Hint: `nvm install --lts && nvm alias default 'lts/*'`.
 - `git`, and a token in each root Loadout's `credentials` that reaches its chain's repos: `git -c credential.helper= -c credential.helper='<helper>' ls-remote <url> HEAD` per repo, with the helper that `check.py --helpers` prints for it. Hint: [Credentials](#credentials).
 - `uv`, which runs the `tackOS-check` script (and any `uvx` server in `config/mcp.json`). Hint: `brew install uv`.
-- When the Loadout names opencode (or names no agents): the shell profile (`~/.zshrc`, `~/.bashrc` or `~/.profile`) exports `OPENCODE_DISABLE_CLAUDE_CODE=1`, so that opencode reads only what tackOS wires and ignores `~/.claude`. Check the profile, not this shell: opencode reads the variable when it starts, and the shell running sync may predate it. Hint: add `export OPENCODE_DISABLE_CLAUDE_CODE=1` to the profile and open a new terminal before starting opencode.
+- Each agent the Loadout names (every agent, when it names none): the checks in its file's Prerequisites section ([Agents](#agents)).
 
 Done when every check passes, or you have stopped and listed each failure with its hint.
 
@@ -102,7 +102,7 @@ layers:                  # order matters: later layers win config scalars
 projects:
   - url: https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
-agents: [claude, opencode]  # the agents sync wires; both when a root names none
+agents: [claude, opencode]  # the agents sync wires; every agent when a root names none
 ---
 ```
 
@@ -155,26 +155,22 @@ Everything is optional except that a layer is a git repo, or a folder for a Loca
 - `AGENTS.md`: the layer's rules.
 - `skills/<name>/SKILL.md`: Personal Skills. A Ruleset is a folder in its layer with its own `skills/` and `external/`.
 - `external/<skillset>/skills-lock.json`: one External Skillset, written by `tackOS-upgrade-skills`. Its `.agents/` dir is gitignored and restored by step 4.
-- `config/claude-settings.json`, `config/mcp.json`, `config/opencode.json`: config fragments. `config/mcp.json` is agent-neutral ([MCP servers](#mcp-servers)).
+- `config/mcp.json`: the agent-neutral MCP fragment ([MCP servers](#mcp-servers)), and each agent's own fragment, which its file's Config section names.
 
 Find skills with `**/skills/*/SKILL.md` and `**/external/*/.agents/skills/*/SKILL.md`; ignore anything else under `.agents/`.
 
 ### Wiring
 
-Wire only the agents in the Loadout's `agents` (both when absent). An agent dropped from the list loses its managed symlinks and managed config entries on the next run.
+Wire only the agents in the Loadout's `agents` (every agent when absent). An agent dropped from the list loses its managed symlinks and managed config entries on the next run.
 
-- Claude rules: `~/.claude/rules/<layer>.md` → `~/.tackOS/layers/<layer>/AGENTS.md`, one per layer that has one.
-- Claude skills: `~/.claude/skills/<name>` → the skill's folder, for every skill found in every layer.
-- opencode rules: `instructions` in `~/.config/opencode/opencode.json` lists each layer's `AGENTS.md` in layer order, written as `~/.tackOS/layers/<layer>/AGENTS.md`.
-- opencode skills: `~/.config/opencode/skills/<name>` → the skill's folder, for every skill found in every layer.
-- opencode commands: opencode's TUI offers commands, not skills, after `/`. So for every user-invoked skill (frontmatter `disable-model-invocation: true`, or `user-invocable: true` for a skill that the agent can also run itself), `commands.<name>` in `opencode.json` has `description`, the skill's description, and `template`: `Load the <name> skill with your skill tool and follow it.`, then a space and opencode's arguments placeholder, which is a dollar sign followed by `ARGUMENTS`. (This text spells the placeholder out because Claude Code replaces that token in any skill it runs.)
+- Each wired agent gets every layer's rules, every skill found in every layer, and a way to run each user-invoked skill after `/`, as its file's Wiring section says.
 - Remove managed symlinks that are no longer in the target; leave every other entry alone.
 
 ### Config
 
-Merge each fragment kind across layers in Loadout order: objects merge deeply, arrays concatenate and dedupe, later scalars win. Each output's **managed set** is built from the sources the table below gives it.
+Merge each fragment kind across layers in Loadout order: objects merge deeply, arrays concatenate and dedupe, later scalars win. Each output's **managed set** is built from the sources its agent's Config section gives it.
 
-Each output file is shared with other writers: iTerm and other tools add hooks, and the agents write their own settings. So sync changes only what it owns, and keeps an **ownership record** per output in `~/.tackOS/applied/<record>`, named in the table below.
+Each output file is shared with other writers: iTerm and other tools add hooks, and the agents write their own settings. So sync changes only what it owns, and keeps an **ownership record** per output in `~/.tackOS/applied/<record>`, named in that section.
 
 Work in **leaves**: a scalar at an object path, or one element of an array (an object element is compared whole). Values are equal when they are equal as JSON: types must match, and key order inside objects is ignored. The record is JSON: a list of leaves, each with its `path` (a list of object keys, ending in `"[]"` for an array element, such as `["instructions", "[]"]`; never an index), the `value` applied, and its **prior**: `{"absent": true}` (sync added it), `{"replaced": <old value>}`, or `{"found": true}` (the output already held the same value, so the owner keeps it). It also lists the containers sync `created`.
 
@@ -187,24 +183,32 @@ Compute every change in memory, then write the output and its record once:
 
 A **conflict** (the owner changed or removed a leaf sync applied, or a path's shape does not fit, such as a scalar where the fragment needs an object) is never overwritten or re-added. The plan lists each one on every run until the owner settles it by editing the fragment or the output. Leaves sync does not own are never touched. Keys keep their order; an edited array element moves to the end, since it is dropped and added. Between layers, a later layer's value replaces an earlier one of a different shape. An empty `{}` or `[]` in a fragment has no effect. Write JSON with two-space indentation, in the file's existing key order. Write every path sync puts into a config or record under the home folder as `~/…`, so that `~/.tackOS/` stays free of absolute paths. Lasting tweaks belong in a fragment.
 
-Each output belongs to its agent, so it is applied only when that agent is wired.
-
-| Output, merged in place | Managed set | Record |
-|---|---|---|
-| `~/.claude/settings.json` | `config/claude-settings.json` | `claude-settings.json` |
-| the `mcpServers` key of `~/.claude.json` | `config/mcp.json`, in Claude's form | `claude-mcp.json` |
-| `~/.config/opencode/opencode.json` | `config/opencode.json`, plus `instructions` and `commands` from [Wiring](#wiring), plus `mcp.servers` from `config/mcp.json` in opencode's form | `opencode.json` |
+Each output belongs to its agent, so it is applied only when that agent is wired. Each agent's file lists its outputs, their managed sets and their records in its Config section.
 
 ### MCP servers
 
-`config/mcp.json` maps each server name to one agent-neutral entry, in the shape most MCP servers document: a local server has `command`, optional `args` and optional `env`; a remote server has `url` and optional `headers`. Secrets stay out of it, since layers are committed. Sync writes each entry in every agent's form:
+`config/mcp.json` maps each server name to one agent-neutral entry, in the shape most MCP servers document: a local server has `command`, optional `args` and optional `env`; a remote server has `url` and optional `headers`. Secrets stay out of it, since layers are committed. Sync writes each entry in every wired agent's form, which its file's MCP servers section gives. Omit a key whose source is absent.
 
-| Agent | Local | Remote |
-|---|---|---|
-| Claude Code | `{"type": "stdio", "command", "args", "env"}` | `{"type": "http", "url", "headers"}` |
-| opencode | `{"type": "local", "command": [command, ...args], "environment": env}` | `{"type": "remote", "url", "headers"}` |
+### Agents
 
-Omit a key whose source is absent. opencode 2.x nests servers under `mcp.servers`; `opencode debug config` shows the resolved list.
+Each agent tackOS can wire has one file in `agents/`, named in a Loadout's `agents` as below:
+
+| Name | File |
+|---|---|
+| `claude` | [Claude Code](agents/claude-code.md) |
+| `opencode` | [opencode](agents/opencode.md) |
+
+Every file has the same sections. Read each one when its branch comes up, for every agent it concerns:
+
+- **Prerequisites:** what sync step 1 and the check prove before wiring the agent.
+- **Wiring:** where its rules and skills go, and how it runs a user-invoked skill after `/`.
+- **Config:** its outputs, managed sets, records, and the part of each output that Drift reads.
+- **MCP servers:** the key that holds its servers, and its form of a local and a remote entry.
+- **Skills folder:** the folder Drift reads, and any entry the agent writes there itself.
+- **Sessions:** where Harvest and the Retro find its sessions, which are top-level, its launch dir, how long it keeps them, and how a Day Entry names one.
+- **Project settings:** what the Retro reads in a session's launch dir.
+
+`check.py` holds the same knowledge as one `Agent` per agent, and `tests/test_agents.py` holds the contract each one passes. Adding an agent adds a file here, a row above, an `Agent` and a test driver.
 
 ### Projects
 

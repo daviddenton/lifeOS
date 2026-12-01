@@ -4,7 +4,7 @@ description: Switch this machine's Active Loadout and rewire the agents to it.
 disable-model-invocation: true
 ---
 
-Make another **Loadout** the **Active Loadout**, then rewire Claude Code and opencode to it. `$ARGUMENTS` names the Loadout. Vocabulary: `GLOSSARY.md` in the tackOS layer. Loadout files: [Loadout files](../tackOS-sync/SKILL.md#loadout-files).
+Make another **Loadout** the **Active Loadout**, then rewire each agent it names to it. `$ARGUMENTS` names the Loadout. Vocabulary: `GLOSSARY.md` in the tackOS layer. Loadout files: [Loadout files](../tackOS-sync/SKILL.md#loadout-files).
 
 ## Steps
 

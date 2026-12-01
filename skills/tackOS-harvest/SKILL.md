@@ -1,6 +1,6 @@
 ---
 name: tackOS-harvest
-description: Harvest past Claude Code and opencode sessions into each Project's Activity Log as Day Entries. Use when the recap runs, or when asked to harvest.
+description: Harvest past agent sessions into each Project's Activity Log as Day Entries. Use when the recap runs, or when asked to harvest.
 user-invocable: true
 ---
 
@@ -18,7 +18,7 @@ Done when you hold author, machine, and each Project's name, repos and dirs.
 
 ### 2. Find each window
 
-Harvest reads up to **now**, the time this step runs: every window ends there. Days are calendar days in the machine's timezone (`date +%Z`). For each Project, the **watermark** comes from this author and machine's newest Day Entry (`activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`): its `through` time, or the end of its day when it has none. The Project's window runs from its watermark to now, and its pending days are the days the window touches, from the watermark's day through today. With no entry yet, the window starts at midnight 30 days ago. Claude deletes transcripts after 30 days, so a pending day older than that is lost: note it for the report and skip it.
+Harvest reads up to **now**, the time this step runs: every window ends there. Days are calendar days in the machine's timezone (`date +%Z`). For each Project, the **watermark** comes from this author and machine's newest Day Entry (`activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`): its `through` time, or the end of its day when it has none. The Project's window runs from its watermark to now, and its pending days are the days the window touches, from the watermark's day through today. With no entry yet, the window starts at midnight 30 days ago. An agent that deletes its sessions (its Sessions section in [Agents](../tackOS-sync/SKILL.md#agents)) loses the days older than it keeps them: note each lost day for the report and skip it.
 
 When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
 
@@ -26,12 +26,9 @@ Done when every Project has its window (possibly empty). If all are empty, skip 
 
 ### 3. Collect sessions
 
-Collect every top-level session with at least one message timestamped inside any Project's window:
+Collect every top-level session with at least one message timestamped inside any Project's window, from every agent in [Agents](../tackOS-sync/SKILL.md#agents), whatever the Loadout's `agents`. Each agent's Sessions section says where its store is, how to read it, and which sessions are top-level.
 
-- **Claude Code:** `~/.claude/projects/*/*.jsonl`, depth 2 only, files modified since the earliest window start. Records with `type` `user` or `assistant` carry `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId` and `message`. The file's folder name is unreliable; use records.
-- **opencode:** `sqlite3 -readonly ~/.local/share/opencode/opencode.db`. Table `session_v2` (`id`, `directory`, `parent_id`, `time_created`, `time_updated` in epoch ms), rows with `parent_id` null and `time_updated` after the earliest window start; messages in `session_message` (`session_id`, `type`, `seq`, JSON `data`) ordered by `seq`. Take each message's time from its `data` (its created time); if a message has none, the session counts for every day between `time_created` and `time_updated`. Read with `-readonly` only; never copy the db.
-
-A session's **launch dir** is its first record's `cwd` (Claude) or `directory` (opencode), passed through `realpath`.
+A session's **launch dir** is the one its agent's Sessions section names, passed through `realpath`.
 
 A session's **Loadout** is the one it started under: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <first record's time>`. Its **Projects** are what `--projects-of <loadout>` prints, once per Loadout: that Loadout's and its parents'.
 
@@ -54,7 +51,7 @@ For each routed stretch, for each pending day of its Project, read only the stre
 
 - Read: user message text, assistant text, the file paths of edit and write tool calls, the messages of `git commit` commands, and whether each `git commit` and `git push` succeeded.
 - Skip the recap: the user message that runs `/tackOS-recap` (or loads the `tackOS-recap` skill, or runs the older `/tackOS-morning`) and every record up to the next user message. It summarises every Project, so it belongs to none.
-- Skip: thinking, all other tool results, sidechains and subagents (`isSidechain: true`, `subagents/` folders, opencode child sessions), and compaction records (`isCompactSummary: true`).
+- Skip: thinking, all other tool results, every session that is not top-level, and compaction records, as each agent's Sessions section marks them.
 - Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 
 Done when every routed session-day is read or dropped.
@@ -78,7 +75,7 @@ Report, in this order, for the recap to use:
 1. Entries written, per Project.
 2. Unmatched launch dirs, with their days. Suggest adding each to a Project's `repos` or `dirs`.
 3. Push failures, per Project.
-4. Lost days (older than 30 days).
+4. Lost days (older than their agent keeps sessions).
 5. Ignored claims, with their sessions and days, the Project each one named, and the session's Loadout when the Project is outside it.
 
 Before reporting, verify: every Day Entry written exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
@@ -99,7 +96,7 @@ machine: dirtyM2
 loadouts: [default]
 agents: [claude, opencode]
 repos: [github.com/http4k/http4k@main]
-sessions: [claude:<sessionId>, opencode:<id>]
+sessions: [claude:<sessionId>, opencode:<id>]  # as each agent's Sessions section names one
 ---
 
 ## Summary

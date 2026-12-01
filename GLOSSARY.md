@@ -102,6 +102,10 @@ _Avoid_: workspace, checkout, install, environment, setup, profile
 The one Loadout that a machine's agents are wired to now. Switching changes it, and the wiring follows.
 _Avoid_: current loadout, selected loadout
 
+**Agent**:
+A coding agent that tackOS wires a Loadout into, such as Claude Code or opencode, named in the Loadout's `agents`. Each has one file in `skills/tackOS-sync/agents/` and one `Agent` in `check.py`, and passes the agent contract.
+_Avoid_: harness, client, tool
+
 **Ref**:
 The point in a layer's or Project's history that a Loadout entry asks for: a tag, a branch or a commit. Without one, the entry follows its default branch.
 _Avoid_: version, revision

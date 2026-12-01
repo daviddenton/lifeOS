@@ -354,7 +354,8 @@ def test_codexs_override_file_fails_the_check_because_it_hides_the_layers(codex:
 
 def test_codexs_own_keys_survive_sync_and_are_not_drift(codex: Machine) -> None:
     path = codex.home / ".codex" / "config.toml"
-    path.write_text('[projects."/work/repo"]\ntrust_level = "trusted"\n\n' + path.read_text())
+    path.write_text('[tui]\nscreen_reader_detection_done = true\n\n[projects."/work/repo"]\ntrust_level = "trusted"\n\n'
+                    '[hooks.state."~/.codex/config.toml:session_start:0:0"]\ntrusted_hash = "sha256:abc"\n\n' + path.read_text())
     codex.write(".codex/skills/.system/review/SKILL.md", "---\nname: review\ndescription: x\n---\n")
 
     assert codex.run("--apply")[0] == 0

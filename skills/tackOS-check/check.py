@@ -1101,9 +1101,12 @@ def codex_server(entry: dict[str, Any]) -> dict[str, Any]:
     return {"url": entry["url"], **({"http_headers": entry["headers"]} if "headers" in entry else {})}
 
 
+CODEX_STATE = (("projects",), ("hooks", "state"), ("tui", "screen_reader_detection_done"))
+
+
 def codex_owned(document: Any) -> Any:
-    """Codex records each folder's trust in its config, so that part is the agent's own, never drift."""
-    return {key: value for key, value in document.items() if key != "projects"}
+    """Codex keeps its own state in its config (each folder's trust, each hook's trust, a one-off TUI check), so that is never drift."""
+    return reduce(lambda node, path: cut(node, path, None) if lookup(node, path) is not MISSING else node, CODEX_STATE, document)
 
 
 def codex_configs(wiring: Wiring) -> list[ConfigTarget]:

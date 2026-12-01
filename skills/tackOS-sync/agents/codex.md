@@ -16,7 +16,7 @@ One agent tackOS wires, named `codex` in a Loadout's `agents`. Every agent file 
 
 | Output, merged in place | Managed set, from each layer | Record | Drift reads |
 |---|---|---|---|
-| `~/.codex/config.toml` | `agents/codex/config.toml`, plus `mcp_servers` from `config/mcp.json` in the form below | `codex-config.json` | the whole file, except `projects`, where Codex records each folder's trust |
+| `~/.codex/config.toml` | `agents/codex/config.toml`, plus `mcp_servers` from `config/mcp.json` in the form below | `codex-config.json` | the whole file, except Codex's own state: `projects` (each folder's trust), `hooks.state` (each hook's trust) and `tui.screen_reader_detection_done` |
 
 The output and the fragment are TOML. Sync reads and writes them as data, so a comment the owner typed into `config.toml` is lost when sync next changes it. Say so when a plan changes that file.
 

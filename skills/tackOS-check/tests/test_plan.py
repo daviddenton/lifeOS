@@ -212,7 +212,7 @@ def test_an_output_that_does_not_parse_stops_the_apply_and_is_left_alone(machine
 
 
 def test_an_agent_dropped_from_the_loadout_loses_its_managed_config(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [claude]"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [claude]"))
     record = read(machine, ".tackOS/applied/opencode.json")
     machine.write_json(".tackOS/applied/opencode.json", {**record, "created": [
         ["instructions"], ["commands"], ["commands", "morning"], ["mcp"], ["mcp", "servers"],
@@ -237,3 +237,48 @@ def test_a_skill_that_asks_to_be_user_invocable_gets_an_opencode_command(machine
         "morning": {"description": "The morning skill.", "template": "Load the morning skill with your skill tool and follow it. $ARGUMENTS"},
         "check": {"description": "The check skill.", "template": "Load the check skill with your skill tool and follow it. $ARGUMENTS"},
     }
+
+
+MANAGER = "---\nextends: default\nlayers:\n  - folder: manager\n---\n"
+
+
+def test_switching_to_a_child_loadout_wires_its_layers_on_top_of_its_parents(machine: Machine) -> None:
+    manager = machine.life / "layers" / "manager"
+    machine.write(".tackOS/layers/manager/AGENTS.md", "# managerOS\n")
+    machine.write(".tackOS/layers/manager/skills/lead/SKILL.md", skill("lead"))
+    machine.write(".tackOS/loadouts/manager/loadout.md", MANAGER)
+    machine.write(".tackOS/loadouts/active", "manager\n")
+
+    code, lines = machine.run("--apply")
+    assert code == 0
+    assert {
+        f"link  add ~/.claude/rules/manager.md -> ~/.tackOS/layers/manager/AGENTS.md",
+        f"link  add ~/.claude/skills/lead -> ~/.tackOS/layers/manager/skills/lead",
+        "config  ~/.config/opencode/opencode.json: add instructions[] \"~/.tackOS/layers/manager/AGENTS.md\"",
+    } <= set(lines)
+    assert target(machine.home / ".claude" / "skills" / "alpha") == str(machine.life / "layers" / "tackOS" / "skills" / "alpha")
+    assert machine.run()[1][-1] == "Check: ok"
+
+    machine.write(".tackOS/loadouts/active", "default\n")
+    code, lines = machine.run("--apply")
+    assert "link  remove ~/.claude/skills/lead" in lines
+    assert not (machine.home / ".claude" / "skills" / "lead").exists()
+    assert machine.run("--plan") == (0, ["Plan: nothing to do"])
+    assert manager.is_dir()
+
+
+def test_the_machines_layers_come_after_every_loadout_layer(machine: Machine) -> None:
+    machine.write(".tackOS/machine.md", "---\nlayers:\n  - folder: local\n---\n")
+    machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
+    machine.write_json(".tackOS/layers/local/config/claude-settings.json", {"theme": "light"})
+    machine.write(".tackOS/layers/manager/AGENTS.md", "# managerOS\n")
+    machine.write_json(".tackOS/layers/manager/config/claude-settings.json", {"theme": "dark-daltonized"})
+    machine.write(".tackOS/loadouts/manager/loadout.md", MANAGER)
+    machine.write(".tackOS/loadouts/active", "manager\n")
+
+    code, _ = machine.run("--apply")
+    assert code == 0
+    assert read(machine, ".claude/settings.json")["theme"] == "light"
+    assert read(machine, ".config/opencode/opencode.json")["instructions"][-2:] == [
+        "~/.tackOS/layers/manager/AGENTS.md", "~/.tackOS/layers/local/AGENTS.md",
+    ]

@@ -1,10 +1,10 @@
 ---
 name: tackOS-sync
-description: Build or refresh this machine's Loadout from ~/.tackOS/loadout.md.
+description: Build or refresh this machine's Active Loadout from ~/.tackOS/loadouts/.
 disable-model-invocation: true
 ---
 
-Build this machine's **Loadout**: fetch its OS Layers and Projects into `~/.tackOS/`, install their External Skillsets, and wire each agent the Loadout names (Claude Code, opencode) to them. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
+Build this machine's **Active Loadout**: fetch the OS Layers and Projects of every Loadout into `~/.tackOS/`, install their External Skillsets, and wire each agent the Active Loadout names (Claude Code, opencode) to the Active Loadout's layers. Safe to re-run: every run converges on the same result. Vocabulary: `GLOSSARY.md` in the tackOS layer.
 
 You own exactly two things: symlinks in `~/.claude/rules/`, `~/.claude/skills/` and `~/.config/opencode/skills/` that point into `~/.tackOS/`, and the **managed entries** it writes into the config files listed in [Config](#config). Everything else on the machine is read-only to you. Development repos are never cloned, moved or edited.
 
@@ -23,9 +23,11 @@ Done when every check passes, or you have stopped and listed each failure with i
 
 ### 2. Read the Loadout
 
-Read `~/.tackOS/loadout.md` ([format](#loadout-file)). If it is missing, this is a fresh machine: ask the owner for author, layer repos, Project repos and the agents to wire, write the file, and show it.
+When `~/.tackOS/loadout.md` exists, this machine predates Loadouts. Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --migrate` and show what it prints. It moves the file to Loadout `default`, and moves `author` and the Machine and Local Layers to the machine-wide files ([Loadout files](#loadout-files)).
 
-Done when the file has `author`, a `layers` list whose first entry is tackOS, and a `projects` list (may be empty), and the machine has a name ([Machine name](#machine-name)).
+Read the Active Loadout: the name in `~/.tackOS/loadouts/active` (`default` when absent), its `loadout.md`, and each Loadout it `extends`, up to the root. Read `~/.tackOS/author` and `~/.tackOS/machine.md`. When `~/.tackOS/loadouts/` holds no Loadout, this is a fresh machine: ask the owner for the author, layer repos, Project repos and the agents to wire, write Loadout `default` and the machine-wide files, and show them.
+
+Done when `author` is set, the root of the chain lists tackOS first, and the machine has a name ([Machine name](#machine-name)).
 
 ### 3. Fetch
 
@@ -36,7 +38,7 @@ git config --replace-all credential.helper ''
 git config --add credential.helper 'store --file ~/.tackOS/credentials'
 ```
 
-Then:
+Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, and of `~/.tackOS/machine.md`, not only the Active Loadout's. Each repo has one clone, shared by every Loadout that lists it:
 
 - Each git layer: `~/.tackOS/layers/<layer>`, where `<layer>` is the repo name without the `tackOS-layer-` prefix (`tackOS` stays `tackOS`). Clone if absent; otherwise `git pull --ff-only`.
 - Each folder layer (a Local Layer): `~/.tackOS/layers/<name>` must already exist.
@@ -79,29 +81,46 @@ Done when it prints `Check: ok`. Report: what changed, repos left untouched in s
 
 ## Reference
 
-### Loadout file
+### Loadout files
 
-`~/.tackOS/loadout.md` is machine-private, never committed. YAML frontmatter, with free notes in the body:
+Everything here is machine-private and never committed. A machine holds one or more **Loadouts**, each a folder in `~/.tackOS/loadouts/` with a `loadout.md`: YAML frontmatter, with free notes in the body.
 
 ```yaml
+# ~/.tackOS/loadouts/default/loadout.md: a root Loadout, with no extends
 ---
-author: david            # stamped on every Day Entry, with the machine name
 layers:                  # order matters: later layers win config scalars
-  - url: https://github.com/tackOS-dev/tackOS
+  - url: https://github.com/tackOS-dev/tackOS    # a root lists tackOS first
   - url: https://github.com/someone/tackOS-layer-shared
     read-only: true      # pulled and wired, but the Retro never changes it
   - url: https://github.com/daviddenton/tackOS-layer-work
-  - url: https://github.com/daviddenton/tackOS-layer-home
-  - url: https://github.com/daviddenton/tackOS-layer-dirtyM2   # the Machine Layer
-  - folder: local        # a Local Layer: ~/.tackOS/layers/local, never committed or pushed
 projects:
   - url: https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
-agents: [claude, opencode]  # the agents sync wires; both when absent. Harvest reads every agent's sessions regardless
+agents: [claude, opencode]  # the agents sync wires; both when a root names none
 ---
 ```
 
-Each entry is a `url:` (a git repo) or a `folder:` (no repo). A layer can add `read-only: true`, for a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
+```yaml
+# ~/.tackOS/loadouts/manager/loadout.md: a child Loadout
+---
+extends: default         # one parent; chains are allowed
+layers:                  # added after the parent's layers; never tackOS
+  - url: https://github.com/daviddenton/tackOS-layer-manager
+projects:
+  - url: https://github.com/daviddenton/tackOS-project-team
+---
+```
+
+A child only adds: its `layers` come after its parent's, its `projects` join its parent's, and its `agents` join its parent's. A layer or Project listed twice in one chain is an error, so `read-only` stays where a layer is first listed. Harvest reads every agent's sessions regardless of `agents`.
+
+Machine-wide files, which no Loadout names:
+
+- `~/.tackOS/author`: one line, the name stamped on every Day Entry, with the machine name.
+- `~/.tackOS/machine.md`: frontmatter `layers:`, the Machine Layer and then the Local Layer (`folder: local`, never committed or pushed). They come after every Loadout's layers.
+- `~/.tackOS/loadouts/active`: the Active Loadout's name; `default` when absent.
+- `~/.tackOS/loadouts/switches.log`: one line per switch, `<ISO time with offset> <name>`. Harvest finds a session's Loadout from the last line before the session started.
+
+The wired layer order is: the root's layers, each child's down the chain, then `machine.md`'s. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
 
 `~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and synced again.
 

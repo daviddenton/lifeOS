@@ -12,7 +12,7 @@ Hard rule: a session's content reaches only the Activity Log of the one Project 
 
 ### 1. Load
 
-Read `author` from `~/.tackOS/loadout.md`, the machine's name as [Machine name](../tackOS-sync/SKILL.md#machine-name) gives it, and every `~/.tackOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
+Read the author from `~/.tackOS/author`, the machine's name as [Machine name](../tackOS-sync/SKILL.md#machine-name) gives it, and every `~/.tackOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
 
 Done when you hold author, machine, and each Project's name, repos and dirs.
 

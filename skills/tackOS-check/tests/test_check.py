@@ -14,7 +14,6 @@ SCRIPT = Path(__file__).resolve().parent.parent / "check.py"
 GITHUB = "https://github.com/daviddenton/"
 
 LOADOUT = f"""---
-author: ann
 layers:
   - url: {GITHUB}tackOS
   - url: {GITHUB}tackOS-layer-work
@@ -103,7 +102,8 @@ def sound_machine(root: Path) -> Machine:
         f'[user]\n\tname = Ann\n\temail = ann@example.com\n[url "file://{root}/remotes/"]\n\tinsteadOf = {GITHUB}\n'
     )
     machine.command("scutil", 'echo box')
-    machine.write(".tackOS/loadout.md", LOADOUT)
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT)
+    machine.write(".tackOS/author", "ann\n")
     machine.write(".tackOS/credentials", "")
     (machine.life / "credentials").chmod(0o600)
 
@@ -191,10 +191,10 @@ def test_sources_only_swaps_wiring_for_the_collision_check(machine: Machine) -> 
 
 
 def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS\n", f"url: {GITHUB}notlife\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS\n", f"url: {GITHUB}notlife\n"))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
     assert [line for line in lines if line.startswith("skip")] == [
         f"skip  {name}: needs a sound Loadout"
         for name in ("External Skillsets", "Skills", "MCP", "Config", "Projects", "Freshness", "Retention", "Wiring")
@@ -202,17 +202,17 @@ def test_a_broken_loadout_skips_the_checks_that_need_it(machine: Machine) -> Non
 
 
 def test_a_read_only_layer_is_a_sound_layer(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(
         f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, ["Check: ok"])
 
 
 def test_a_bare_url_entry_fails_with_its_long_form(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-project-demo", f"{GITHUB}tackOS-project-demo"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-project-demo", f"{GITHUB}tackOS-project-demo"))
     code, lines = machine.run()
     assert code == 1
-    assert (f"FAIL  Loadout: ~/.tackOS/loadout.md: {GITHUB}tackOS-project-demo is a bare URL"
+    assert (f"FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: {GITHUB}tackOS-project-demo is a bare URL"
             f" · fix: write it as url: {GITHUB}tackOS-project-demo") in lines
 
 
@@ -222,29 +222,29 @@ def test_a_bare_url_entry_fails_with_its_long_form(machine: Machine) -> None:
     f"url: {GITHUB}tackOS-layer-work\n    folder: work",
 ], ids=["read-only-not-a-boolean", "unknown-key", "url-and-folder"])
 def test_a_layer_entry_holds_one_source_and_at_most_a_read_only_flag(machine: Machine, entry: str) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-layer-work", entry))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"url: {GITHUB}tackOS-layer-work", entry))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.tackOS/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: layers must be a list of url or folder entries, starting with the tackOS url · fix: fix the file" in lines
 
 
 def test_a_project_cannot_be_read_only(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(
         f"  - url: {GITHUB}tackOS-project-demo\n", f"  - url: {GITHUB}tackOS-project-demo\n    read-only: true\n"))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.tackOS/loadout.md: projects must be a list of url or folder entries · fix: fix the file" in lines
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: projects must be a list of url or folder entries · fix: fix the file" in lines
 
 
 def test_a_loadout_that_names_its_machine_fails(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("author: ann\n", "author: ann\nmachine: box\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("---\nlayers:", "---\nmachine: box\nlayers:"))
     code, lines = machine.run()
     assert code == 1
-    assert "FAIL  Loadout: ~/.tackOS/loadout.md: machine is taken from the machine · fix: remove the machine line" in lines
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: machine is taken from the machine · fix: remove the machine line" in lines
 
 
 def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
     launch = machine.home / "work" / "demo" / "api"
     launch.mkdir(parents=True)
@@ -270,7 +270,7 @@ def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Mac
 
 
 def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
     launch = machine.home / "work" / "demo" / "api"
     launch.mkdir(parents=True)
@@ -363,15 +363,15 @@ def drop_profile_export(machine: Machine) -> None:
 
 
 def list_absent_git_layer(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", f"  - url: {GITHUB}tackOS-layer-gone\nprojects:"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", f"  - url: {GITHUB}tackOS-layer-gone\nprojects:"))
 
 
 def list_absent_local_layer(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
 
 
 def list_absent_folder_project(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: garden\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: garden\n"))
 
 
 FAILURES: list[tuple[Callable[[Machine], None], str]] = [
@@ -387,7 +387,7 @@ FAILURES: list[tuple[Callable[[Machine], None], str]] = [
     (duplicate_skill, "FAIL  Skills: skill name alpha is used by ~/.tackOS/layers/tackOS/skills/alpha, ~/.tackOS/layers/work/skills/alpha · fix: rename one"),
     (uninstall_external, "FAIL  External Skillsets: ~/.tackOS/layers/work/external/acme: ext is not installed · fix: /tackOS-sync"),
     (ambiguous_server, "FAIL  MCP: ~/.tackOS/layers/work/config/mcp.json: both needs exactly one of command or url · fix: fix the entry"),
-    (unlisted_project, "FAIL  Projects: ~/.tackOS/projects/other is not in the Loadout · fix: add it to the Loadout or remove it"),
+    (unlisted_project, "FAIL  Projects: ~/.tackOS/projects/other is not in any Loadout · fix: add it to a Loadout or remove it"),
     (unlisted_project, "FAIL  Projects: github.com/acme/app is in more than one Project · fix: keep it in one Project"),
     (owner_edits_setting, "FAIL  Wiring: conflict in ~/.claude/settings.json: statusLine.command no longer holds bash status.sh · fix: edit the fragment or the output"),
     (unmanaged_collision, "FAIL  Wiring: unmanaged ~/.config/opencode/skills/alpha holds a Loadout name · fix: move it aside, then run /tackOS-sync"),
@@ -414,7 +414,7 @@ def test_drift_lists_what_the_harness_holds_and_no_layer_declares(machine: Machi
 
 
 def add_local_layer(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
     machine.write_json(".tackOS/layers/local/config/claude-settings.json", {"theme": "dark"})
     record = json.loads((machine.life / "applied" / "claude-settings.json").read_text())
     machine.write_json(".tackOS/applied/claude-settings.json", {**record, "leaves": [
@@ -455,7 +455,7 @@ def test_drift_finds_harness_additions_and_owner_edits_but_not_agent_owned_entri
 
 
 def test_drift_reads_only_the_wired_agents(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [opencode]"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [opencode]"))
     assert machine.run("--drift") == (0, [
         'drift  ~/.config/opencode/opencode.json: $schema "https://opencode.ai/config.json"',
         "Drift: 1 item",
@@ -568,7 +568,7 @@ def test_private_lists_each_line_that_names_a_project(machine: Machine) -> None:
 
 
 def test_private_passes_a_draft_that_names_only_layers(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace("agents:", "  - folder: tackos\nagents:"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents:", "  - folder: tackos\nagents:"))
     machine.write(".tackOS/projects/tackos/project.md", f"---\nproject: tackos\nrepos:\n  - {GITHUB}tackOS-layer-work\ndirs:\n  - ~/.tackOS\n---\n")
     draft = machine.write("draft.md", "Layer: work\nA fault in the tackOS machinery, in tackOS-layer-work.\n")
     assert machine.run("--private", str(draft)) == (0, ["Private: none"])
@@ -592,7 +592,7 @@ def test_overview_lists_each_layer_with_its_skills_and_skillsets_then_each_proje
 
 
 def test_overview_colours_its_output_when_forced(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
     machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
     machine.write_json(".tackOS/layers/work/external/loose/skills-lock.json", {"version": 2, "skills": {"free": {"source": "loose/skills"}}})
 
@@ -618,7 +618,7 @@ def test_overview_is_plain_when_no_color_is_set(machine: Machine) -> None:
 
 
 def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machine: Machine) -> None:
-    machine.write(".tackOS/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace(f"  - url: {GITHUB}tackOS-layer-work\n", f"  - url: {GITHUB}tackOS-layer-work\n    read-only: true\n"))
     machine.write(".tackOS/layers/work/kotlin/skills/kotlin-style/SKILL.md", skill("kotlin-style"))
     machine.write(".tackOS/projects/demo/activity/2026/2026-11-28--ann--box.md", "---\n---\n")
     machine.write(".tackOS/projects/demo/activity/2026/2026-11-29--bob--lap.md", "---\n---\n")
@@ -629,3 +629,101 @@ def test_overview_shows_read_only_layers_rulesets_and_the_latest_day_entry(machi
     assert f"  work  {GITHUB}tackOS-layer-work  read-only" in lines
     assert lines[lines.index("    Ruleset kotlin") + 1] == "      skills    kotlin-style"
     assert "    latest    2026-11-29 bob@lap" in lines
+
+
+def child(extends: str = "default", body: str = "") -> str:
+    return f"---\nextends: {extends}\n{body}---\n"
+
+
+def test_a_loadout_whose_parent_is_missing_fails(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child("boss"))
+    machine.write(".tackOS/loadouts/active", "manager\n")
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync" in lines
+
+
+def test_a_loadout_that_extends_itself_through_its_chain_fails(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/a/loadout.md", child("b"))
+    machine.write(".tackOS/loadouts/b/loadout.md", child("a"))
+    machine.write(".tackOS/loadouts/active", "a\n")
+    code, lines = machine.run()
+    assert "FAIL  Loadout: Loadout a extends itself through a · fix: fix the extends lines" in lines
+
+
+def test_a_child_loadout_that_lists_tackOS_fails(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child(body=f"layers:\n  - url: {GITHUB}tackOS\n"))
+    machine.write(".tackOS/loadouts/active", "manager\n")
+    code, lines = machine.run()
+    assert ("FAIL  Loadout: ~/.tackOS/loadouts/manager/loadout.md: layers must be a list of url or folder entries,"
+            " without tackOS, which the root lists · fix: fix the file") in lines
+
+
+def test_a_layer_or_project_listed_twice_in_a_chain_fails(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md",
+                  child(body=f"layers:\n  - url: {GITHUB}tackOS-layer-work\nprojects:\n  - url: {GITHUB}tackOS-project-demo\n"))
+    machine.write(".tackOS/loadouts/active", "manager\n")
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: layer work is listed more than once · fix: list it only where it is first needed" in lines
+    assert "FAIL  Loadout: Project demo is listed more than once · fix: list it only where it is first needed" in lines
+
+
+def test_a_project_only_another_loadout_lists_is_not_unlisted(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child(body="projects:\n  - folder: team\n"))
+    machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
+    code, lines = machine.run()
+    assert "ok    Projects" in lines, lines
+
+
+def test_a_project_no_loadout_lists_is_unlisted(machine: Machine) -> None:
+    machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
+    code, lines = machine.run()
+    assert "FAIL  Projects: ~/.tackOS/projects/team is not in any Loadout · fix: add it to a Loadout or remove it" in lines
+
+
+OLD_LOADOUT = f"""---
+author: ann
+layers:
+  - url: {GITHUB}tackOS
+  - url: {GITHUB}tackOS-layer-work
+    read-only: true
+  - url: {GITHUB}tackOS-layer-box
+  - folder: local
+projects:
+  - url: {GITHUB}tackOS-project-demo
+agents: [claude]
+---
+
+Notes stay with the Loadout.
+"""
+
+
+def front(path: Path) -> dict[str, object]:
+    import yaml
+    return yaml.safe_load(path.read_text().split("---\n")[1])
+
+
+def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> None:
+    for relative in (".tackOS/loadouts/default/loadout.md", ".tackOS/author"):
+        (machine.home / relative).unlink()
+    machine.write(".tackOS/loadout.md", OLD_LOADOUT)
+
+    code, lines = machine.run("--migrate")
+    assert code == 0
+    assert lines[-1] == "Migrated: ~/.tackOS/loadout.md is now Loadout default"
+    assert not (machine.life / "loadout.md").exists()
+    assert (machine.life / "author").read_text() == "ann\n"
+    assert front(machine.life / "machine.md") == {"layers": [{"url": f"{GITHUB}tackOS-layer-box"}, {"folder": "local"}]}
+    default = machine.life / "loadouts" / "default" / "loadout.md"
+    assert front(default) == {
+        "layers": [{"url": f"{GITHUB}tackOS"}, {"url": f"{GITHUB}tackOS-layer-work", "read-only": True}],
+        "projects": [{"url": f"{GITHUB}tackOS-project-demo"}],
+        "agents": ["claude"],
+    }
+    assert default.read_text().endswith("\nNotes stay with the Loadout.\n")
+    assert (machine.life / "loadouts" / "active").read_text() == "default\n"
+    log = (machine.life / "loadouts" / "switches.log").read_text().splitlines()
+    assert len(log) == 1 and log[0].endswith(" default")
+
+    assert machine.run("--migrate") == (0, ["Migrated: nothing to do"])

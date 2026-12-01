@@ -25,6 +25,7 @@ import yaml
 HOME = Path.home()
 LIFE = HOME / ".tackOS"
 LAYERS = LIFE / "layers"
+LOADOUTS = LIFE / "loadouts"
 HELPER = ["", "store --file ~/.tackOS/credentials"]
 AGENTS = ("claude", "opencode")
 SYNC = "/tackOS-sync"
@@ -220,34 +221,110 @@ def long_form(entry: Any) -> Any:
     return {"url": entry} if isinstance(entry, str) else entry
 
 
-def read_loadout() -> tuple[Loadout | None, list[Finding]]:
-    path = LIFE / "loadout.md"
+def active_name() -> str:
+    """The Active Loadout's name; a machine that never switched is on default."""
+    path = LOADOUTS / "active"
+    return (path.read_text(encoding="utf-8").strip() if path.is_file() else "") or "default"
+
+
+def read_author() -> tuple[str, list[Finding]]:
+    path = LIFE / "author"
+    author = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    return author, [] if author else [fail("~/.tackOS/author is missing or empty", "write the Day Entry author's name in it")]
+
+
+@dataclass(frozen=True)
+class LoadoutFile:
+    name: str
+    shown: str
+    layers: tuple[dict[str, Any], ...]
+    projects: tuple[dict[str, Any], ...]
+    agents: tuple[str, ...]
+
+
+def read_loadout_file(name: str) -> tuple[LoadoutFile | None, str | None, list[Finding]]:
+    """One Loadout's own file, and the parent it extends. A root lists tackOS first; a child never lists it."""
+    path = LOADOUTS / name / "loadout.md"
+    shown = tilde(path)
     if not path.is_file():
-        return None, [fail("~/.tackOS/loadout.md is missing", SYNC)]
+        return None, None, [fail(f"{shown} is missing", SYNC)]
     data, error = frontmatter(path)
     if data is None:
-        return None, [fail(f"~/.tackOS/loadout.md: {error}", "fix the file")]
-    layers, projects, agents = data.get("layers"), data.get("projects"), data.get("agents", list(AGENTS))
+        return None, None, [fail(f"{shown}: {error}", "fix the file")]
+    parent = data.get("extends")
+    is_root = parent is None
+    layers, projects = data.get("layers", None if is_root else []), data.get("projects", [])
+    agents = data.get("agents", list(AGENTS) if is_root else [])
     edit = "fix the file"
     bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
     layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
     projects = [long_form(entry) for entry in projects] if isinstance(projects, list) else projects
+    sound_layers = isinstance(layers, list) and all(layer_name(entry) for entry in layers)
+    names = [layer_name(entry) for entry in layers] if sound_layers else []
     problems = [
-        *([] if isinstance(data.get("author"), str) and data["author"] else [("no author", edit)]),
         *([("machine is taken from the machine", "remove the machine line")] if "machine" in data else []),
+        *([("author is taken from ~/.tackOS/author", "remove the author line")] if "author" in data else []),
+        *([] if is_root or (isinstance(parent, str) and parent) else [("extends must name a Loadout", edit)]),
         *((f"{url} is a bare URL", f"write it as url: {url}") for url in bare),
-        *([] if isinstance(layers, list) and layers and all(layer_name(entry) for entry in layers)
-          and layer_name(layers[0]) == ("tackOS", True)
+        *([] if not is_root or (sound_layers and names and names[0] == ("tackOS", True))
           else [("layers must be a list of url or folder entries, starting with the tackOS url", edit)]),
+        *([] if is_root or (sound_layers and ("tackOS", True) not in names)
+          else [("layers must be a list of url or folder entries, without tackOS, which the root lists", edit)]),
         *([] if isinstance(projects, list) and all(project_name(entry) for entry in projects)
           else [("projects must be a list of url or folder entries", edit)]),
-        *([] if isinstance(agents, list) and agents and set(agents) <= set(AGENTS)
+        *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENTS)
           else [("agents may name only claude and opencode", edit)]),
     ]
     if problems:
-        return None, [fail(f"~/.tackOS/loadout.md: {problem}", fix) for problem, fix in problems]
+        return None, None, [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
+    return LoadoutFile(name, shown, tuple(layers), tuple(projects), tuple(agents)), parent, []
+
+
+def read_chain(name: str) -> tuple[list[LoadoutFile], list[Finding]]:
+    """A Loadout and its ancestors, root first."""
+    chain: list[LoadoutFile] = []
+    current: str | None = name
+    while current is not None:
+        if current in [file.name for file in chain]:
+            return [], [fail(f"Loadout {name} extends itself through {current}", "fix the extends lines")]
+        file, parent, problems = read_loadout_file(current)
+        if file is None:
+            return [], problems
+        chain.append(file)
+        current = parent
+    return list(reversed(chain)), []
+
+
+def read_machine_layers() -> tuple[list[dict[str, Any]], list[Finding]]:
+    """The Machine and Local Layers: they belong to the machine, so they come after every Loadout's layers."""
+    path = LIFE / "machine.md"
+    if not path.is_file():
+        return [], []
+    data, error = frontmatter(path)
+    layers = [long_form(entry) for entry in data.get("layers", [])] if data is not None and isinstance(data.get("layers", []), list) else None
+    if layers is None or not all(layer_name(entry) for entry in layers) or ("tackOS", True) in [layer_name(entry) for entry in layers]:
+        return [], [fail(f"~/.tackOS/machine.md: {error or 'layers must be a list of url or folder entries, without tackOS'}", "fix the file")]
+    return layers, []
+
+
+def read_loadout() -> tuple[Loadout | None, list[Finding]]:
+    chain, chain_problems = read_chain(active_name())
+    author, author_problems = read_author()
+    machine_layers, machine_problems = read_machine_layers()
+    if chain_problems or author_problems or machine_problems:
+        return None, [*author_problems, *machine_problems, *chain_problems]
+    layers = [*(entry for file in chain for entry in file.layers), *machine_layers]
+    projects = [entry for file in chain for entry in file.projects]
+    twice = [
+        fail(f"{kind} {name} is listed more than once", "list it only where it is first needed")
+        for kind, names in (("layer", [layer_name(entry)[0] for entry in layers]), ("Project", [project_name(entry)[0] for entry in projects]))
+        for name, count in Counter(names).items() if count > 1
+    ]
+    if twice:
+        return None, twice
+    agents = tuple(agent for agent in AGENTS if any(agent in file.agents for file in chain))
     loadout = Loadout(
-        author=data["author"],
+        author=author,
         machine=machine_name(),
         layers=tuple(
             Layer(name, LAYERS / name, is_git, entry.get("url", "folder"), entry.get("read-only", False))
@@ -257,7 +334,7 @@ def read_loadout() -> tuple[Loadout | None, list[Finding]]:
             ProjectRef(name, LIFE / "projects" / name, is_git)
             for name, is_git in (project_name(entry) for entry in projects)
         ),
-        agents=tuple(agents),
+        agents=agents,
     )
     missing = [entry for entry in (*loadout.layers, *loadout.projects) if not entry.path.is_dir()]
     nameless = [] if loadout.machine else [fail("this machine has no name", "set one, per sync's Machine name section")]
@@ -426,14 +503,22 @@ def mcp_findings(loadout: Loadout) -> list[Finding]:
     return [finding for layer in loadout.layers for finding in check(layer)]
 
 
+def projects_any_loadout_lists() -> set[str]:
+    """The Project pool is shared: a Project listed by any Loadout belongs, even when that Loadout is not active."""
+    files = sorted(LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    entries = [entry for file in files for data in [frontmatter(file)[0] or {}]
+               for entry in (data.get("projects") if isinstance(data.get("projects"), list) else [])]
+    return {named[0] for entry in entries if (named := project_name(long_form(entry)))}
+
+
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
     root = LIFE / "projects"
     folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
-    listed = {ref.path for ref in loadout.projects}
+    listed = {ref.path for ref in loadout.projects} | {LIFE / "projects" / name for name in projects_any_loadout_lists()}
 
     def read(folder: Path) -> tuple[Project | None, list[Finding]]:
         file = folder / "project.md"
-        unlisted = [] if folder in listed else [fail(f"{tilde(folder)} is not in the Loadout", "add it to the Loadout or remove it")]
+        unlisted = [] if folder in listed else [fail(f"{tilde(folder)} is not in any Loadout", "add it to a Loadout or remove it")]
         if not file.is_file():
             return None, unlisted + [fail(f"{tilde(file)} is missing", "add the Project Definition")]
         data, error = frontmatter(file)
@@ -1125,6 +1210,44 @@ def plan_report(loadout: Loadout, apply: bool) -> int:
     return 1 if collisions else 0
 
 
+def write_front(path: Path, data: dict[str, Any], body: str = "") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\n{yaml.safe_dump(data, sort_keys=False)}---\n{body}", encoding="utf-8")
+
+
+def switch_line(name: str) -> str:
+    """One line of switches.log: Harvest finds a session's Loadout from the last switch before it started."""
+    return f"{datetime.now().astimezone().isoformat(timespec='seconds')} {name}\n"
+
+
+def migrate() -> int:
+    """Splits a pre-Loadouts ~/.tackOS/loadout.md into Loadout default, ~/.tackOS/author and ~/.tackOS/machine.md."""
+    old = LIFE / "loadout.md"
+    if not old.is_file() or (LOADOUTS / "default" / "loadout.md").exists():
+        print("Migrated: nothing to do")
+        return 0
+    data, error = frontmatter(old)
+    if data is None:
+        print(f"FAIL  {tilde(old)}: {error}")
+        return 1
+    text = old.read_text(encoding="utf-8")
+    body = text[FRONT.match(text).end():]
+    belongs_to_machine = lambda entry: "folder" in entry or layer_name(entry) == (machine_name(), True)
+    layers = [long_form(entry) for entry in data.get("layers", [])]
+    kept = {key: value for key, value in data.items() if key not in ("author", "layers")}
+    write_front(LOADOUTS / "default" / "loadout.md",
+                {"layers": [entry for entry in layers if not belongs_to_machine(entry)], **kept}, body)
+    machine_layers = [entry for entry in layers if belongs_to_machine(entry)]
+    if machine_layers:
+        write_front(LIFE / "machine.md", {"layers": machine_layers})
+    (LIFE / "author").write_text(f"{data.get('author', '')}\n", encoding="utf-8")
+    (LOADOUTS / "active").write_text("default\n", encoding="utf-8")
+    (LOADOUTS / "switches.log").write_text(switch_line("default"), encoding="utf-8")
+    old.unlink()
+    print(f"Migrated: {tilde(old)} is now Loadout default")
+    return 0
+
+
 LABELS = {"fail": "FAIL", "warn": "warn", "skip": "skip"}
 
 
@@ -1145,6 +1268,8 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 
 
 def main(argv: list[str]) -> int:
+    if "--migrate" in argv:
+        return migrate()
     sources_only = "--sources" in argv
     loadout, loadout_problems = read_loadout()
     if "--drift" in argv and loadout is not None:

@@ -10,7 +10,7 @@ Make another **Loadout** the **Active Loadout**, then rewire Claude Code and ope
 
 ### 1. Choose the Loadout
 
-When `$ARGUMENTS` is empty, list each folder in `~/.tackOS/loadouts/` that has a `loadout.md`, with its `extends` and a mark on the Active Loadout (`~/.tackOS/loadouts/active`; when it is absent, the only Loadout, or none when there are several). Ask the owner which one to use.
+When `$ARGUMENTS` is empty, find each folder in `~/.tackOS/loadouts/` that has a `loadout.md`, and the Active Loadout (`~/.tackOS/loadouts/active`; when it is absent, the only Loadout, or none when there are several). When exactly one other Loadout exists, use it without asking. Otherwise ask with your multiple-choice question tool (`AskUserQuestion` in Claude Code, `question` in opencode): one option per Loadout other than the active one, labelled with its name, described by its `extends` (if any) and its layers and Projects. Name the Active Loadout in the question.
 
 Done when you have one name. When it is already active, say so and stop.
 
@@ -22,10 +22,12 @@ Done when it prints `Switched: <old> -> <name>`. On `Switched: nothing`, show it
 
 ### 3. Rewire
 
-Follow [tackOS-sync](../tackOS-sync/SKILL.md) steps 3 to 7: fetch, install External Skillsets, validate, show the plan, wait for yes, then apply and verify. When the owner declines the plan, the switch stays logged but the agents keep the old wiring: say so, and say that `/tackOS-switch <old>` reverses it.
+Follow [tackOS-sync](../tackOS-sync/SKILL.md) steps 3 to 5: fetch, install External Skillsets, validate. Then run `…check.py --apply` without showing the plan or asking: the owner approved the Loadout when it was made, so the switch is the yes. Then run the check.
+
+Stop and show the report only on an error: a failed fetch or install, a failed validation, a collision (`--apply` then changes nothing), or a conflict in the apply. The switch stays logged; say that `/tackOS-switch <old>` reverses it.
 
 Done when the check prints `Check: ok`.
 
 ### 4. Report
 
-Report the switch, the plan's changes and the check's result. Tell the owner that sessions already open keep the old Loadout's skills and rules until they restart.
+Report in a few lines: the switch, the count of changes applied, and the check's result. Tell the owner that sessions already open keep the old Loadout's skills and rules until they restart.

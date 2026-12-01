@@ -222,9 +222,11 @@ def long_form(entry: Any) -> Any:
 
 
 def active_name() -> str:
-    """The Active Loadout's name; a machine that never switched is on default."""
+    """The Active Loadout's name, or "" when no Loadout is active. With no active file, a machine's only Loadout is active."""
     path = LOADOUTS / "active"
-    return (path.read_text(encoding="utf-8").strip() if path.is_file() else "") or "default"
+    named = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    loadouts = sorted(file.parent.name for file in LOADOUTS.glob("*/loadout.md")) if LOADOUTS.is_dir() else []
+    return named or (loadouts[0] if len(loadouts) == 1 else "")
 
 
 def read_author() -> tuple[str, list[Finding]]:
@@ -308,7 +310,10 @@ def read_machine_layers() -> tuple[list[dict[str, Any]], list[Finding]]:
 
 
 def read_loadout() -> tuple[Loadout | None, list[Finding]]:
-    chain, chain_problems = read_chain(active_name())
+    active = active_name()
+    if not active:
+        return None, [fail("several Loadouts and none active", "run /tackOS-switch <name>")]
+    chain, chain_problems = read_chain(active)
     author, author_problems = read_author()
     machine_layers, machine_problems = read_machine_layers()
     if chain_problems or author_problems or machine_problems:
@@ -1264,7 +1269,7 @@ def switch(name: str) -> int:
     if problems:
         print("Switched: nothing")
         return 1
-    before = active_name()
+    before = active_name() or "none"
     (LOADOUTS / "active").write_text(f"{name}\n", encoding="utf-8")
     with (LOADOUTS / "switches.log").open("a", encoding="utf-8") as log:
         log.write(switch_line(name))

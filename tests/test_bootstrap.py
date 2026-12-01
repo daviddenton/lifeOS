@@ -19,11 +19,11 @@ LOGGING_TOOL = '#!/bin/bash\necho "$PWD $*" >> "$HOME/NAME.log"\n'
 
 
 def answers(tackOS: str = "", agents: str = "", installs: tuple[str, ...] = (), token: str = "secret", author: str = "",
-            layers: tuple[str, ...] = (), read_only: tuple[str, ...] | None = None, projects: tuple[str, ...] = ()) -> str:
+            name: str = "", layers: tuple[str, ...] = (), read_only: tuple[str, ...] | None = None, projects: tuple[str, ...] = ()) -> str:
     """The lines typed at each question, in the order the script asks them. An empty answer takes the default.
     read_only answers the read-only question for tackOS, then for each layer."""
     read_only = ("",) * (1 + len(layers)) if read_only is None else read_only
-    lines = [tackOS, agents, *installs, token, author, *layers, "", *read_only, *projects, ""]
+    lines = [tackOS, agents, *installs, token, author, name, *layers, "", *read_only, *projects, ""]
     return "".join(f"{line}\n" for line in lines)
 
 
@@ -350,3 +350,19 @@ def test_a_rerun_reads_a_default_loadout_whose_lists_are_not_indented(machine: M
 
     assert result.returncode == 0, result.stderr
     assert origin(machine) == FORK
+
+
+def test_the_first_loadout_takes_the_name_given_and_a_rerun_reads_it(machine: Machine) -> None:
+    machine.publish(FORK, "fork\n")
+    machine.logging_fake("opencode")
+    machine.run(answers(tackOS=FORK, agents="opencode", name="dev"))
+
+    assert (machine.tackOS / "loadouts/active").read_text() == "dev\n"
+    assert (machine.tackOS / "loadouts/switches.log").read_text().endswith(" dev\n")
+    assert f"layers:\n  - url: {FORK}\n" in (machine.tackOS / "loadouts/dev/loadout.md").read_text()
+    assert not (machine.tackOS / "loadouts/default").exists()
+
+    result = machine.run()
+
+    assert result.returncode == 0, result.stderr
+    assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"] * 2

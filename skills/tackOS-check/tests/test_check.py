@@ -672,6 +672,7 @@ def test_a_layer_or_project_listed_twice_in_a_chain_fails(machine: Machine) -> N
 def test_a_project_only_another_loadout_lists_is_not_unlisted(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/manager/loadout.md", child(body="projects:\n  - folder: team\n"))
     machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
+    machine.write(".tackOS/loadouts/active", "default\n")
     code, lines = machine.run()
     assert "ok    Projects" in lines, lines
 
@@ -732,7 +733,7 @@ def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> N
 
 def test_switch_makes_a_sound_loadout_active_and_logs_it(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/manager/loadout.md", child())
-    assert machine.run("--switch", "manager") == (0, ["Switched: default -> manager"])
+    assert machine.run("--switch", "manager") == (0, ["Switched: none -> manager"])
     assert (machine.life / "loadouts" / "active").read_text() == "manager\n"
     log = (machine.life / "loadouts" / "switches.log").read_text().splitlines()
     assert len(log) == 1 and log[0].endswith(" manager")
@@ -745,3 +746,23 @@ def test_switch_refuses_a_loadout_that_does_not_resolve_and_changes_nothing(mach
     assert lines == ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync", "Switched: nothing"]
     assert not (machine.life / "loadouts" / "active").exists()
     assert not (machine.life / "loadouts" / "switches.log").exists()
+
+
+def rename_default(machine: Machine, name: str) -> None:
+    (machine.life / "loadouts" / "default").rename(machine.life / "loadouts" / name)
+
+
+def test_with_one_loadout_and_no_active_file_that_loadout_is_active_whatever_its_name(machine: Machine) -> None:
+    rename_default(machine, "dev")
+    assert machine.run()[1][-1] == "Check: ok"
+    machine.write(".tackOS/loadouts/manager/loadout.md", child("dev"))
+    machine.write(".tackOS/loadouts/active", "dev\n")
+    assert machine.run("--switch", "manager") == (0, ["Switched: dev -> manager"])
+
+
+def test_with_several_loadouts_and_no_active_file_the_check_asks_for_a_switch(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child())
+    code, lines = machine.run()
+    assert code == 1
+    assert "FAIL  Loadout: several Loadouts and none active · fix: run /tackOS-switch <name>" in lines
+    assert machine.run("--switch", "manager") == (0, ["Switched: none -> manager"])

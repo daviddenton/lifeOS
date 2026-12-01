@@ -45,7 +45,7 @@ Skill names must be unique across all your layers, because agents find skills by
 
 ### The Loadout
 
-A **Loadout** is a named set of layers, Projects and agents for one kind of work, such as developing or managing people. A machine holds one or more, and the first is `default`. One is the **Active Loadout**: the one your agents are wired to now. `/tackOS-switch <name>` changes it and rewires the agents. A Loadout can `extend` another and add to it, so `manager` can take everything in `default` and add a layer of its own.
+A **Loadout** is a named set of layers, Projects and agents for one kind of work, such as developing or managing people. A machine holds one or more. Bootstrap names the first one, `default` unless you choose another name. One is the **Active Loadout**: the one your agents are wired to now. `/tackOS-switch <name>` changes it and rewires the agents. A Loadout can `extend` another and add to it, so `manager` can take everything in `default` and add a layer of its own.
 
 The Machine Layer and the Local Layer belong to the machine, not to a Loadout, so they come after every Loadout's layers. Everything tackOS owns lives under `~/.tackOS/`, with no absolute paths, so you can zip it up and unpack it on another machine:
 

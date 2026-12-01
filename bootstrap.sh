@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Takes a blank machine to an agent running /tackOS-sync: the tools, the agents you choose, the token, Loadout default, the tackOS clone.
+# Takes a blank machine to an agent running /tackOS-sync: the tools, the agents you choose, the token, your first Loadout, the tackOS clone.
 # Run it with: curl -fsSL https://raw.githubusercontent.com/tackOS-dev/tackOS/main/bootstrap.sh | bash
 # Safe to run again: each step that is already done is skipped.
 set -euo pipefail
@@ -8,7 +8,6 @@ ROOT="$HOME/.tackOS"
 CLONE="$ROOT/layers/tackOS"
 CREDENTIALS="$ROOT/credentials"
 LOADOUTS="$ROOT/loadouts"
-DEFAULT="$LOADOUTS/default/loadout.md"
 # A machine from before Loadouts keeps its single file until sync migrates it.
 OLD_LOADOUT="$ROOT/loadout.md"
 HELPER='store --file ~/.tackOS/credentials'
@@ -30,12 +29,16 @@ install_tools() {
 
 is_url() { [[ "$1" == https://* ]]; }
 
-# The Loadout a re-run reads: default, or the single file of a machine from before Loadouts.
+# The Loadout a re-run reads: the one active names, else the only one, else the single file of a machine from before Loadouts.
 existing_loadout() {
-  local file
-  for file in "$DEFAULT" "$OLD_LOADOUT"; do
-    if [[ -f "$file" ]]; then echo "$file"; return; fi
-  done
+  local active="" files=()
+  [[ -f "$LOADOUTS/active" ]] && active=$(<"$LOADOUTS/active")
+  if [[ -n "$active" && -f "$LOADOUTS/$active/loadout.md" ]]; then echo "$LOADOUTS/$active/loadout.md"; return; fi
+  shopt -s nullglob
+  files=("$LOADOUTS"/*/loadout.md)
+  shopt -u nullglob
+  if [[ ${#files[@]} -eq 1 ]]; then echo "${files[0]}"; return; fi
+  if [[ -f "$OLD_LOADOUT" ]]; then echo "$OLD_LOADOUT"; fi
 }
 
 # The tackOS repo: the Loadout's first layer, or the owner's choice on a first run.
@@ -136,25 +139,28 @@ layer_entry() {
 }
 
 write_loadout() {
-  local tackOS=$1 agents=$2 author layer_urls layers projects url
+  local tackOS=$1 agents=$2 author name file layer_urls layers projects url
   [[ -n "$(existing_loadout)" ]] && return
   read -rp "Your name, for Day Entries [$(id -un)]: " author || true
+  read -rp "Name for your first Loadout [default]: " name || true
+  name=${name:-default}
+  file="$LOADOUTS/$name/loadout.md"
   echo "Layer repo URLs after tackOS, one per line, then an empty line:" >&2
   layer_urls=$(repo_urls)
   # shellcheck disable=SC2086 # one URL per word
   layers=$(for url in "$tackOS" $layer_urls; do layer_entry "$url"; done)
   echo "Project repo URLs, one per line, then an empty line:" >&2
   projects=$(repo_urls | sed 's/^/  - url: /')
-  mkdir -p "$(dirname "$DEFAULT")"
+  mkdir -p "$(dirname "$file")"
   {
     printf -- '---\nlayers:\n%s\n' "$layers"
     if [[ -n "$projects" ]]; then printf 'projects:\n%s\n' "$projects"; else echo 'projects: []'; fi
     printf 'agents: [%s]\n---\n' "${agents// /, }"
-  } > "$DEFAULT"
+  } > "$file"
   echo "${author:-$(id -un)}" > "$ROOT/author"
-  echo default > "$LOADOUTS/active"
+  echo "$name" > "$LOADOUTS/active"
   # One line per switch, as check.py --switch writes it: an ISO time with its offset, then the name.
-  echo "$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/') default" > "$LOADOUTS/switches.log"
+  echo "$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/') $name" > "$LOADOUTS/switches.log"
 }
 
 clone_tackOS() {

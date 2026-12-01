@@ -10,7 +10,7 @@ Make another **Loadout** the **Active Loadout**, then rewire Claude Code and ope
 
 ### 1. Choose the Loadout
 
-When `$ARGUMENTS` is empty, list each folder in `~/.tackOS/loadouts/` that has a `loadout.md`, with its `extends` and a mark on the Active Loadout (`~/.tackOS/loadouts/active`, `default` when absent). Ask the owner which one to use.
+When `$ARGUMENTS` is empty, list each folder in `~/.tackOS/loadouts/` that has a `loadout.md`, with its `extends` and a mark on the Active Loadout (`~/.tackOS/loadouts/active`; when it is absent, the only Loadout, or none when there are several). Ask the owner which one to use.
 
 Done when you have one name. When it is already active, say so and stop.
 

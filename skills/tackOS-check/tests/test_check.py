@@ -766,3 +766,32 @@ def test_with_several_loadouts_and_no_active_file_the_check_asks_for_a_switch(ma
     assert code == 1
     assert "FAIL  Loadout: several Loadouts and none active · fix: run /tackOS-switch <name>" in lines
     assert machine.run("--switch", "manager") == (0, ["Switched: none -> manager"])
+
+
+SWITCHES = "2026-11-30T09:00:00+00:00 dev\n2026-11-30T14:00:00+01:00 manager\n2026-11-30T18:00:00+00:00 dev\n"
+
+
+@pytest.mark.parametrize("at, expected", [
+    ("2026-11-29T23:00:00+00:00", "dev"),
+    ("2026-11-30T12:59:59Z", "dev"),
+    ("2026-11-30T13:00:00Z", "manager"),
+    ("2026-11-30T19:30:00+01:00", "dev"),
+])
+def test_loadout_at_names_the_loadout_active_at_a_time(machine: Machine, at: str, expected: str) -> None:
+    machine.write(".tackOS/loadouts/switches.log", SWITCHES)
+    assert machine.run("--loadout-at", at) == (0, [expected])
+
+
+def test_loadout_at_without_a_switch_log_names_the_active_loadout(machine: Machine) -> None:
+    assert machine.run("--loadout-at", "2026-11-30T12:00:00Z") == (0, ["default"])
+
+
+def test_projects_of_lists_a_loadouts_projects_with_its_parents(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child(body="projects:\n  - folder: team\n"))
+    assert machine.run("--projects-of", "manager") == (0, ["demo", "team"])
+    assert machine.run("--projects-of", "default") == (0, ["demo"])
+
+
+def test_projects_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
+    code, lines = machine.run("--projects-of", "boss")
+    assert (code, lines) == (1, ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync"])

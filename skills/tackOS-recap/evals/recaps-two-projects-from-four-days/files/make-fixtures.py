@@ -41,8 +41,8 @@ def base():
     fake_command('scutil', 'echo evalbox')
     fake_command('hostname', 'echo evalbox')
     write('.gitconfig', '[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n')
-    write('.tackOS/loadout.md', """---
-author: tester
+    write('.tackOS/author', 'tester\n')
+    write('.tackOS/loadouts/default/loadout.md', """---
 layers:
   - url: https://github.com/tackOS-dev/tackOS
 projects:

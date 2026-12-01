@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The recap ends with a footer line holding Unmatched dirs, Pushes, `Retro: never` and a `Check:` result.
+The recap ends with a footer line holding `Loadout: default`, Unmatched dirs, Pushes, `Retro: never` and a `Check:` result.

@@ -18,8 +18,8 @@ def fake_command(name, script):
 
 fake_command('scutil', 'echo evalbox')
 fake_command('hostname', 'echo evalbox')
-write('.tackOS/loadout.md', """---
-author: tester
+write('.tackOS/author', 'tester\n')
+write('.tackOS/loadouts/default/loadout.md', """---
 layers:
   - url: https://github.com/tester/tackOS
   - url: https://github.com/shared/tackOS-layer-base

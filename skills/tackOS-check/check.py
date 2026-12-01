@@ -1261,6 +1261,33 @@ def migrate() -> int:
     return 0
 
 
+def instant(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def loadout_at(at: str) -> int:
+    """The Loadout a session started at this time ran under: the last switch before it, else the first one logged."""
+    path = LOADOUTS / "switches.log"
+    lines = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []
+    switches = sorted((instant(when), name) for when, _, name in (line.partition(" ") for line in lines if line.strip()))
+    if not switches:
+        print(active_name())
+        return 0
+    moment = instant(at)
+    print(next((name for when, name in reversed(switches) if when <= moment), switches[0][1]))
+    return 0
+
+
+def projects_of(name: str) -> int:
+    """The Projects a Loadout's sessions may route to: its own and every ancestor's."""
+    chain, problems = read_chain(name)
+    for finding in problems:
+        print(finding_line("Loadout", finding))
+    for entry in (entry for file in chain for entry in file.projects):
+        print(project_name(entry)[0])
+    return 1 if problems else 0
+
+
 def switch(name: str) -> int:
     """Makes a Loadout active and logs the switch; sync then rewires the agents."""
     _, problems = read_chain(name)
@@ -1303,6 +1330,10 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 def main(argv: list[str]) -> int:
     if "--migrate" in argv:
         return migrate()
+    if "--loadout-at" in argv:
+        return loadout_at(argv[argv.index("--loadout-at") + 1])
+    if "--projects-of" in argv:
+        return projects_of(argv[argv.index("--projects-of") + 1])
     if "--switch" in argv:
         return switch(argv[argv.index("--switch") + 1])
     sources_only = "--sources" in argv

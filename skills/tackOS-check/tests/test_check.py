@@ -705,6 +705,18 @@ def front(path: Path) -> dict[str, object]:
     return yaml.safe_load(path.read_text().split("---\n")[1])
 
 
+def test_migrate_moves_a_machine_file_into_each_root_loadout(machine: Machine) -> None:
+    machine.write(".tackOS/machine.md", "---\nlayers:\n  - folder: local\n---\n")
+    machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
+
+    code, lines = machine.run("--migrate")
+    assert code == 0
+    assert lines[-1] == "Migrated: ~/.tackOS/machine.md is now in Loadout default"
+    assert not (machine.life / "machine.md").exists()
+    assert front(machine.life / "loadouts" / "default" / "loadout.md")["layers"][-1] == {"folder": "local"}
+    assert machine.run()[1][-1] == "Check: ok"
+
+
 def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> None:
     for relative in (".tackOS/loadouts/default/loadout.md", ".tackOS/author"):
         (machine.home / relative).unlink()
@@ -715,10 +727,11 @@ def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> N
     assert lines[-1] == "Migrated: ~/.tackOS/loadout.md is now Loadout default"
     assert not (machine.life / "loadout.md").exists()
     assert (machine.life / "author").read_text() == "ann\n"
-    assert front(machine.life / "machine.md") == {"layers": [{"url": f"{GITHUB}tackOS-layer-box"}, {"folder": "local"}]}
+    assert not (machine.life / "machine.md").exists()
     default = machine.life / "loadouts" / "default" / "loadout.md"
     assert front(default) == {
-        "layers": [{"url": f"{GITHUB}tackOS"}, {"url": f"{GITHUB}tackOS-layer-work", "read-only": True}],
+        "layers": [{"url": f"{GITHUB}tackOS"}, {"url": f"{GITHUB}tackOS-layer-work", "read-only": True},
+                   {"url": f"{GITHUB}tackOS-layer-box"}, {"folder": "local"}],
         "projects": [{"url": f"{GITHUB}tackOS-project-demo"}],
         "agents": ["claude"],
     }

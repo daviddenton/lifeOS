@@ -23,7 +23,7 @@ Done when every check passes, or you have stopped and listed each failure with i
 
 ### 2. Read the Loadout
 
-When `~/.tackOS/loadout.md` exists, this machine predates Loadouts. Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --migrate` and show what it prints. It moves the file to Loadout `default`, and moves `author` and the Machine and Local Layers to the machine-wide files ([Loadout files](#loadout-files)).
+When `~/.tackOS/loadout.md` or `~/.tackOS/machine.md` exists, this machine predates the current layout. Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --migrate` and show what it prints. It moves `loadout.md` to Loadout `default` and its `author` to `~/.tackOS/author`, and appends the layers of `machine.md` to each root Loadout ([Loadout files](#loadout-files)).
 
 Read the Active Loadout: the name in `~/.tackOS/loadouts/active` (when it is absent, the only Loadout), its `loadout.md`, and each Loadout it `extends`, up to the root. Read `~/.tackOS/author` and `~/.tackOS/machine.md`. When `~/.tackOS/loadouts/` holds no Loadout, this is a fresh machine: ask the owner for the author, layer repos, Project repos and the agents to wire, ask the first Loadout's name (`default` unless the owner picks another), write that Loadout, `active`, the first `switches.log` line and the machine-wide files, and show them. When there are several Loadouts and no `active`, ask the owner which one to make active and run `check.py --switch <name>`.
 
@@ -38,7 +38,7 @@ git config --replace-all credential.helper ''
 git config --add credential.helper 'store --file ~/.tackOS/credentials'
 ```
 
-Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, and of `~/.tackOS/machine.md`, not only the Active Loadout's. Each repo has one clone, shared by every Loadout that lists it:
+Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, not only the Active Loadout's. Each repo has one clone, shared by every Loadout that lists it:
 
 - Each git layer: `~/.tackOS/layers/<layer>`, where `<layer>` is the repo name without the `tackOS-layer-` prefix (`tackOS` stays `tackOS`). Clone if absent; otherwise `git pull --ff-only`.
 - Each folder layer (a Local Layer): `~/.tackOS/layers/<name>` must already exist.
@@ -116,11 +116,10 @@ A child only adds: its `layers` come after its parent's, its `projects` join its
 Machine-wide files, which no Loadout names:
 
 - `~/.tackOS/author`: one line, the name stamped on every Day Entry, with the machine name.
-- `~/.tackOS/machine.md`: frontmatter `layers:`, the Machine Layer and then the Local Layer (`folder: local`, never committed or pushed). They come after every Loadout's layers.
 - `~/.tackOS/loadouts/active`: the Active Loadout's name. When it is absent, the only Loadout is active; with several, none is, and the check asks for a switch.
 - `~/.tackOS/loadouts/switches.log`: one line per switch, `<ISO time with offset> <name>`. Harvest finds a session's Loadout from the last line before the session started; a session before the first line belongs to the Loadout on that line.
 
-The wired layer order is: the root's layers, each child's down the chain, then `machine.md`'s. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
+The wired layer order is: the root's layers, then each child's down the chain. A Loadout lists its own Machine Layer and Local Layer (`folder: local`, never committed or pushed), usually last in the root, so a child's layers come after them. Each entry is a `url:` (a git repo) or a `folder:` (no repo). `read-only: true` marks a layer that this machine uses but does not change: the Retro never proposes to it ([Draft proposals](../tackOS-retro/SKILL.md#5-draft-proposals)).
 
 `~/.tackOS/` stores no absolute paths, so it can be zipped and unpacked on another machine and synced again.
 

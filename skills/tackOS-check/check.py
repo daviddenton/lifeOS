@@ -297,28 +297,15 @@ def read_chain(name: str) -> tuple[list[LoadoutFile], list[Finding]]:
     return list(reversed(chain)), []
 
 
-def read_machine_layers() -> tuple[list[dict[str, Any]], list[Finding]]:
-    """The Machine and Local Layers: they belong to the machine, so they come after every Loadout's layers."""
-    path = LIFE / "machine.md"
-    if not path.is_file():
-        return [], []
-    data, error = frontmatter(path)
-    layers = [long_form(entry) for entry in data.get("layers", [])] if data is not None and isinstance(data.get("layers", []), list) else None
-    if layers is None or not all(layer_name(entry) for entry in layers) or ("tackOS", True) in [layer_name(entry) for entry in layers]:
-        return [], [fail(f"~/.tackOS/machine.md: {error or 'layers must be a list of url or folder entries, without tackOS'}", "fix the file")]
-    return layers, []
-
-
 def read_loadout() -> tuple[Loadout | None, list[Finding]]:
     active = active_name()
     if not active:
         return None, [fail("several Loadouts and none active", "run /tackOS-switch <name>")]
     chain, chain_problems = read_chain(active)
     author, author_problems = read_author()
-    machine_layers, machine_problems = read_machine_layers()
-    if chain_problems or author_problems or machine_problems:
-        return None, [*author_problems, *machine_problems, *chain_problems]
-    layers = [*(entry for file in chain for entry in file.layers), *machine_layers]
+    if chain_problems or author_problems:
+        return None, [*author_problems, *chain_problems]
+    layers = [entry for file in chain for entry in file.layers]
     projects = [entry for file in chain for entry in file.projects]
     twice = [
         fail(f"{kind} {name} is listed more than once", "list it only where it is first needed")
@@ -1234,30 +1221,49 @@ def switch_line(name: str) -> str:
 
 
 def migrate() -> int:
-    """Splits a pre-Loadouts ~/.tackOS/loadout.md into Loadout default, ~/.tackOS/author and ~/.tackOS/machine.md."""
+    """Moves a pre-Loadouts ~/.tackOS/loadout.md into Loadout default and ~/.tackOS/author, and an earlier ~/.tackOS/machine.md into each root Loadout."""
     old = LIFE / "loadout.md"
-    if not old.is_file() or (LOADOUTS / "default" / "loadout.md").exists():
-        print("Migrated: nothing to do")
-        return 0
+    if old.is_file() and not (LOADOUTS / "default" / "loadout.md").exists():
+        return migrate_loadout_file(old)
+    machine = LIFE / "machine.md"
+    if machine.is_file():
+        return migrate_machine_file(machine)
+    print("Migrated: nothing to do")
+    return 0
+
+
+def migrate_loadout_file(old: Path) -> int:
     data, error = frontmatter(old)
     if data is None:
         print(f"FAIL  {tilde(old)}: {error}")
         return 1
     text = old.read_text(encoding="utf-8")
-    body = text[FRONT.match(text).end():]
-    belongs_to_machine = lambda entry: "folder" in entry or layer_name(entry) == (machine_name(), True)
-    layers = [long_form(entry) for entry in data.get("layers", [])]
     kept = {key: value for key, value in data.items() if key not in ("author", "layers")}
-    write_front(LOADOUTS / "default" / "loadout.md",
-                {"layers": [entry for entry in layers if not belongs_to_machine(entry)], **kept}, body)
-    machine_layers = [entry for entry in layers if belongs_to_machine(entry)]
-    if machine_layers:
-        write_front(LIFE / "machine.md", {"layers": machine_layers})
+    layers = [long_form(entry) for entry in data.get("layers", [])]
+    write_front(LOADOUTS / "default" / "loadout.md", {"layers": layers, **kept}, text[FRONT.match(text).end():])
     (LIFE / "author").write_text(f"{data.get('author', '')}\n", encoding="utf-8")
     (LOADOUTS / "active").write_text("default\n", encoding="utf-8")
     (LOADOUTS / "switches.log").write_text(switch_line("default"), encoding="utf-8")
     old.unlink()
     print(f"Migrated: {tilde(old)} is now Loadout default")
+    return 0
+
+
+def migrate_machine_file(machine: Path) -> int:
+    """Each Loadout lists its own Machine and Local Layers, so a root Loadout takes them last."""
+    data, error = frontmatter(machine)
+    if data is None:
+        print(f"FAIL  {tilde(machine)}: {error}")
+        return 1
+    added = [long_form(entry) for entry in data.get("layers", [])]
+    roots = sorted(path for path in LOADOUTS.glob("*/loadout.md") if "extends" not in (frontmatter(path)[0] or {}))
+    for path in roots:
+        own, _ = frontmatter(path)
+        text = path.read_text(encoding="utf-8")
+        listed = [long_form(entry) for entry in own.get("layers", [])]
+        write_front(path, {**own, "layers": [*listed, *(entry for entry in added if entry not in listed)]}, text[FRONT.match(text).end():])
+    machine.unlink()
+    print(f"Migrated: {tilde(machine)} is now in Loadout {', '.join(path.parent.name for path in roots)}")
     return 0
 
 

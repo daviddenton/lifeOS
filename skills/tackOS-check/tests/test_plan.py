@@ -267,8 +267,9 @@ def test_switching_to_a_child_loadout_wires_its_layers_on_top_of_its_parents(mac
     assert manager.is_dir()
 
 
-def test_the_machines_layers_come_after_every_loadout_layer(machine: Machine) -> None:
-    machine.write(".tackOS/machine.md", "---\nlayers:\n  - folder: local\n---\n")
+def test_a_childs_layers_come_after_its_parents_local_layer(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md",
+                  (machine.home / ".tackOS/loadouts/default/loadout.md").read_text().replace("projects:", "  - folder: local\nprojects:", 1))
     machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
     machine.write_json(".tackOS/layers/local/config/claude-settings.json", {"theme": "light"})
     machine.write(".tackOS/layers/manager/AGENTS.md", "# managerOS\n")
@@ -278,7 +279,7 @@ def test_the_machines_layers_come_after_every_loadout_layer(machine: Machine) ->
 
     code, _ = machine.run("--apply")
     assert code == 0
-    assert read(machine, ".claude/settings.json")["theme"] == "light"
+    assert read(machine, ".claude/settings.json")["theme"] == "dark-daltonized"
     assert read(machine, ".config/opencode/opencode.json")["instructions"][-2:] == [
-        "~/.tackOS/layers/manager/AGENTS.md", "~/.tackOS/layers/local/AGENTS.md",
+        "~/.tackOS/layers/local/AGENTS.md", "~/.tackOS/layers/manager/AGENTS.md",
     ]

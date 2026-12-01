@@ -22,11 +22,11 @@ _Avoid_: core, defaults, personal layer
 An OS Layer for one area of life or work, stacked on tackOS, and listed only by the Loadouts that need it. The owner's are **tackOS-layer-work** (how software gets built: base engineering rules plus Rulesets) and **tackOS-layer-home** (life outside work: personal preferences, voice and skills; personally-owned machines only).
 
 **Machine Layer**:
-An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. It belongs to the machine, not to a Loadout, and comes after every Loadout's layers. Any name works; `tackOS-layer-<machine>`, after the name the machine reports, is the convention.
+An OS Layer whose scope line says it holds what is true of one machine only, and nothing that would be right on another. Each Loadout on that machine lists it. Any name works; `tackOS-layer-<machine>`, after the name the machine reports, is the convention.
 _Avoid_: host layer, local config
 
 **Local Layer**:
-An OS Layer that is a folder on one machine, never committed or pushed. Like the Machine Layer, it belongs to the machine and comes after every Loadout's layers. Its scope line says so. It is the only layer that can hold a setting that names a repo, person or client.
+An OS Layer that is a folder on one machine, never committed or pushed. Each Loadout that needs it lists it. Its scope line says so. It is the only layer that can hold a setting that names a repo, person or client.
 _Avoid_: private layer, ignore list
 
 

@@ -34,7 +34,7 @@ The [GLOSSARY](GLOSSARY.md) defines every term. The [tour](https://tackos.dev/to
 - The [glossary page](https://tackos.dev/docs/reference/glossary/) and the licence page on tackos.dev load `GLOSSARY.md` and `LICENSE` when the site builds, so a change to either shows after the site's next build.
 - If you add, remove or rename a skill, or change what one does, update its page in the [skill references](https://tackos.dev/docs/skills/), and the landing page and tour on [tackos.dev](https://tackos.dev).
 
-The Build workflow runs both test suites on every push. To release, run the Release workflow with a `v*` version.
+The Build workflow runs both test suites on every push to another branch and every pull request.
 
 ## Licence
 

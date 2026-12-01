@@ -1,8 +1,10 @@
-# Tests tackOS: the check.py and bootstrap suites. Runs on every push and pull request, and the release calls it first.
+# Tests tackOS: the check.py and bootstrap suites. Runs on every push to another branch and every pull request;
+# a push to main is tested by release.yml, which calls this first.
 name: Build
 
 on:
   push:
+    branches-ignore: [main]
   pull_request:
   workflow_call:
     inputs:

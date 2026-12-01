@@ -20,6 +20,8 @@ class Driver(ABC):
     """How a test reads one agent's wiring on a machine, and leaves things the agent would hold."""
     name: str
     skills: str
+    fragment: str
+    old_fragment: str
 
     @abstractmethod
     def rules(self, machine: Machine) -> set[Path]:
@@ -32,6 +34,10 @@ class Driver(ABC):
     @abstractmethod
     def server(self, machine: Machine, name: str) -> Server | None:
         """An MCP server the agent starts, in mcp.json's agent-neutral form."""
+
+    @abstractmethod
+    def setting(self, machine: Machine, key: str) -> Any:
+        """A top-level value in the agent's main config file."""
 
     @abstractmethod
     def add_owner_setting(self, machine: Machine) -> str:
@@ -54,6 +60,8 @@ def read(machine: Machine, relative: str) -> Any:
 class Claude(Driver):
     name = "claude"
     skills = ".claude/skills"
+    fragment = "agents/claude/settings.json"
+    old_fragment = "config/claude-settings.json"
 
     def rules(self, machine: Machine) -> set[Path]:
         folder = machine.home / ".claude" / "rules"
@@ -68,6 +76,9 @@ class Claude(Driver):
             return None
         return {key: value for key, value in entry.items() if key != "type"}
 
+    def setting(self, machine: Machine, key: str) -> Any:
+        return read(machine, ".claude/settings.json").get(key)
+
     def add_owner_setting(self, machine: Machine) -> str:
         machine.write_json(".claude/settings.json", {**read(machine, ".claude/settings.json"), "tui": "fullscreen"})
         return 'drift  ~/.claude/settings.json: tui "fullscreen"'
@@ -79,6 +90,8 @@ class Claude(Driver):
 class Opencode(Driver):
     name = "opencode"
     skills = ".config/opencode/skills"
+    fragment = "agents/opencode/opencode.json"
+    old_fragment = "config/opencode.json"
     config = ".config/opencode/opencode.json"
 
     def rules(self, machine: Machine) -> set[Path]:
@@ -95,6 +108,9 @@ class Opencode(Driver):
             environment = {"env": entry["environment"]} if "environment" in entry else {}
             return {"command": entry["command"][0], "args": entry["command"][1:], **environment}
         return {key: value for key, value in entry.items() if key != "type"}
+
+    def setting(self, machine: Machine, key: str) -> Any:
+        return read(machine, self.config).get(key)
 
     def add_owner_setting(self, machine: Machine) -> str:
         machine.write_json(self.config, {**read(machine, self.config), "theme": "tokyonight"})
@@ -175,6 +191,25 @@ REMOTE = {"url": "https://example.com/mcp", "headers": {"X-Team": "core"}}
 def add_servers(machine: Machine) -> None:
     machine.write_json(".tackOS/layers/work/config/mcp.json", {**MCP_FRAGMENT, "local": LOCAL, "remote": REMOTE})
     assert machine.run("--apply")[0] == 0
+
+
+def test_a_setting_in_a_layers_agent_fragment_reaches_the_agent(wired: Machine, agent: Driver) -> None:
+    wired.write_json(f".tackOS/layers/work/{agent.fragment}", {"tackosProbe": "on"})
+
+    assert wired.run("--apply")[0] == 0
+
+    assert agent.setting(wired, "tackosProbe") == "on"
+
+
+def test_a_fragment_in_the_old_config_folder_still_applies_and_warns(wired: Machine, agent: Driver) -> None:
+    wired.write_json(f".tackOS/layers/work/{agent.old_fragment}", {"tackosProbe": "old"})
+
+    assert wired.run("--apply")[0] == 0
+    code, lines = wired.run()
+
+    assert agent.setting(wired, "tackosProbe") == "old"
+    assert code == 0
+    assert f"warn  Config: ~/.tackOS/layers/work/{agent.old_fragment} is in the old place · fix: move it to {agent.fragment}" in lines
 
 
 def test_each_mcp_server_reaches_the_agent(wired: Machine, agent: Driver) -> None:

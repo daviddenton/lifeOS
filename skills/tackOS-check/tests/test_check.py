@@ -111,7 +111,7 @@ def sound_machine(root: Path) -> Machine:
     machine.write(".tackOS/layers/tackOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
     machine.write(".tackOS/layers/tackOS/skills/alpha/guide.md", "# Guide\n")
     machine.write(".tackOS/layers/tackOS/skills/recap/SKILL.md", skill("recap", "disable-model-invocation: true\n"))
-    machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", SETTINGS_FRAGMENT)
+    machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", SETTINGS_FRAGMENT)
 
     machine.write(".tackOS/layers/work/AGENTS.md", "# workOS\n")
     machine.write_json(".tackOS/layers/work/config/mcp.json", MCP_FRAGMENT)
@@ -415,7 +415,7 @@ def test_drift_lists_what_the_harness_holds_and_no_layer_declares(machine: Machi
 
 def add_local_layer(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", "  - folder: local\nprojects:"))
-    machine.write_json(".tackOS/layers/local/config/claude-settings.json", {"theme": "dark"})
+    machine.write_json(".tackOS/layers/local/agents/claude/settings.json", {"theme": "dark"})
     record = json.loads((machine.life / "applied" / "claude-settings.json").read_text())
     machine.write_json(".tackOS/applied/claude-settings.json", {**record, "leaves": [
         *record["leaves"], {"path": ["theme"], "value": "dark", "prior": {"found": True}}]})
@@ -463,12 +463,12 @@ def test_drift_reads_only_the_wired_agents(machine: Machine) -> None:
 
 
 def test_a_fragment_that_does_not_parse_stops_a_sources_only_run(machine: Machine) -> None:
-    machine.write(".tackOS/layers/tackOS/config/claude-settings.json", '{"permissions": {"allow": ["Bash(ls:*)",]}}')
+    machine.write(".tackOS/layers/tackOS/agents/claude/settings.json", '{"permissions": {"allow": ["Bash(ls:*)",]}}')
     code, lines = machine.run("--sources")
     failures = [line for line in lines if line.startswith("FAIL")]
     assert code == 1
     assert len(failures) == 1
-    assert failures[0].startswith("FAIL  Config: ~/.tackOS/layers/tackOS/config/claude-settings.json does not parse (")
+    assert failures[0].startswith("FAIL  Config: ~/.tackOS/layers/tackOS/agents/claude/settings.json does not parse (")
     assert failures[0].endswith(" · fix: fix the file")
 
 
@@ -492,7 +492,7 @@ def test_gaps_that_sync_closes_are_one_stale_warning(machine: Machine) -> None:
 
 
 def test_a_new_managed_setting_is_stale_until_sync_applies_it(machine: Machine) -> None:
-    machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
+    machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", {**SETTINGS_FRAGMENT, "tui": "fullscreen"})
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
         "warn  Wiring: stale, run /tackOS-sync (1 gap: ~/.claude/settings.json: tui not applied)", "Check: ok",
@@ -540,7 +540,7 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
 
 
 def test_a_dropped_value_the_owner_edited_is_a_conflict(machine: Machine) -> None:
-    machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", {"permissions": SETTINGS_FRAGMENT["permissions"]})
+    machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", {"permissions": SETTINGS_FRAGMENT["permissions"]})
     machine.write_json(".claude/settings.json", {"theme": "dark", **SETTINGS_FRAGMENT, "statusLine": {"type": "command", "command": "bash mine.sh"}})
     code, lines = machine.run()
     assert code == 1
@@ -549,7 +549,7 @@ def test_a_dropped_value_the_owner_edited_is_a_conflict(machine: Machine) -> Non
 
 
 def test_values_left_from_an_emptied_fragment_are_stale(machine: Machine) -> None:
-    machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", {})
+    machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", {})
     code, lines = machine.run()
     assert (code, [line for line in lines if "Wiring" in line]) == (0, [
         "warn  Wiring: stale, run /tackOS-sync (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "

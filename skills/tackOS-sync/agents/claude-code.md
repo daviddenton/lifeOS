@@ -14,9 +14,9 @@ None.
 
 ## Config
 
-| Output, merged in place | Managed set | Record | Drift reads |
+| Output, merged in place | Managed set, from each layer | Record | Drift reads |
 |---|---|---|---|
-| `~/.claude/settings.json` | `config/claude-settings.json` | `claude-settings.json` | the whole file |
+| `~/.claude/settings.json` | `agents/claude/settings.json` | `claude-settings.json` | the whole file |
 | `~/.claude.json` | `mcpServers`: `config/mcp.json`, in the form below | `claude-mcp.json` | only `mcpServers`, since Claude keeps its own state in the rest |
 
 ## MCP servers

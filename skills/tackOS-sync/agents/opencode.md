@@ -14,9 +14,9 @@ The shell profile (`~/.zshrc`, `~/.bashrc` or `~/.profile`) exports `OPENCODE_DI
 
 ## Config
 
-| Output, merged in place | Managed set | Record | Drift reads |
+| Output, merged in place | Managed set, from each layer | Record | Drift reads |
 |---|---|---|---|
-| `~/.config/opencode/opencode.json` | `config/opencode.json`, plus `instructions` and `commands` from [Wiring](#wiring), plus `mcp.servers` from `config/mcp.json` in the form below | `opencode.json` | the whole file |
+| `~/.config/opencode/opencode.json` | `agents/opencode/opencode.json`, plus `instructions` and `commands` from [Wiring](#wiring), plus `mcp.servers` from `config/mcp.json` in the form below | `opencode.json` | the whole file |
 
 ## MCP servers
 

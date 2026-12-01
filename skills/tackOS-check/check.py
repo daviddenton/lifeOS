@@ -618,7 +618,7 @@ def skill_findings(skills: list[Skill], skillsets: list[ExternalSkillset]) -> li
 
 def mcp_findings(loadout: Loadout) -> list[Finding]:
     def check(layer: Entry) -> list[Finding]:
-        path = layer.path / "config" / "mcp.json"
+        path = layer.path / MCP_FRAGMENT
         data, error = read_json(path)
         if error:
             return [fail(error, "fix the file")]
@@ -857,8 +857,9 @@ def show(path: tuple[str, ...]) -> str:
     return ".".join(path).replace(".[]", "[]")
 
 
-def fragments(loadout: Loadout, name: str) -> tuple[list[Any], list[Finding]]:
-    loaded = [read_json(layer.path / "config" / name) for layer in loadout.layers]
+def fragments(loadout: Loadout, *paths: str) -> tuple[list[Any], list[Finding]]:
+    """Each layer's fragments at these paths, in Loadout order, and a failure for each that does not parse."""
+    loaded = [read_json(layer.path / path) for layer in loadout.layers for path in paths]
     return [data for data, _ in loaded if data is not MISSING], [fail(error, "fix the file") for _, error in loaded if error]
 
 
@@ -881,8 +882,11 @@ class Wiring:
     servers: dict[str, Any]
 
 
+MCP_FRAGMENT = "config/mcp.json"
+
+
 def wiring_of(loadout: Loadout, skills: list[Skill]) -> Wiring:
-    return Wiring(loadout, skills, reduce(merge, fragments(loadout, "mcp.json")[0], {}))
+    return Wiring(loadout, skills, reduce(merge, fragments(loadout, MCP_FRAGMENT)[0], {}))
 
 
 def ruled_layers(loadout: Loadout) -> list[Entry]:
@@ -902,6 +906,7 @@ class Agent:
     link_folders: tuple[Path, ...]
     links: Callable[[Wiring], dict[Path, Path]]
     fragment: str
+    old_fragment: str
     configs: Callable[[Wiring], list[ConfigTarget]]
     session_times: Callable[[str], list[datetime]]
     prerequisites: Callable[[], list[Finding]] = lambda: []
@@ -910,7 +915,8 @@ class Agent:
 
 
 CLAUDE = HOME / ".claude"
-CLAUDE_FRAGMENT = "claude-settings.json"
+CLAUDE_FRAGMENT = "agents/claude/settings.json"
+CLAUDE_OLD_FRAGMENT = "config/claude-settings.json"
 
 
 def claude_links(wiring: Wiring) -> dict[Path, Path]:
@@ -929,7 +935,7 @@ def claude_server(entry: dict[str, Any]) -> dict[str, Any]:
 def claude_configs(wiring: Wiring) -> list[ConfigTarget]:
     applied = LIFE / "applied"
     return [
-        ConfigTarget(CLAUDE / "settings.json", applied / "claude-settings.json", reduce(merge, fragments(wiring.loadout, CLAUDE_FRAGMENT)[0], {})),
+        ConfigTarget(CLAUDE / "settings.json", applied / "claude-settings.json", reduce(merge, fragments(wiring.loadout, CLAUDE_OLD_FRAGMENT, CLAUDE_FRAGMENT)[0], {})),
         ConfigTarget(HOME / ".claude.json", applied / "claude-mcp.json",
                      {"mcpServers": {name: claude_server(entry) for name, entry in wiring.servers.items()}},
                      lambda document: {"mcpServers": document.get("mcpServers", {})}),
@@ -955,7 +961,8 @@ def claude_expiring(names: set[str]) -> list[Stretches]:
 
 
 OPENCODE = HOME / ".config" / "opencode"
-OPENCODE_FRAGMENT = "opencode.json"
+OPENCODE_FRAGMENT = "agents/opencode/opencode.json"
+OPENCODE_OLD_FRAGMENT = "config/opencode.json"
 PROFILES = (".zshrc", ".bashrc", ".profile")
 OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
 
@@ -986,7 +993,7 @@ def opencode_configs(wiring: Wiring) -> list[ConfigTarget]:
         "mcp": {"servers": {name: opencode_server(entry) for name, entry in wiring.servers.items()}},
     }
     return [ConfigTarget(OPENCODE / "opencode.json", LIFE / "applied" / "opencode.json",
-                         merge(reduce(merge, fragments(wiring.loadout, OPENCODE_FRAGMENT)[0], {}), generated))]
+                         merge(reduce(merge, fragments(wiring.loadout, OPENCODE_OLD_FRAGMENT, OPENCODE_FRAGMENT)[0], {}), generated))]
 
 
 def opencode_prerequisites() -> list[Finding]:
@@ -1010,10 +1017,10 @@ def opencode_times(session: str) -> list[datetime]:
 
 AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
-          fragment=CLAUDE_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
+          fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring,
           own_skills=frozenset({"synced"})),
     Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills",), links=opencode_links,
-          fragment=OPENCODE_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
+          fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites),
 )
 AGENT_NAMES = tuple(agent.name for agent in AGENTS)
 
@@ -1031,7 +1038,11 @@ def prerequisite_findings(loadout: Loadout) -> list[Finding]:
 
 
 def fragment_findings(loadout: Loadout) -> list[Finding]:
-    return [finding for agent in AGENTS for finding in fragments(loadout, agent.fragment)[1]]
+    """Each agent fragment that does not parse, and each one still in the old config/ folder, which is read until the owner moves it."""
+    unparsed = [finding for agent in AGENTS for finding in fragments(loadout, agent.old_fragment, agent.fragment)[1]]
+    old = [warn(f"{tilde(layer.path / agent.old_fragment)} is in the old place", f"move it to {agent.fragment}")
+           for agent in AGENTS for layer in loadout.layers if (layer.path / agent.old_fragment).is_file()]
+    return [*unparsed, *old]
 
 
 def config_targets(wiring: Wiring) -> list[ConfigTarget]:

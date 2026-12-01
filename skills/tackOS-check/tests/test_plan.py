@@ -23,7 +23,7 @@ def read(machine: Machine, relative: str) -> Any:
 
 
 def settings_fragment(machine: Machine, fragment: dict[str, Any]) -> None:
-    machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", fragment)
+    machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", fragment)
 
 
 def test_the_plan_lists_links_to_add_repoint_and_remove_and_apply_makes_them(machine: Machine) -> None:
@@ -170,7 +170,7 @@ def test_containers_sync_made_go_when_their_last_leaf_goes(machine: Machine) -> 
 
 
 def test_deleting_the_last_fragment_still_releases_what_sync_applied(machine: Machine) -> None:
-    (machine.life / "layers" / "tackOS" / "config" / "claude-settings.json").unlink()
+    (machine.life / "layers" / "tackOS" / "agents" / "claude" / "settings.json").unlink()
     plan = [
         'config  ~/.claude/settings.json: remove statusLine.type "command"',
         'config  ~/.claude/settings.json: remove statusLine.command "bash status.sh"',
@@ -266,9 +266,9 @@ def test_a_childs_layers_come_after_its_parents_local_layer(machine: Machine) ->
     machine.write(".tackOS/loadouts/default/loadout.md",
                   (machine.home / ".tackOS/loadouts/default/loadout.md").read_text().replace("projects:", "  - folder: local\nprojects:", 1))
     machine.write(".tackOS/layers/local/AGENTS.md", "# local\n")
-    machine.write_json(".tackOS/layers/local/config/claude-settings.json", {"theme": "light"})
+    machine.write_json(".tackOS/layers/local/agents/claude/settings.json", {"theme": "light"})
     machine.write(".tackOS/layers/manager/AGENTS.md", "# managerOS\n")
-    machine.write_json(".tackOS/layers/manager/config/claude-settings.json", {"theme": "dark-daltonized"})
+    machine.write_json(".tackOS/layers/manager/agents/claude/settings.json", {"theme": "dark-daltonized"})
     machine.write(".tackOS/loadouts/manager/loadout.md", MANAGER)
     machine.write(".tackOS/loadouts/active", "manager\n")
 

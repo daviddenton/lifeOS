@@ -38,14 +38,20 @@ git config --add credential.helper '<helper>'
 
 Then fetch the entries of **every** Loadout in `~/.tackOS/loadouts/`, not only the Active Loadout's. Each repo has one clone, shared by every Loadout that lists it:
 
-- Each git layer: `~/.tackOS/layers/<layer>`, where `<layer>` is the repo name without the `tackOS-layer-` prefix (`tackOS` stays `tackOS`). Clone if absent; otherwise `git pull --ff-only`.
+- Each git layer: `~/.tackOS/layers/<layer>`, where `<layer>` is the repo name without the `tackOS-layer-` prefix (`tackOS` stays `tackOS`). Clone if absent; otherwise `git pull --ff-only` (skip the pull for a repo pinned to a tag or SHA, which has no branch).
 - Each folder layer (a Local Layer): `~/.tackOS/layers/<name>` must already exist.
 - Each git Project: `~/.tackOS/projects/<name>`, where `<name>` is the repo name without the `tackOS-project-` prefix. Clone if absent; otherwise `git pull --rebase`.
 - Each folder Project: `~/.tackOS/projects/<name>` must already exist.
 
 Clone with the two `-c credential.helper` flags of step 1, naming the credentials file of the Loadout that lists the repo. Then run `--helpers` again and set the helper on the new clone the same way.
 
-A repo with uncommitted changes or a failed pull is left as it is and named in the report; carry on with the rest. Done when every Loadout entry exists on disk with the helper set.
+Then put each of the Active Loadout's repos at its ref. `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --refs` prints each one as `<repo> <ref>`. In each repo, run `git fetch --tags origin`, then:
+
+- `default`: check out the default branch (`git checkout <branch of origin/HEAD>`), then pull as above.
+- `refs/heads/<branch>`: `git checkout <branch>` (git creates it from `origin/<branch>` when absent), then pull as above.
+- `refs/tags/<tag>` or a SHA: `git checkout --detach <ref>`; no pull, since it is pinned.
+
+A repo only another Loadout lists keeps its checkout until a switch makes that Loadout active. A repo with uncommitted changes, unpushed commits, or a failed pull or checkout is left as it is and named in the report; carry on with the rest. Done when every Loadout entry exists on disk with the helper set, and every repo `--refs` lists is at its ref or named in the report.
 
 ### 4. Install External Skillsets
 

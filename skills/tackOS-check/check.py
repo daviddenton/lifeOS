@@ -469,6 +469,16 @@ def credential_findings() -> list[Finding]:
     return own + [finding for findings in parallel(lambda repo: repo_credentials(repo, listing, active), tackos_repos()) for finding in findings]
 
 
+def refs() -> int:
+    """Each git repo of the Active Loadout and the ref sync checks out in it, or default for its default branch.
+    Repos only other Loadouts list keep their checkout until a switch makes theirs active."""
+    loadout, _ = read_loadout()
+    entries = [*loadout.layers, *loadout.projects] if loadout else []
+    for entry in sorted((entry for entry in entries if entry.is_git), key=lambda entry: entry.path):
+        print(f"{tilde(entry.path)} {entry.ref or 'default'}")
+    return 0 if loadout else 1
+
+
 def helpers() -> int:
     """Each pool repo and the helper sync sets on it: the credentials of the Loadout that lists it."""
     listing, active = repo_credential_files(), active_chain_names()
@@ -1439,6 +1449,8 @@ def main(argv: list[str]) -> int:
     if "--report" in argv:
         after = argv[argv.index("--days") + 1] if "--days" in argv else "7"
         return loadout_report(int(after))
+    if "--refs" in argv:
+        return refs()
     if "--helpers" in argv:
         return helpers()
     if "--projects-of" in argv:

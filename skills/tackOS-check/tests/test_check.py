@@ -940,3 +940,13 @@ def test_a_folder_entry_cannot_have_a_ref(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:", "  - folder: local\n    ref: refs/heads/main\nprojects:"))
     assert ("FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: folder local cannot have a ref, since it has no git history"
             " · fix: remove the ref line") in machine.run()[1]
+
+
+def test_refs_lists_the_active_loadouts_repos_with_the_ref_each_asks_for(machine: Machine) -> None:
+    tag_work(machine, "v1")
+    pin_work(machine, "    ref: refs/tags/v1\n")
+    assert machine.run("--refs") == (0, [
+        "~/.tackOS/layers/tackOS default",
+        "~/.tackOS/layers/work refs/tags/v1",
+        "~/.tackOS/projects/demo default",
+    ])

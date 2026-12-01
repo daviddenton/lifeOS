@@ -26,7 +26,7 @@ agents: [claude, opencode]
 
 SETTINGS_FRAGMENT = {"statusLine": {"type": "command", "command": "bash status.sh"}, "permissions": {"allow": ["Bash(ls:*)"]}}
 MCP_FRAGMENT = {"playwright": {"command": "npx", "args": ["@playwright/mcp@latest"]}}
-COMMAND_TEMPLATE = "Load the morning skill with your skill tool and follow it. $ARGUMENTS"
+COMMAND_TEMPLATE = "Load the recap skill with your skill tool and follow it. $ARGUMENTS"
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ def sound_machine(root: Path) -> Machine:
     machine.write(".tackOS/layers/tackOS/AGENTS.md", "# tackOS\n")
     machine.write(".tackOS/layers/tackOS/skills/alpha/SKILL.md", skill("alpha", body="See [the guide](./guide.md).\n\n```\n[not a pointer](./absent.md)\n```"))
     machine.write(".tackOS/layers/tackOS/skills/alpha/guide.md", "# Guide\n")
-    machine.write(".tackOS/layers/tackOS/skills/morning/SKILL.md", skill("morning", "disable-model-invocation: true\n"))
+    machine.write(".tackOS/layers/tackOS/skills/recap/SKILL.md", skill("recap", "disable-model-invocation: true\n"))
     machine.write_json(".tackOS/layers/tackOS/config/claude-settings.json", SETTINGS_FRAGMENT)
 
     machine.write(".tackOS/layers/work/AGENTS.md", "# workOS\n")
@@ -127,7 +127,7 @@ def sound_machine(root: Path) -> Machine:
     machine.publish(machine.life / "projects" / "demo", "tackOS-project-demo")
 
     tackos, workos = machine.life / "layers" / "tackOS", machine.life / "layers" / "work"
-    skills = {"alpha": tackos / "skills" / "alpha", "morning": tackos / "skills" / "morning", "ext": workos / "external" / "acme" / ".agents" / "skills" / "ext"}
+    skills = {"alpha": tackos / "skills" / "alpha", "recap": tackos / "skills" / "recap", "ext": workos / "external" / "acme" / ".agents" / "skills" / "ext"}
     machine.link(".claude/rules/tackOS.md", tackos / "AGENTS.md")
     machine.link(".claude/rules/work.md", workos / "AGENTS.md")
     for name, target in skills.items():
@@ -150,14 +150,14 @@ def sound_machine(root: Path) -> Machine:
     machine.write_json(".config/opencode/opencode.json", {
         "$schema": "https://opencode.ai/config.json",
         "instructions": ["~/.tackOS/layers/tackOS/AGENTS.md", "~/.tackOS/layers/work/AGENTS.md"],
-        "commands": {"morning": {"description": "The morning skill.", "template": COMMAND_TEMPLATE}},
+        "commands": {"recap": {"description": "The recap skill.", "template": COMMAND_TEMPLATE}},
         "mcp": {"servers": {"playwright": {"type": "local", "command": ["npx", "@playwright/mcp@latest"]}}},
     })
     machine.write_json(".tackOS/applied/opencode.json", {"leaves": [
         {"path": ["instructions", "[]"], "value": "~/.tackOS/layers/tackOS/AGENTS.md", "prior": {"absent": True}},
         {"path": ["instructions", "[]"], "value": "~/.tackOS/layers/work/AGENTS.md", "prior": {"absent": True}},
-        {"path": ["commands", "morning", "description"], "value": "The morning skill.", "prior": {"absent": True}},
-        {"path": ["commands", "morning", "template"], "value": COMMAND_TEMPLATE, "prior": {"absent": True}},
+        {"path": ["commands", "recap", "description"], "value": "The recap skill.", "prior": {"absent": True}},
+        {"path": ["commands", "recap", "template"], "value": COMMAND_TEMPLATE, "prior": {"absent": True}},
         {"path": ["mcp", "servers", "playwright", "type"], "value": "local", "prior": {"absent": True}},
         {"path": ["mcp", "servers", "playwright", "command", "[]"], "value": "npx", "prior": {"absent": True}},
         {"path": ["mcp", "servers", "playwright", "command", "[]"], "value": "@playwright/mcp@latest", "prior": {"absent": True}},
@@ -579,7 +579,7 @@ def test_overview_lists_each_layer_with_its_skills_and_skillsets_then_each_proje
         "Layers, in Loadout order",
         f"  tackOS  {GITHUB}tackOS  writable",
         "    rules     AGENTS.md",
-        "    skills    alpha, morning",
+        "    skills    alpha, recap",
         f"  work  {GITHUB}tackOS-layer-work  writable",
         "    rules     AGENTS.md",
         "    skillset  acme (acme/skills, v1): ext",

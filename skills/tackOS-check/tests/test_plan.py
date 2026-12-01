@@ -210,7 +210,7 @@ def test_an_agent_dropped_from_the_loadout_loses_its_managed_config(machine: Mac
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents: [claude, opencode]", "agents: [claude]"))
     record = read(machine, ".tackOS/applied/opencode.json")
     machine.write_json(".tackOS/applied/opencode.json", {**record, "created": [
-        ["instructions"], ["commands"], ["commands", "morning"], ["mcp"], ["mcp", "servers"],
+        ["instructions"], ["commands"], ["commands", "recap"], ["mcp"], ["mcp", "servers"],
         ["mcp", "servers", "playwright"], ["mcp", "servers", "playwright", "command"],
     ]})
 
@@ -229,7 +229,7 @@ def test_a_skill_that_asks_to_be_user_invocable_gets_an_opencode_command(machine
     assert machine.run("--apply")[0] == 0
 
     assert read(machine, ".config/opencode/opencode.json")["commands"] == {
-        "morning": {"description": "The morning skill.", "template": "Load the morning skill with your skill tool and follow it. $ARGUMENTS"},
+        "recap": {"description": "The recap skill.", "template": "Load the recap skill with your skill tool and follow it. $ARGUMENTS"},
         "check": {"description": "The check skill.", "template": "Load the check skill with your skill tool and follow it. $ARGUMENTS"},
     }
 

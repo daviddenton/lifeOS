@@ -143,7 +143,7 @@ def test_every_skill_in_every_layer_reaches_the_agent(wired: Machine, agent: Dri
 
     assert agent.skill_links(wired) == {
         "alpha": tackos / "skills" / "alpha",
-        "morning": tackos / "skills" / "morning",
+        "recap": tackos / "skills" / "recap",
         "ext": work / "external" / "acme" / ".agents" / "skills" / "ext",
         "beta": work / "skills" / "beta",
     }
@@ -165,7 +165,7 @@ def test_a_user_invoked_skill_runs_with_a_slash(wired: Machine, agent: Driver) -
 
     assert wired.run("--apply")[0] == 0
 
-    assert {"check", "go", "morning"} <= agent.slash(wired)
+    assert {"check", "go", "recap"} <= agent.slash(wired)
 
 
 LOCAL = {"command": "npx", "args": ["@acme/mcp"], "env": {"MODE": "ro"}}

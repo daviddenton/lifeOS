@@ -109,7 +109,11 @@ class Machine:
         output, deadline = b"", time.time() + 30
         while time.time() < deadline and not os.waitpid(pid, os.WNOHANG)[0]:
             if select.select([terminal], [], [], 0.2)[0]:
-                output += os.read(terminal, 4096)
+                try:
+                    output += os.read(terminal, 4096)
+                except OSError:
+                    # Linux raises EIO on a pty whose child has closed it, where macOS reads end of file.
+                    break
         return output.decode(errors="replace")
 
 

@@ -1248,7 +1248,27 @@ def migrate() -> int:
     return 0
 
 
+def switch(name: str) -> int:
+    """Makes a Loadout active and logs the switch; sync then rewires the agents."""
+    _, problems = read_chain(name)
+    for finding in problems:
+        print(finding_line("Loadout", finding))
+    if problems:
+        print("Switched: nothing")
+        return 1
+    before = active_name()
+    (LOADOUTS / "active").write_text(f"{name}\n", encoding="utf-8")
+    with (LOADOUTS / "switches.log").open("a", encoding="utf-8") as log:
+        log.write(switch_line(name))
+    print(f"Switched: {before} -> {name}")
+    return 0
+
+
 LABELS = {"fail": "FAIL", "warn": "warn", "skip": "skip"}
+
+
+def finding_line(section: str, finding: Finding) -> str:
+    return f"{LABELS[finding.level]}  {section}: {finding.detail}" + (f" · fix: {finding.fix}" if finding.fix else "")
 
 
 def report(sections: list[tuple[str, list[Finding]]]) -> int:
@@ -1258,7 +1278,7 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
         if not findings:
             print(f"ok    {name}")
         for finding in shown:
-            print(f"{LABELS[finding.level]}  {name}: {finding.detail}" + (f" · fix: {finding.fix}" if finding.fix else ""))
+            print(finding_line(name, finding))
         if gaps:
             listed = "; ".join(gaps[:4]) + ("; …" if len(gaps) > 4 else "")
             print(f"warn  {name}: stale, run {SYNC} ({len(gaps)} gap{'' if len(gaps) == 1 else 's'}: {listed})")
@@ -1270,6 +1290,8 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 def main(argv: list[str]) -> int:
     if "--migrate" in argv:
         return migrate()
+    if "--switch" in argv:
+        return switch(argv[argv.index("--switch") + 1])
     sources_only = "--sources" in argv
     loadout, loadout_problems = read_loadout()
     if "--drift" in argv and loadout is not None:

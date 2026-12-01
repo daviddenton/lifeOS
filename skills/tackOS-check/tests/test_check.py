@@ -727,3 +727,20 @@ def test_migrate_moves_a_single_loadout_file_into_default(machine: Machine) -> N
     assert len(log) == 1 and log[0].endswith(" default")
 
     assert machine.run("--migrate") == (0, ["Migrated: nothing to do"])
+
+
+def test_switch_makes_a_sound_loadout_active_and_logs_it(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child())
+    assert machine.run("--switch", "manager") == (0, ["Switched: default -> manager"])
+    assert (machine.life / "loadouts" / "active").read_text() == "manager\n"
+    log = (machine.life / "loadouts" / "switches.log").read_text().splitlines()
+    assert len(log) == 1 and log[0].endswith(" manager")
+
+
+def test_switch_refuses_a_loadout_that_does_not_resolve_and_changes_nothing(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child("boss"))
+    code, lines = machine.run("--switch", "manager")
+    assert code == 1
+    assert lines == ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync", "Switched: nothing"]
+    assert not (machine.life / "loadouts" / "active").exists()
+    assert not (machine.life / "loadouts" / "switches.log").exists()

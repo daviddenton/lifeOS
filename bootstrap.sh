@@ -52,6 +52,18 @@ choose_tackOS() {
   done
 }
 
+# The tackOS version to pin, or nothing to follow the default branch. Asked only on a first run of a repo with version tags.
+# The default tackOS repo is public; a private fork is unreadable before the token, so it counts as having no tags.
+choose_version() {
+  local url=$1 latest answer
+  [[ -n "$(existing_loadout)" ]] && return
+  latest=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs --sort=-v:refname "$url" 'v*' 2>/dev/null | head -1 | sed 's#.*refs/tags/##')
+  [[ -z "$latest" ]] && return
+  read -rp "tackOS version, or main to follow its default branch [$latest]: " answer || answer=""
+  answer=${answer:-$latest}
+  [[ "$answer" == main ]] || echo "$answer"
+}
+
 # The agents the Loadout names (both when it names none), or the owner's choice on a first run.
 choose_agents() {
   local answer agents loadout
@@ -143,7 +155,7 @@ layer_entry() {
 }
 
 write_loadout() {
-  local tackOS=$1 agents=$2 author name file layer_urls layers projects url
+  local tackOS=$1 agents=$2 version=$3 author name file layer_urls layers projects url
   [[ -n "$(existing_loadout)" ]] && return
   read -rp "Your name, for Day Entries [$(id -un)]: " author || true
   read -rp "Name for your first Loadout [default]: " name || true
@@ -152,7 +164,12 @@ write_loadout() {
   echo "Layer repo URLs after tackOS, one per line, then an empty line:" >&2
   layer_urls=$(repo_urls)
   # shellcheck disable=SC2086 # one URL per word
-  layers=$(for url in "$tackOS" $layer_urls; do layer_entry "$url"; done)
+  # A tag pins tackOS, which makes it read-only, so it takes no read-only question.
+  if [[ -n "$version" ]]; then
+    layers=$(printf '  - url: %s\n    ref: refs/tags/%s\n' "$tackOS" "$version"; for url in $layer_urls; do layer_entry "$url"; done)
+  else
+    layers=$(for url in "$tackOS" $layer_urls; do layer_entry "$url"; done)
+  fi
   echo "Project repo URLs, one per line, then an empty line:" >&2
   projects=$(repo_urls | sed 's/^/  - url: /')
   mkdir -p "$(dirname "$file")"
@@ -168,11 +185,12 @@ write_loadout() {
 }
 
 clone_tackOS() {
-  local url=$1 helper
+  local url=$1 version=$2 helper
   helper="store --file ~/.tackOS/loadouts/$(basename "$(dirname "$(existing_loadout)")")/credentials"
   [[ -d "$CLONE/.git" ]] || git -c credential.helper= -c credential.helper="$helper" clone -q "$url" "$CLONE"
   git -C "$CLONE" config --replace-all credential.helper ''
   git -C "$CLONE" config --add credential.helper "$helper"
+  if [[ -n "$version" ]]; then git -C "$CLONE" checkout -q --detach "refs/tags/$version"; fi
 }
 
 # Starts the first chosen agent that is installed on sync, or says how to once one is.
@@ -190,8 +208,9 @@ main() {
   if [[ ! -t 0 ]]; then
     if [[ -t 2 ]]; then exec 0<&2; elif (: </dev/tty) 2>/dev/null; then exec </dev/tty; fi
   fi
-  local tackOS agents token
+  local tackOS version agents token
   tackOS=$(choose_tackOS)
+  version=$(choose_version "$tackOS")
   agents=$(choose_agents)
   install_tools
   # Claude Code's installer puts it here, and a new shell would find it on PATH.
@@ -201,9 +220,9 @@ main() {
   check_tools
   mkdir -p "$ROOT"
   token=$(ask_token)
-  write_loadout "$tackOS" "$agents"
+  write_loadout "$tackOS" "$agents" "$version"
   store_token "$token"
-  clone_tackOS "$tackOS"
+  clone_tackOS "$tackOS" "$version"
   cd "$CLONE"
   # shellcheck disable=SC2086
   start_sync $agents

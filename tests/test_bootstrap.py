@@ -19,11 +19,14 @@ LOGGING_TOOL = '#!/bin/bash\necho "$PWD $*" >> "$HOME/NAME.log"\n'
 
 
 def answers(tackOS: str = "", agents: str = "", installs: tuple[str, ...] = (), token: str = "secret", author: str = "",
-            name: str = "", layers: tuple[str, ...] = (), read_only: tuple[str, ...] | None = None, projects: tuple[str, ...] = ()) -> str:
+            name: str = "", layers: tuple[str, ...] = (), read_only: tuple[str, ...] | None = None, projects: tuple[str, ...] = (),
+            version: str | None = None) -> str:
     """The lines typed at each question, in the order the script asks them. An empty answer takes the default.
-    read_only answers the read-only question for tackOS, then for each layer."""
-    read_only = ("",) * (1 + len(layers)) if read_only is None else read_only
-    lines = [tackOS, agents, *installs, token, author, name, *layers, "", *read_only, *projects, ""]
+    version answers the tackOS version question, asked only when the repo has version tags.
+    read_only answers the read-only question for tackOS (not asked when it is pinned to a tag), then for each layer."""
+    pinned = version is not None and version != "main"
+    read_only = ("",) * (len(layers) + (0 if pinned else 1)) if read_only is None else read_only
+    lines = [tackOS, *([] if version is None else [version]), agents, *installs, token, author, name, *layers, "", *read_only, *projects, ""]
     return "".join(f"{line}\n" for line in lines)
 
 
@@ -84,6 +87,16 @@ class Machine:
         for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "first"],
                      ["push", "-q", str(upstream), "main"]):
             subprocess.run(["git", "-C", str(work), *args], check=True)
+
+    def tag(self, url: str, *tags: str) -> None:
+        upstream = self.github / url.removeprefix("https://github.com/")
+        work = self.root / "work" / upstream.parent.name
+        """Each tag on a commit of its own, in the order given, so a checkout shows which one it is at."""
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "tag.gpgSign=false"]
+        for tag in tags:
+            subprocess.run(["git", "-C", str(work), *identity, "commit", "-q", "--allow-empty", "-m", tag], check=True)
+            subprocess.run(["git", "-C", str(work), *identity, "tag", "-a", "-m", tag, tag], check=True)
+        subprocess.run(["git", "-C", str(work), "push", "-q", str(upstream), "main", "--tags"], check=True)
 
     def env(self) -> dict[str, str]:
         return {
@@ -357,3 +370,26 @@ def test_the_first_loadout_takes_the_name_given_and_a_rerun_reads_it(machine: Ma
 
     assert result.returncode == 0, result.stderr
     assert machine.log("opencode") == [f"{machine.clone} --prompt {OPENCODE_PROMPT}"] * 2
+
+
+def test_a_tackOS_with_version_tags_is_pinned_to_the_latest_by_default(machine: Machine) -> None:
+    machine.tag(DEFAULT_TACKOS, "v1.9.0", "v1.10.0", "nightly")
+
+    result = machine.run(answers(version=""))
+
+    assert result.returncode == 0, result.stderr
+    assert f"layers:\n  - url: {DEFAULT_TACKOS}\n    ref: refs/tags/v1.10.0\nprojects" in machine.loadout()
+    at = lambda rev: subprocess.run(["git", "-C", str(machine.clone), "rev-parse", rev], capture_output=True, text=True).stdout.strip()
+    assert at("HEAD") == at("v1.10.0^{commit}") != at("main")
+    assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "-q", "HEAD"]).returncode != 0
+
+
+def test_answering_main_follows_the_default_branch(machine: Machine) -> None:
+    machine.tag(DEFAULT_TACKOS, "v1.0.0")
+
+    result = machine.run(answers(version="main"))
+
+    assert result.returncode == 0, result.stderr
+    assert f"layers:\n  - url: {DEFAULT_TACKOS}\nprojects" in machine.loadout()
+    assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip() == "main"

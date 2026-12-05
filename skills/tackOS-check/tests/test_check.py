@@ -313,6 +313,96 @@ def test_stretches_cut_a_session_at_each_claim_and_route_each_part(machine: Mach
     ])
 
 
+def test_extract_prints_what_harvest_reads_from_a_projects_stretches(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, minute: {"type": kind, "cwd": str(launch), "gitBranch": "main", "sessionId": "s1",
+                                            "timestamp": f"2026-10-01T12:{minute:02d}:00Z", "message": {"content": content}}
+    use = lambda id, name, **given: {"type": "tool_use", "id": id, "name": name, "input": given}
+    result = lambda id, text, error=False: [{"type": "tool_result", "tool_use_id": id, "content": text, "is_error": error}]
+    records = [
+        record("user", "Fix the demo.", 0),
+        record("assistant", [{"type": "thinking", "thinking": "secret"}, {"type": "text", "text": "On it."}], 1),
+        record("assistant", [use("e", "Edit", file_path=str(launch / "src" / "Main.kt"))], 2),
+        record("user", result("e", "ok"), 2),
+        record("assistant", [use("c", "Bash", command="git add -A && git commit -q -m \"feat: fix the demo\"")], 3),
+        record("user", result("c", ""), 3),
+        record("assistant", [use("p", "Bash", command="git push -q")], 4),
+        record("user", result("p", "rejected", error=True), 4),
+        record("user", "<command-message>tackOS-recap</command-message>\n<command-name>/tackOS-recap</command-name>", 5),
+        record("user", "Base directory for this skill: /x/tackOS-recap\n\nRun Harvest.", 5),
+        record("assistant", [{"type": "text", "text": "# Recap of every Project"}], 9),
+        record("user", "Pick 1.", 10),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "## 2026-10-01",
+        "claude:s1  ~/work/demo/api  main",
+        "12:00 owner: Fix the demo.",
+        "12:01 agent: On it.",
+        "12:02 edit: ~/work/demo/api/src/Main.kt",
+        "12:03 commit ok: feat: fix the demo",
+        "12:04 push failed",
+        "12:10 owner: Pick 1.",
+        "Extract: demo, 1 day, 1 stretch",
+    ])
+
+
+def test_a_reply_that_claims_two_projects_splits_at_its_second_claim(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    records = [
+        {"type": "user", "cwd": str(launch), "sessionId": "s1", "timestamp": "2026-10-01T10:00:00Z", "message": {"content": "A and B are done."}},
+        {"type": "assistant", "cwd": str(launch), "sessionId": "s1", "timestamp": "2026-10-01T10:01:00Z", "message": {"content": [{"type": "text", "text":
+            "tackOS: working on other\n\nA is done.\n\ntackOS: working on demo\n\nB is done."}]}},
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--extract", "other", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:4] == [
+        "10:00 owner: A and B are done.", "10:01 agent: tackOS: working on other A is done."]
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:3] == ["10:01 agent: tackOS: working on demo B is done."]
+
+
+def test_extract_gives_each_commit_in_one_command_its_own_subject(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    record = lambda kind, content: {"type": kind, "cwd": str(launch), "sessionId": "s1", "timestamp": "2026-10-01T10:00:00Z", "message": {"content": content}}
+    records = [
+        record("assistant", [{"type": "tool_use", "id": "c", "name": "Bash", "input": {"command": 'git commit -q -m "feat: one" && git -C ../b commit -q -m "feat: two"'}}]),
+        record("user", [{"type": "tool_result", "tool_use_id": "c", "content": "", "is_error": False}]),
+        record("assistant", [{"type": "tool_use", "id": "d", "name": "Bash", "input": {"command": "git commit -F msg && git -C ../b commit -F msg"}}]),
+        record("user", [{"type": "tool_result", "tool_use_id": "d", "content": "[main 1a2b3c4] feat: three\n 1 file changed\n[main 5d6e7f8] feat: four", "is_error": False}]),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:6] == [
+        "10:00 commit ok: feat: one", "10:00 commit ok: feat: two", "10:00 commit ok: feat: three", "10:00 commit ok: feat: four"]
+
+
+def test_extract_reads_only_the_projects_stretches_inside_the_window_by_day(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    said = lambda session, kind, text, at: {"type": kind, "cwd": str(launch), "sessionId": session, "timestamp": at,
+                                             "message": {"content": text if kind == "user" else [{"type": "text", "text": text}]}}
+    first = [said("a", "user", "Old news.", "2026-10-01T08:00:00Z"), said("a", "user", "Start the demo.", "2026-10-01T10:00:00Z")]
+    second = [said("b", "user", "Carry on.", "2026-10-02T10:00:00Z"), said("b", "assistant", "Done.", "2026-10-02T10:01:00Z"),
+              said("b", "assistant", "tackOS: working on other", "2026-10-02T10:02:00Z"), said("b", "user", "Other work.", "2026-10-02T10:03:00Z")]
+    machine.write(".claude/projects/demo/a.jsonl", "\n".join(json.dumps(r) for r in first))
+    machine.write(".claude/projects/demo/b.jsonl", "\n".join(json.dumps(r) for r in second))
+    assert machine.run("--extract", "demo", "2026-10-01T09:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "## 2026-10-01",
+        "claude:a  ~/work/demo",
+        "10:00 owner: Start the demo.",
+        "## 2026-10-02",
+        "claude:b  ~/work/demo",
+        "10:00 owner: Carry on.",
+        "10:01 agent: Done.",
+        "Extract: demo, 2 days, 2 stretches",
+    ])
+
+
 def test_the_machine_name_falls_back_to_the_short_hostname(machine: Machine) -> None:
     machine.command("scutil", "exit 1")
     machine.command("hostname", '[ "$1" = "-s" ] && echo other')

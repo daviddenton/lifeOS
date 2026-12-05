@@ -167,8 +167,8 @@ def git(repo: Path | str, *args: str, timeout: int = 30) -> subprocess.Completed
     return run(["git", "-C", str(repo), *args], timeout=timeout)
 
 
-def plural(n: int, noun: str) -> str:
-    return f"{n} {noun}{'' if n == 1 else 's'}"
+def plural(n: int, noun: str, nouns: str | None = None) -> str:
+    return f"{n} {noun if n == 1 else nouns or noun + 's'}"
 
 
 def parallel(function: Callable[[Any], Any], items: Iterable[Any]) -> list[Any]:
@@ -742,11 +742,20 @@ def prompted(record: dict[str, Any]) -> bool:
 
 
 @dataclass(frozen=True)
+class GitCall:
+    kind: str
+    ok: bool
+    subject: str = ""
+
+
+@dataclass(frozen=True)
 class Message:
-    """One message of a session, in the same form for every agent: the owner's, or the agent's with only its text."""
+    """One message of a session, in the same form for every agent: the owner's, or the agent's text, the files it edited and its git commits and pushes."""
     at: datetime
     owner: bool
     text: str
+    edits: tuple[str, ...] = ()
+    git: tuple[GitCall, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -755,6 +764,7 @@ class Session:
     id: str
     launch: str | None
     messages: tuple[Message, ...]
+    branch: str | None = None
 
 
 @dataclass(frozen=True)
@@ -768,6 +778,20 @@ class Stretch:
     @property
     def messages(self) -> tuple[Message, ...]:
         return self.session.messages[self.first:self.end]
+
+
+def split_at_claims(message: Message) -> list[Message]:
+    """An agent's message splits before each claim after its first, so a claim later in a reply starts its own stretch; its tool calls stay with the last part."""
+    starts = [claim.start() for claim in CLAIM.finditer(message.text)][1:] if not message.owner else []
+    if not starts:
+        return [message]
+    bounds = [0, *starts, len(message.text)]
+    parts = [message.text[begin:end] for begin, end in zip(bounds, bounds[1:])]
+    return [*(Message(message.at, False, part) for part in parts[:-1]), dataclasses.replace(message, text=parts[-1])]
+
+
+def claimed(session: Session) -> Session:
+    return dataclasses.replace(session, messages=tuple(part for message in session.messages for part in split_at_claims(message)))
 
 
 def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[int, str | None], ...]:
@@ -794,20 +818,66 @@ def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[in
     return reduce(step, enumerate(messages), (((0, None),), None))[0]
 
 
-def claude_message(record: dict[str, Any]) -> Message:
+GIT_CALL = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?\s+(commit|push)\b")
+COMMIT_OUTPUT = re.compile(r"^\[\S+ [0-9a-f]+\] (.+)$", re.M)
+COMMIT_MESSAGE = re.compile(r"""-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')""")
+
+
+def commit_message(command: str) -> str:
+    """The first line of the message a commit command gives, heredoc or not."""
+    given = COMMIT_MESSAGE.search(command)
+    lines = [line.strip() for line in (given.group(1) or given.group(2) if given else "").splitlines() if line.strip()]
+    return next((line for line in lines if not line.startswith("$(cat")), "")
+
+
+def git_calls(command: str, ok: bool, output: str) -> tuple[GitCall, ...]:
+    """Each git commit and push in a command, in order. The nth commit takes the nth subject git printed, else the message its own part of the command gives."""
+    found = list(GIT_CALL.finditer(command))
+    parts = [command[match.start():end] for match, end in zip(found, [later.start() for later in found[1:]] + [len(command)])]
+    printed = COMMIT_OUTPUT.findall(output)
+    commits = [index for index, match in enumerate(found) if match.group(1) == "commit"]
+
+    def subject(index: int) -> str:
+        nth = commits.index(index)
+        return printed[nth] if nth < len(printed) else commit_message(parts[index])
+
+    return tuple(GitCall(match.group(1), ok, subject(index) if match.group(1) == "commit" else "") for index, match in enumerate(found))
+
+
+ToolResult = tuple[bool, str]
+CLAUDE_EDITS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
+
+
+def claude_results(records: list[dict[str, Any]]) -> dict[str, ToolResult]:
+    """Each tool call's outcome by its id: whether it succeeded, and its output's text."""
+    def text(content: Any) -> str:
+        return content if isinstance(content, str) else "\n".join(str(part.get("text", "")) for part in content or [] if isinstance(part, dict))
+    return {part["tool_use_id"]: (not part.get("is_error"), text(part.get("content")))
+            for record in records if record["type"] == "user" and isinstance((record.get("message") or {}).get("content"), list)
+            for part in record["message"]["content"] if isinstance(part, dict) and part.get("type") == "tool_result"}
+
+
+def claude_message(record: dict[str, Any], results: dict[str, ToolResult]) -> Message:
     owner = prompted(record)
-    return Message(instant(record["timestamp"]), owner, assistant_text(record) if owner or record["type"] == "assistant" else "")
+    content = (record.get("message") or {}).get("content")
+    uses = [part for part in content if isinstance(part, dict) and part.get("type") == "tool_use"] if record["type"] == "assistant" and isinstance(content, list) else []
+    edits = tuple(str(use["input"][CLAUDE_EDITS[use["name"]]]) for use in uses if use.get("name") in CLAUDE_EDITS and CLAUDE_EDITS[use["name"]] in (use.get("input") or {}))
+    git = tuple(call for use in uses if use.get("name") == "Bash"
+                for call in git_calls(str((use.get("input") or {}).get("command", "")), *results.get(use.get("id", ""), (False, ""))))
+    return Message(instant(record["timestamp"]), owner, assistant_text(record) if owner or record["type"] == "assistant" else "", edits, git)
 
 
 def claude_session(path: Path) -> Session:
     records = [r for r in session_records(path) if not r.get("isSidechain") and not r.get("isCompactSummary")]
     launch = next((r["cwd"] for r in records if r.get("cwd")), None)
-    return Session("claude", path.stem, launch, tuple(map(claude_message, records)))
+    branch = next((r["gitBranch"] for r in records if r.get("gitBranch")), None)
+    results = claude_results(records)
+    return Session("claude", path.stem, launch, tuple(claude_message(record, results) for record in records), branch)
 
 
 def transcript_stretches(path: Path, names: set[str]) -> tuple[str, list[tuple[str | None, date]]] | None:
     """A session's launch dir, and per stretch its claimed Project (None before the first claim) and last day."""
-    session = claude_session(path)
+    session = claimed(claude_session(path))
     cuts = claim_cuts(session.messages, names)
     ends = [begins for begins, _ in cuts[1:]] + [len(session.messages)]
     segments = [(claim, session.messages[end - 1].at.date()) for (begins, claim), end in zip(cuts, ends) if end > begins]
@@ -1177,6 +1247,13 @@ def codex_prerequisites() -> list[Finding]:
     return [fail(f"{tilde(override)} hides the layers' rules", "move it aside")] if hides else []
 
 
+OPENCODE_EDITS = ("edit", "write", "multiedit", "patch")
+
+
+def edited_path(given: dict[str, Any]) -> str | None:
+    return next((str(given[key]) for key in ("filePath", "path") if key in given), None)
+
+
 def opencode_message(kind: str, data: str) -> Message | None:
     value = json.loads(data)
     created = (value.get("time") or {}).get("created")
@@ -1185,8 +1262,15 @@ def opencode_message(kind: str, data: str) -> Message | None:
     at = datetime.fromtimestamp(created / 1000, timezone.utc).astimezone()
     if kind == "user":
         return Message(at, True, str(value.get("text", "")))
-    parts = value.get("content") if kind == "assistant" else None
-    return Message(at, False, "\n".join(part.get("text", "") for part in parts or [] if isinstance(part, dict) and part.get("type") == "text"))
+    parts = [part for part in (value.get("content") if kind == "assistant" else None) or [] if isinstance(part, dict)]
+    tools = [(str(part.get("name", "")), part.get("state") or {}) for part in parts if part.get("type") == "tool"]
+    text = "\n".join(part.get("text", "") for part in parts if part.get("type") == "text")
+    edits = tuple(path for name, state in tools if name in OPENCODE_EDITS for path in [edited_path(state.get("input") or {})] if path)
+    git = tuple(call for name, state in tools if name in ("shell", "bash") for call in git_calls(
+        str((state.get("input") or {}).get("command", "")),
+        state.get("status") == "completed" and (state.get("metadata") or {}).get("exit") in (0, None),
+        "\n".join(str(item.get("text", "")) for item in state.get("content") or [] if isinstance(item, dict))))
+    return Message(at, False, text, edits, git)
 
 
 def opencode_sessions(since: datetime) -> list[Session]:
@@ -1202,16 +1286,47 @@ def opencode_sessions(since: datetime) -> list[Session]:
     return [Session("opencode", id, directory, tuple(m for m in (opencode_message(*row) for row in rows[id]) if m)) for id, directory in heads]
 
 
-def codex_message(record: dict[str, Any]) -> Message | None:
-    """A message line, leaving out the context Codex adds itself; event lines repeat the messages, so they are not read."""
+PATCHED_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
+EXIT_CODE = re.compile(r"exit(?:ed with)? code:?\s*(-?\d+)", re.I)
+
+
+def exited_ok(output: str) -> bool:
+    """A command's outcome from its output: an exit code in it, else success."""
+    try:
+        code = ((json.loads(output) or {}).get("metadata") or {}).get("exit_code")
+    except (json.JSONDecodeError, AttributeError):
+        found = EXIT_CODE.search(output)
+        code = int(found.group(1)) if found else 0
+    return code in (0, None)
+
+
+def codex_command(payload: dict[str, Any]) -> str:
+    try:
+        given = json.loads(payload.get("arguments") or "{}").get("command") if payload.get("type") == "function_call" else (payload.get("action") or {}).get("command")
+    except (json.JSONDecodeError, AttributeError):
+        given = None
+    return " ".join(map(str, given)) if isinstance(given, list) else str(given or "")
+
+
+def codex_message(record: dict[str, Any], outputs: dict[str, str]) -> Message | None:
+    """A message, edit or command line, leaving out the context Codex adds itself; event lines repeat the messages, so they are not read."""
     payload = record.get("payload") or {}
-    if record.get("type") != "response_item" or payload.get("type") != "message" or payload.get("role") not in ("user", "assistant"):
+    kind = payload.get("type")
+    if record.get("type") != "response_item" or not record.get("timestamp"):
+        return None
+    at = instant(record["timestamp"])
+    if kind == "custom_tool_call" and payload.get("name") == "apply_patch":
+        return Message(at, False, "", tuple(PATCHED_FILE.findall(str(payload.get("input", "")))))
+    if kind in ("function_call", "local_shell_call"):
+        output = outputs.get(str(payload.get("call_id")), "")
+        return Message(at, False, "", (), git_calls(codex_command(payload), exited_ok(output), output))
+    if kind != "message" or payload.get("role") not in ("user", "assistant"):
         return None
     text = "\n".join(str(item.get("text", "")) for item in payload.get("content") or [] if isinstance(item, dict))
     owner = payload["role"] == "user"
     if owner and text.startswith(("<environment_context>", "# AGENTS.md instructions")):
         return None
-    return Message(instant(record["timestamp"]), owner, text)
+    return Message(at, owner, text)
 
 
 def codex_session(path: Path) -> Session | None:
@@ -1219,7 +1334,9 @@ def codex_session(path: Path) -> Session | None:
     meta = next((record.get("payload") or {} for record in records if record.get("type") == "session_meta"), None)
     if meta is None or meta.get("parent_thread_id"):
         return None
-    return Session("codex", str(meta.get("id")), meta.get("cwd"), tuple(m for m in map(codex_message, records) if m))
+    outputs = {str(payload.get("call_id")): str(payload.get("output", "")) for payload in (record.get("payload") or {} for record in records)
+               if payload.get("type") in ("function_call_output", "custom_tool_call_output")}
+    return Session("codex", str(meta.get("id")), meta.get("cwd"), tuple(m for m in (codex_message(record, outputs) for record in records) if m))
 
 
 def codex_sessions(since: datetime) -> list[Session]:
@@ -1299,13 +1416,40 @@ def antigravity_index(store: Path) -> dict[str, tuple[str | None, str | None]]:
     return {str(id): (first_folder(uris), parent or None) for id, uris, parent in rows}
 
 
-def antigravity_message(step: dict[str, Any]) -> Message | None:
-    kind, content = step.get("type"), str(step.get("content", ""))
-    if kind not in ("USER_INPUT", "PLANNER_RESPONSE") or not step.get("created_at"):
-        return None
-    request = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, re.S)
-    owner = kind == "USER_INPUT"
-    return Message(instant(step["created_at"]), owner, request.group(1) if owner and request else content)
+ANTIGRAVITY_READS = re.compile(r"read|view|list|search|grep|find", re.I)
+
+
+def antigravity_args(call: dict[str, Any]) -> dict[str, Any]:
+    """A tool call's arguments, each of which Antigravity stores as JSON text."""
+    def decode(value: Any) -> Any:
+        try:
+            return json.loads(value) if isinstance(value, str) else value
+        except json.JSONDecodeError:
+            return value
+    return {key: decode(value) for key, value in (call.get("args") or {}).items()}
+
+
+def antigravity_messages(steps: list[dict[str, Any]]) -> tuple[Message, ...]:
+    """The owner's requests and the agent's responses, each tool call paired with the next result step in order."""
+    calls = [call for step in steps if step.get("type") == "PLANNER_RESPONSE" for call in step.get("tool_calls") or [] if isinstance(call, dict)]
+    output_of_call = dict(zip(map(id, calls), (str(step.get("content", "")) for step in steps if step.get("type") == "GENERIC")))
+
+    def message(step: dict[str, Any]) -> Message | None:
+        kind, content = step.get("type"), str(step.get("content", ""))
+        if kind not in ("USER_INPUT", "PLANNER_RESPONSE") or not step.get("created_at"):
+            return None
+        at = instant(step["created_at"])
+        if kind == "USER_INPUT":
+            request = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, re.S)
+            return Message(at, True, request.group(1) if request else content)
+        own = [(call, antigravity_args(call)) for call in step.get("tool_calls") or [] if isinstance(call, dict)]
+        edits = tuple(str(value) for call, given in own if not ANTIGRAVITY_READS.search(str(call.get("name", "")))
+                      for key, value in given.items() if key.endswith(("File", "Path")) and isinstance(value, str))
+        git = tuple(found for call, given in own if call.get("name") == "run_command"
+                    for found in git_calls(str(given.get("CommandLine", "")), exited_ok(output_of_call.get(id(call), "")), output_of_call.get(id(call), "")))
+        return Message(at, False, content, edits, git)
+
+    return tuple(m for m in map(message, steps) if m)
 
 
 def antigravity_sessions(since: datetime) -> list[Session]:
@@ -1317,7 +1461,7 @@ def antigravity_sessions(since: datetime) -> list[Session]:
         def session(path: Path) -> Session | None:
             id = path.parents[2].name
             launch, parent = index.get(id, (None, None))
-            return None if parent else Session("antigravity", id, launch, tuple(m for m in map(antigravity_message, jsonl_records(path)) if m))
+            return None if parent else Session("antigravity", id, launch, antigravity_messages(jsonl_records(path)))
 
         return [found for found in map(session, transcripts) if found]
     return [session for store in (ANTIGRAVITY, GEMINI / "antigravity") for session in store_sessions(store)]
@@ -1859,7 +2003,7 @@ def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stret
         return [(session, message, name) for message in session.messages if not message.owner and message.at >= since
                 for name in CLAIM.findall(message.text) if name not in known]
 
-    sessions = sorted((s for agent in AGENTS for s in agent.sessions(since) if s.messages), key=lambda s: s.messages[0].at)
+    sessions = sorted((claimed(s) for agent in AGENTS for s in agent.sessions(since) if s.messages), key=lambda s: s.messages[0].at)
     stretches = [stretch for session in sessions for stretch in cut(session) if stretch.messages[-1].at >= since]
     return stretches, [claim for session in sessions for claim in ignored(session)]
 
@@ -1878,6 +2022,63 @@ def stretches_report(loadout: Loadout, since: str) -> int:
         print(f"ignored {session.agent}:{session.id}  {minute(message.at)}  {name}")
     tail = f", {plural(len(ignored), 'ignored claim')}" if ignored else ""
     print(f"Stretches: {len(stretches)}{tail}")
+    return 0
+
+
+RECAP_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning)</command-name>|^/tackOS-(?:recap|morning)\b|^Base directory for this skill: \S*tackOS-recap\s*$", re.M)
+SKILL_TEXT = "Base directory for this skill:"
+COMMAND_NAME = re.compile(r"<command-name>(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.S)
+
+
+def harvested(messages: tuple[Message, ...]) -> list[Message]:
+    """The messages Harvest reads: none from a recap run up to the owner's next message, and no skill text the harness sends as the owner."""
+    def step(state: tuple[list[Message], bool], message: Message) -> tuple[list[Message], bool]:
+        kept, skipping = state
+        if message.owner and RECAP_RUN.search(message.text):
+            return kept, True
+        if message.owner and message.text.startswith(SKILL_TEXT):
+            return kept, skipping
+        return (kept, True) if skipping and not message.owner else ([*kept, message], False)
+    return reduce(step, messages, ([], False))[0]
+
+
+def said(text: str) -> str:
+    command = COMMAND_NAME.search(text)
+    plain = f"{command.group(1)} {command.group(2) or ''}" if command else text
+    one_line = " ".join(plain.split())
+    return one_line if len(one_line) <= 2000 else one_line[:2000] + "…"
+
+
+def extract_lines(message: Message) -> list[str]:
+    at = message.at.astimezone().strftime("%H:%M")
+    return [
+        *([f"{at} {'owner' if message.owner else 'agent'}: {said(message.text)}"] if message.text.strip() else []),
+        *(f"{at} edit: {tilde(path)}" for path in message.edits),
+        *(f"{at} {call.kind} {'ok' if call.ok else 'failed'}{f': {call.subject}' if call.subject else ''}" for call in message.git),
+    ]
+
+
+def extract_report(loadout: Loadout, project: str, since: str) -> int:
+    """What Harvest step 5 reads from one Project's stretches since then, by local day."""
+    start = instant(since)
+    stretches = [stretch for stretch in find_stretches(start, read_projects(loadout)[0])[0] if stretch.project == project]
+    read = [(message.at.astimezone().date(), index, message) for index, stretch in enumerate(stretches)
+            for message in harvested(stretch.messages) if message.at >= start]
+    days = sorted({day for day, _, _ in read})
+
+    def header(session: Session) -> str:
+        return f"{session.agent}:{session.id}  {tilde(session.launch) if session.launch else '-'}{f'  {session.branch}' if session.branch else ''}"
+
+    def day_lines(day: date) -> list[str]:
+        indexes = sorted({index for on, index, _ in read if on == day})
+        return [f"## {day}", *(line for index in indexes for line in [
+            header(stretches[index].session),
+            *(line for on, at, message in read if on == day and at == index for line in extract_lines(message)),
+        ])]
+
+    for line in (line for day in days for line in day_lines(day)):
+        print(line)
+    print(f"Extract: {project}, {plural(len(days), 'day')}, {plural(len({index for _, index, _ in read}), 'stretch', 'stretches')}")
     return 0
 
 
@@ -1949,6 +2150,9 @@ def main(argv: list[str]) -> int:
         return switch(argv[argv.index("--switch") + 1])
     sources_only = "--sources" in argv
     loadout, loadout_problems = read_loadout()
+    if "--extract" in argv and loadout is not None:
+        at = argv.index("--extract")
+        return extract_report(loadout, argv[at + 1], argv[at + 2])
     if "--stretches" in argv and loadout is not None:
         return stretches_report(loadout, argv[argv.index("--stretches") + 1])
     if "--drift" in argv and loadout is not None:

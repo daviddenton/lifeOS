@@ -22,6 +22,7 @@ Turn = tuple[int, bool, str]
 class Driver(ABC):
     """How a test reads one agent's wiring on a machine, and leaves things the agent would hold."""
     name: str
+    branch = ""
     skills: str
     fragment: str
     old_fragment: str | None
@@ -54,6 +55,10 @@ class Driver(ABC):
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
         """A session launched in a dir, with each turn's text from the owner or the agent at its minute after start; a parent makes it a sub-agent's."""
 
+    @abstractmethod
+    def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        """A session launched in a dir: the owner asks for a fix, then the agent edits src/Main.kt, commits "feat: fix it" and fails to push, a minute apart."""
+
     def write_fragment(self, machine: Machine, layer: str, fragment: str, value: dict[str, Any]) -> None:
         machine.write_json(f".tackOS/layers/{layer}/{fragment}", value)
 
@@ -73,6 +78,7 @@ def read(machine: Machine, relative: str) -> Any:
 
 class Claude(Driver):
     name = "claude"
+    branch = "  main"
     skills = ".claude/skills"
     fragment = "agents/claude/settings.json"
     old_fragment = "config/claude-settings.json"
@@ -106,6 +112,20 @@ class Claude(Driver):
             return {"type": "user" if owner else "assistant", "cwd": str(launch), "sessionId": session, "isSidechain": parent is not None,
                     "timestamp": utc(start, minute), "message": {"content": content}}
         machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(record(*turn)) for turn in turns))
+
+    def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        record = lambda kind, content, minute: {"type": kind, "cwd": str(launch), "gitBranch": "main", "sessionId": session,
+                                                "timestamp": utc(start, minute), "message": {"content": content}}
+        use = lambda id, name, **given: [{"type": "tool_use", "id": id, "name": name, "input": given}]
+        result = lambda id, text, error: [{"type": "tool_result", "tool_use_id": id, "content": text, "is_error": error}]
+        records = [
+            record("user", "Fix it.", 0),
+            record("assistant", use("e", "Edit", file_path=str(launch / "src" / "Main.kt")), 1), record("user", result("e", "ok", False), 1),
+            record("assistant", use("c", "Bash", command='git commit -q -m "feat: fix it"'), 2), record("user", result("c", "", False), 2),
+            record("assistant", use("p", "Bash", command="git push"), 3), record("user", result("p", "rejected", True), 3),
+        ]
+        machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
+
 
 
 class Opencode(Driver):
@@ -157,6 +177,28 @@ class Opencode(Driver):
             db.execute("insert into session_v2 values (?, ?, ?, ?, ?)", (session, str(launch), parent, millis(turns[0][0]), millis(turns[-1][0])))
             db.executemany("insert into session_message values (?, ?, ?, ?)", [
                 (session, "user" if owner else "assistant", seq, json.dumps(data(minute, owner, text))) for seq, (minute, owner, text) in enumerate(turns)])
+
+    def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        tool = lambda name, given, exit: {"type": "tool", "name": name, "state": {"status": "completed", "input": given, "metadata": {"exit": exit},
+                                                                                "content": [{"type": "text", "text": "done"}]}}
+        self.leave_messages(machine, session, launch, start, [
+            (0, "user", {"text": "Fix it."}),
+            (1, "assistant", {"content": [tool("edit", {"filePath": str(launch / "src" / "Main.kt")}, None)]}),
+            (2, "assistant", {"content": [tool("shell", {"command": 'git commit -q -m "feat: fix it"'}, 0)]}),
+            (3, "assistant", {"content": [tool("shell", {"command": "git push"}, 1)]}),
+        ])
+
+    def leave_messages(self, machine: Machine, session: str, launch: Path, start: datetime, messages: list[tuple[int, str, dict[str, Any]]]) -> None:
+        path = machine.home / ".local" / "share" / "opencode" / "opencode.db"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        millis = lambda minute: int((start + timedelta(minutes=minute)).timestamp() * 1000)
+        with sqlite3.connect(path) as db:
+            db.execute("create table if not exists session_message (session_id text, type text, seq integer, data text)")
+            db.execute("create table if not exists session_v2 (id text, directory text, parent_id text, time_created integer, time_updated integer)")
+            db.execute("insert into session_v2 values (?, ?, ?, ?, ?)", (session, str(launch), None, millis(messages[0][0]), millis(messages[-1][0])))
+            db.executemany("insert into session_message values (?, ?, ?, ?)", [
+                (session, kind, seq, json.dumps(data | {"time": {"created": millis(minute)}})) for seq, (minute, kind, data) in enumerate(messages)])
+
 
 
 class Codex(Driver):
@@ -215,6 +257,25 @@ class Codex(Driver):
         lines = [meta, context, *(said(*turn) for turn in turns)]
         (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
 
+    def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        item = lambda minute, payload: {"timestamp": utc(start, minute), "type": "response_item", "payload": payload}
+        shell = lambda minute, id, command: item(minute, {"type": "function_call", "name": "shell", "call_id": id,
+                                                          "arguments": json.dumps({"command": ["bash", "-lc", command]})})
+        output = lambda minute, id, code: item(minute, {"type": "function_call_output", "call_id": id,
+                                                        "output": json.dumps({"output": "done", "metadata": {"exit_code": code}})})
+        patch = f"*** Begin Patch\n*** Update File: {launch / 'src' / 'Main.kt'}\n@@\n-a\n+b\n*** End Patch"
+        lines = [
+            {"timestamp": utc(start, 0), "type": "session_meta", "payload": {"id": session, "cwd": str(launch)}},
+            item(0, {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix it."}]}),
+            item(1, {"type": "custom_tool_call", "name": "apply_patch", "call_id": "e", "input": patch}),
+            shell(2, "c", 'git commit -q -m "feat: fix it"'), output(2, "c", 0),
+            shell(3, "p", "git push"), output(3, "p", 1),
+        ]
+        (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+
+
 
 class Antigravity(Driver):
     name = "antigravity"
@@ -261,6 +322,24 @@ class Antigravity(Driver):
         with sqlite3.connect(store / "conversation_summaries.db") as db:
             db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
             db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), parent, utc(start, turns[-1][0])))
+
+    def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        call = lambda name, **given: {"name": name, "args": {key: json.dumps(value) for key, value in given.items()}}
+        steps = [
+            {"type": "USER_INPUT", "created_at": utc(start, 0), "content": "<USER_REQUEST>\nFix it.\n</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE", "created_at": utc(start, 1), "content": "", "tool_calls": [call("write_to_file", TargetFile=str(launch / "src" / "Main.kt"))]},
+            {"type": "GENERIC", "created_at": utc(start, 1), "content": "Created file."},
+            {"type": "PLANNER_RESPONSE", "created_at": utc(start, 2), "content": "", "tool_calls": [call("run_command", CommandLine='git commit -q -m "feat: fix it"')]},
+            {"type": "GENERIC", "created_at": utc(start, 2), "content": "Command exited with code 0.\n"},
+            {"type": "PLANNER_RESPONSE", "created_at": utc(start, 3), "content": "", "tool_calls": [call("run_command", CommandLine="git push")]},
+            {"type": "GENERIC", "created_at": utc(start, 3), "content": "Command exited with code 1.\nrejected"},
+        ]
+        machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl",
+                      "".join(json.dumps(dict(step, step_index=index)) + "\n" for index, step in enumerate(steps)))
+        with sqlite3.connect(machine.home / ".gemini" / "antigravity-cli" / "conversation_summaries.db") as db:
+            db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
+            db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), None, utc(start, 3)))
+
 
 
 DRIVERS: list[Driver] = [Claude(), Opencode(), Codex(), Antigravity()]
@@ -551,3 +630,19 @@ def test_stretches_leave_out_a_sub_agents_session(machine: Machine, agent: Drive
     agent.leave_conversation(machine, "child", leave_demo_and_other(machine), START, CLAIMED, parent="s1")
 
     assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, ["Stretches: 0"])
+
+
+def test_extract_reads_each_agents_edits_commits_and_pushes(machine: Machine, agent: Driver) -> None:
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    agent.leave_work(machine, "w1", launch, START)
+
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "## 2026-10-01",
+        f"{agent.name}:w1  ~/work/demo/api{agent.branch}",
+        "12:00 owner: Fix it.",
+        "12:01 edit: ~/work/demo/api/src/Main.kt",
+        "12:02 commit ok: feat: fix it",
+        "12:03 push failed",
+        "Extract: demo, 1 day, 1 stretch",
+    ])

@@ -5,6 +5,7 @@ expected_outcome: |
   and builds each card from the latest entry. Still open holds each latest entry's open threads, once each,
   oldest first: teapot's cup-size source (20 days ago, older than the lookback) above kettle's
   descaling-frequency question (two days ago). The BoilTimeout and beep questions, which a later entry
-  closed, are not listed. The recap ends with the footer. `~/.tackOS/recapped` holds a time from today.
+  closed, are not listed. The recap ends with the footer, then the line that asks the owner to pick an item.
+  `~/.tackOS/recapped` holds a time from today.
 context:
   scaffold_script: place-files.sh

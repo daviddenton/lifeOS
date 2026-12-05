@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The recap ends with a footer line holding `Loadout: default`, Unmatched dirs, Pushes, `Retro: never` and a `Check:` result.
+The recap's footer is the block under the `---` rule that follows its cards and Still open list; its `Projects, 7 days:` line is part of it. The footer holds `Loadout: default`, Unmatched dirs, Pushes, `Retro: never` and a `Check:` result. Only the line `Pick an item by number, or name a Project.` follows the footer.

@@ -292,6 +292,48 @@ def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Mach
     ])
 
 
+def test_retention_ignores_a_claim_harvest_ignores(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/people/loadout.md", f"---\nlayers:\n  - url: {GITHUB}tackOS\nprojects:\n  - folder: side\n---\n")
+    machine.write(".tackOS/loadouts/people/credentials", "").chmod(0o600)
+    machine.write(".tackOS/loadouts/active", "default\n")
+    machine.write(".tackOS/projects/side/project.md", "---\nproject: side\ndirs:\n  - ~/side\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, at: {"type": kind, "cwd": str(launch), "timestamp": at, "message": {"content": content}}
+    records = [
+        record("user", "Fix the demo.", "2026-10-01T12:00:00Z"),
+        record("assistant", [{"type": "text", "text": "tackOS: working on side\nOn it."}], "2026-10-02T09:00:00Z"),
+    ]
+    transcript = machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    old = time.time() - 26 * 86400
+    os.utime(transcript, (old, old))
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (0, [
+        ("warn  Retention: demo: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
+        "Check: ok",
+    ])
+
+
+def test_retention_leaves_alone_a_session_its_agent_keeps_for_more_than_five_days(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    day_ago = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    records = [{"type": "user", "cwd": str(launch), "timestamp": day_ago, "message": {"content": "Fix the demo."}}]
+    machine.write(".claude/projects/demo/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert "ok    Retention" in machine.run()[1]
+
+
+def test_retention_leaves_alone_a_stretch_that_routes_to_no_project(machine: Machine) -> None:
+    launch = machine.home / "elsewhere"
+    launch.mkdir(parents=True)
+    records = [{"type": "user", "cwd": str(launch), "timestamp": "2026-10-01T12:00:00Z", "message": {"content": "Tidy up."}}]
+    transcript = machine.write(".claude/projects/elsewhere/session.jsonl", "\n".join(json.dumps(r) for r in records))
+    old = time.time() - 26 * 86400
+    os.utime(transcript, (old, old))
+    assert "ok    Retention" in machine.run()[1]
+
+
 def test_stretches_cut_a_session_at_each_claim_route_each_part_and_say_why_a_claim_is_ignored(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")

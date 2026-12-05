@@ -14,7 +14,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 import tomllib
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -23,7 +22,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from functools import cache, reduce
-from itertools import groupby, pairwise
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import unquote, urlparse
@@ -792,6 +791,19 @@ class Session:
     branch: str | None = None
 
 
+END_OF_TIME = datetime.max.replace(tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class Window:
+    """When a session was last updated, so an agent reads only the sessions a caller needs."""
+    since: datetime
+    until: datetime = END_OF_TIME
+
+    def holds(self, timestamp: float) -> bool:
+        return self.since.timestamp() <= timestamp <= self.until.timestamp()
+
+
 @dataclass(frozen=True)
 class Stretch:
     session: Session
@@ -900,16 +912,6 @@ def claude_session(path: Path) -> Session:
     branch = next((r["gitBranch"] for r in records if r.get("gitBranch")), None)
     results = claude_results(records)
     return Session("claude", path.stem, launch, tuple(claude_message(record, results) for record in records), branch)
-
-
-def transcript_stretches(path: Path, names: set[str]) -> tuple[str, list[tuple[str | None, date]]] | None:
-    """A session's launch dir, and per stretch its claimed Project (None before the first claim) and last day."""
-    session = claimed(claude_session(path))
-    cuts = claim_cuts(session.messages, names)
-    ends = [begins for begins, _ in cuts[1:]] + [len(session.messages)]
-    segments = [(claim, session.messages[end - 1].at.date()) for (begins, claim), end in zip(cuts, ends) if end > begins]
-    stretches = [list(group)[-1] for _, group in groupby(segments, key=lambda segment: segment[0])]
-    return (session.launch, stretches) if session.launch and stretches else None
 
 
 def router(projects: list[Project]) -> Callable[[str], Project | None]:
@@ -1086,9 +1088,6 @@ def ruled_layers(loadout: Loadout) -> list[Entry]:
     return [layer for layer in loadout.layers if (layer.path / "AGENTS.md").is_file()]
 
 
-Stretches = tuple[str, list[tuple[str | None, date]]]
-
-
 @dataclass(frozen=True)
 class Agent:
     """One agent tackOS wires: where its rules, skills and config go, what it needs from the shell, and how its sessions read.
@@ -1102,8 +1101,8 @@ class Agent:
     old_fragment: str | None
     configs: Callable[[Wiring], list[ConfigTarget]]
     prerequisites: Callable[[], list[Finding]] = list
-    expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
-    sessions: Callable[[datetime], list[Session]] = lambda since: []
+    keeps: timedelta | None = None
+    sessions: Callable[[Window], list[Session]] = lambda window: []
     own_skills: frozenset[str] = frozenset()
     files: Callable[[Wiring], dict[Path, str | None]] = lambda wiring: {}
     more_fragments: tuple[str, ...] = ()
@@ -1142,16 +1141,8 @@ def claude_transcripts() -> dict[str, Path]:
     return {path.stem: path for path in (CLAUDE / "projects").glob("*/*.jsonl")}
 
 
-def claude_sessions(since: datetime) -> list[Session]:
-    return [claude_session(path) for path in claude_transcripts().values() if path.stat().st_mtime >= since.timestamp()]
-
-
-def claude_expiring(names: set[str]) -> list[Stretches]:
-    """Claude deletes transcripts at 30 days, so the ones 25 days old must reach a Day Entry first."""
-    root = CLAUDE / "projects"
-    cutoff = time.time() - 25 * 86400
-    old = sorted(path for path in root.glob("*/*.jsonl") if path.stat().st_mtime <= cutoff) if root.is_dir() else []
-    return [stretches for stretches in (transcript_stretches(path, names) for path in old) if stretches]
+def claude_sessions(window: Window) -> list[Session]:
+    return [claude_session(path) for path in claude_transcripts().values() if window.holds(path.stat().st_mtime)]
 
 
 OPENCODE = HOME / ".config" / "opencode"
@@ -1283,15 +1274,16 @@ def opencode_message(kind: str, data: str) -> Message | None:
     return Message(at, False, text, edits, git)
 
 
-def opencode_sessions(since: datetime) -> list[Session]:
-    """Top-level sessions updated since then, read-only, as Harvest reads opencode's database."""
+def opencode_sessions(window: Window) -> list[Session]:
+    """Top-level sessions updated in the window, read-only, as Harvest reads opencode's database."""
     path = HOME / ".local" / "share" / "opencode" / "opencode.db"
     if not path.is_file():
         return []
     with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
         if not db.execute("select 1 from sqlite_master where name = 'session_v2'").fetchone():
             return []
-        heads = db.execute("select id, directory from session_v2 where parent_id is null and time_updated >= ?", (since.timestamp() * 1000,)).fetchall()
+        heads = db.execute("select id, directory from session_v2 where parent_id is null and time_updated between ? and ?",
+                           (window.since.timestamp() * 1000, window.until.timestamp() * 1000)).fetchall()
         rows = {id: db.execute("select type, data from session_message where session_id = ? order by seq", (id,)).fetchall() for id, _ in heads}
     return [Session("opencode", id, directory, tuple(m for m in (opencode_message(*row) for row in rows[id]) if m)) for id, directory in heads]
 
@@ -1349,8 +1341,8 @@ def codex_session(path: Path) -> Session | None:
     return Session("codex", str(meta.get("id")), meta.get("cwd"), tuple(m for m in (codex_message(record, outputs) for record in records) if m))
 
 
-def codex_sessions(since: datetime) -> list[Session]:
-    paths = [path for path in (CODEX / "sessions").glob("*/*/*/rollout-*.jsonl") if path.stat().st_mtime >= since.timestamp()]
+def codex_sessions(window: Window) -> list[Session]:
+    paths = [path for path in (CODEX / "sessions").glob("*/*/*/rollout-*.jsonl") if window.holds(path.stat().st_mtime)]
     return [session for session in map(codex_session, paths) if session]
 
 
@@ -1456,10 +1448,10 @@ def antigravity_messages(steps: list[dict[str, Any]]) -> tuple[Message, ...]:
     return tuple(m for m in map(message, steps) if m)
 
 
-def antigravity_sessions(since: datetime) -> list[Session]:
+def antigravity_sessions(window: Window) -> list[Session]:
     """Top-level conversations from the CLI and the desktop app; one the index does not know has no launch dir."""
     def store_sessions(store: Path) -> list[Session]:
-        transcripts = [path for path in (store / "brain").glob("*/.system_generated/logs/transcript.jsonl") if path.stat().st_mtime >= since.timestamp()]
+        transcripts = [path for path in (store / "brain").glob("*/.system_generated/logs/transcript.jsonl") if window.holds(path.stat().st_mtime)]
         index = antigravity_index(store) if transcripts else {}
 
         def session(path: Path) -> Session | None:
@@ -1473,7 +1465,7 @@ def antigravity_sessions(since: datetime) -> list[Session]:
 
 AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
-          fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, expiring=claude_expiring, sessions=claude_sessions,
+          fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, keeps=timedelta(days=30), sessions=claude_sessions,
           own_skills=frozenset({"synced"})),
     Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills", OPENCODE / "plugins"), links=opencode_links,
           fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, prerequisites=opencode_prerequisites,
@@ -1522,23 +1514,32 @@ def config_targets(wiring: Wiring) -> list[ConfigTarget]:
             for agent in AGENTS for target in agent.configs(wiring)]
 
 
+RETENTION_WARNING = timedelta(days=5)
+
+
 def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Finding]:
-    route = router(projects)
-    gaps: dict[str, set[date]] = {}
+    """Each Project with a stretch, as Harvest finds it, in a session its agent deletes within RETENTION_WARNING, and no Day Entry for its last day."""
+    now = datetime.now().astimezone()
+    keeping = [agent for agent in AGENTS if agent.keeps]
+    keeps = {agent.name: agent.keeps or timedelta() for agent in keeping}
     named = {project.name: project for project in projects}
-    sessions = [session for agent in AGENTS for session in agent.expiring(set(named))]
-    for launch, claim, day in ((launch, claim, day) for launch, stretches in sessions for claim, day in stretches):
-        project = named[claim] if claim else route(launch)
+
+    def gap(stretch: Stretch) -> tuple[str, date, date] | None:
+        kept, project = keeps[stretch.session.agent], named.get(stretch.project)
+        day = stretch.messages[-1].at.astimezone().date()
+        expiring = stretch.session.messages[-1].at + kept - RETENTION_WARNING <= now
         entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
-        if project and not entry.is_file():
-            gaps[project.name] = gaps.get(project.name, set()) | {day}
+        return (stretch.project, day, day + kept) if expiring and entry and not entry.is_file() else None
+
+    gaps = [found for found in map(gap, find_stretches(Window(datetime.min.replace(tzinfo=UTC), now - min(keeps.values()) + RETENTION_WARNING), projects, keeping)[0]) if found]
+    by_project = {name: [(day, expires) for project, day, expires in gaps if project == name] for name in sorted({name for name, _, _ in gaps})}
     return [
         warn(
-            f"{name}: no Day Entry for {', '.join(f'{d:%m-%d}' for d in sorted(days))}; "
-            f"transcripts expire from {min(days) + timedelta(days=30):%Y-%m-%d}",
+            f"{name}: no Day Entry for {', '.join(f'{day:%m-%d}' for day in sorted({day for day, _ in found}))}; "
+            f"transcripts expire from {min(expires for _, expires in found):%Y-%m-%d}",
             "ask the owner whether to backfill those days, then run Harvest's named-days mode",
         )
-        for name, days in sorted(gaps.items())
+        for name, found in by_project.items()
     ]
 
 
@@ -1990,7 +1991,7 @@ def share(part: timedelta, whole: timedelta) -> int:
 def loadout_report(loadout: Loadout, days: int) -> int:
     """Sessions, active hours and Projects per Loadout over the last days, from this machine's sessions routed as Harvest routes them."""
     since = local_midnight(datetime.now().astimezone().date() - timedelta(days=days - 1))
-    stretches = [stretch for stretch in find_stretches(since, read_projects(loadout)[0])[0]]
+    stretches = [stretch for stretch in find_stretches(Window(since), read_projects(loadout)[0])[0]]
     timeline = moments(stretches, since)
     owner = [moment for moment in timeline if moment.owner]
     total = sum((moment.active for moment in timeline), timedelta())
@@ -2022,8 +2023,8 @@ def loadout_report(loadout: Loadout, days: int) -> int:
 IgnoredClaim = tuple[Session, Message, str, str]
 
 
-def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stretch], list[IgnoredClaim]]:
-    """Every stretch of every agent's sessions with a message since then, cut at claims and routed as Harvest's Routing section says.
+def find_stretches(window: Window, projects: list[Project], agents: Iterable[Agent] = AGENTS) -> tuple[list[Stretch], list[IgnoredClaim]]:
+    """Every stretch with a message since the window opens, of the agents' sessions updated in it, cut at claims and routed as Harvest's Routing section says.
 
     A session routes among its own Loadout's Projects, that Loadout being the one active at its first message."""
     @cache
@@ -2048,11 +2049,11 @@ def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stret
         loadout = loadout_name_at(session.messages[0].at)
         known = names_of(loadout)
         return [(session, message, name, f"outside {loadout}" if name in existing else "no such Project")
-                for message in session.messages if not message.owner and message.at >= since
+                for message in session.messages if not message.owner and message.at >= window.since
                 for name in CLAIM.findall(message.text) if name not in known]
 
-    sessions = sorted((claimed(s) for agent in AGENTS for s in agent.sessions(since) if s.messages), key=lambda s: s.messages[0].at)
-    stretches = [stretch for session in sessions for stretch in cut(session) if stretch.messages[-1].at >= since]
+    sessions = sorted((claimed(s) for agent in agents for s in agent.sessions(window) if s.messages), key=lambda s: s.messages[0].at)
+    stretches = [stretch for session in sessions for stretch in cut(session) if stretch.messages[-1].at >= window.since]
     return stretches, [claim for session in sessions for claim in ignored(session)]
 
 
@@ -2072,7 +2073,7 @@ def ignored_line(claim: IgnoredClaim) -> str:
 
 
 def stretches_report(loadout: Loadout, since: str) -> int:
-    stretches, ignored = find_stretches(instant(since), read_projects(loadout)[0])
+    stretches, ignored = find_stretches(Window(instant(since)), read_projects(loadout)[0])
     for line in [*map(stretch_line, stretches), *map(ignored_line, ignored)]:
         print(line)
     tail = f", {plural(len(ignored), 'ignored claim')}" if ignored else ""
@@ -2081,7 +2082,6 @@ def stretches_report(loadout: Loadout, since: str) -> int:
 
 
 FALLBACK_DAYS = 30
-CLAUDE_KEEPS_DAYS = 30
 
 
 def local_midnight(day: date) -> datetime:
@@ -2149,12 +2149,13 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
     """Harvest's step 1: the time it reads up to, who and where it writes as, each Project's window, and the stretches it keeps.
     Unmatched stretches and ignored claims belong to no window, so only those since the last Harvest on this machine are new."""
     now = instant(now_text) if now_text else datetime.now().astimezone().replace(second=0, microsecond=0)
-    fallback, keeps = local_midnight(now.date() - timedelta(days=FALLBACK_DAYS)), now.date() - timedelta(days=CLAUDE_KEEPS_DAYS)
+    fallback = local_midnight(now.date() - timedelta(days=FALLBACK_DAYS))
+    keeps = now.date() - min((agent.keeps for agent in AGENTS if agent.keeps), default=now - fallback)
     projects = sorted(read_projects(loadout)[0], key=lambda project: project.name)
     marks = {project.name: watermark(project, loadout.author, loadout.machine) for project in projects}
     windows = {name: start for name, start in ((name, mark or fallback) for name, mark in marks.items()) if start < now}
     last_harvest = max((mark for mark in marks.values() if mark), default=fallback)
-    stretches, ignored = find_stretches(fallback, projects) if windows else ([], [])
+    stretches, ignored = find_stretches(Window(fallback), projects) if windows else ([], [])
     late = late_stretches(stretches, projects, marks, loadout.author, loadout.machine)
     kept = [stretch for stretch in stretches if stretch.project in windows and stretch.messages[-1].at >= windows[stretch.project] and stretch not in late]
     unmatched = [stretch for stretch in stretches if stretch.project == "unmatched" and stretch.messages[-1].at >= last_harvest]
@@ -2217,7 +2218,7 @@ def extract_lines(message: Message) -> list[str]:
 def extract_report(loadout: Loadout, project: str, since: str) -> int:
     """What Harvest step 2 reads from one Project's stretches since then, by local day."""
     start = instant(since)
-    stretches = [stretch for stretch in find_stretches(start, read_projects(loadout)[0])[0] if stretch.project == project]
+    stretches = [stretch for stretch in find_stretches(Window(start), read_projects(loadout)[0])[0] if stretch.project == project]
     read = [(message.at.astimezone().date(), index, message) for index, stretch in enumerate(stretches)
             for message in harvested(stretch.messages) if message.at >= start]
     days = sorted({day for day, _, _ in read})

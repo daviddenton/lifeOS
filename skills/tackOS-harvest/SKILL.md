@@ -40,6 +40,8 @@ Write one Day Entry per Project for each pending day, and each day of a late str
 
 Write as a **paraphrase**. Code, logs, stack traces and credentials stay out entirely; short identifiers (ticket names, commit subjects, file paths, version numbers) may appear as is. Co-maintainers read the Project's log, so write for them too.
 
+Record what happened to tickets that day: closed, claimed, decided or built. Do not list what a map or ticket list still holds: the map is the record of work to do.
+
 **Where we left it** carries the weight: the recap is built from it. State the end state as of the day's last record, after every commit and push that day, and name one concrete next step that is still undone at that point. A session running past midnight continues in the next day's entry.
 
 **Open threads** is the Project's whole list of [open threads](../../GLOSSARY.md), not only the day's, so the newest entry is the one place to find them. When you rewrite an entry, start from its own Open threads. For a new entry, start from the Project's newest Day Entry, from any author or machine (fold together the entries that share that day):

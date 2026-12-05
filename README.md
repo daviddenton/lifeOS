@@ -1,6 +1,6 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="https://tackos.dev/lockup-dark.png"><img src="https://tackos.dev/lockup.png" width="320" alt="tackOS"></picture></h1>
 
-> **TL;DR** tackOS composes your agent setup (rules, skills, settings and MCP servers) from layers in git, for any agent harness. Today it supports Claude Code, opencode, Codex and Antigravity CLI. Each machine stacks the layers it needs, and tackOS wires them into every agent in the same way, so a fix reaches everywhere it should, and nowhere it shouldn't. The loop also records what you work on, on every machine, and catches you up on where you left each piece of work.
+> **TL;DR** tackOS composes your agent setup (rules, skills, settings and MCP servers) from layers in git, for any coding agent. Today it supports Claude Code, opencode, Codex and Antigravity CLI. Each machine stacks the layers it needs, and tackOS wires them into every agent in the same way, so a fix reaches everywhere it should, and nowhere it shouldn't. The loop also records what you work on, on every machine, and catches you up on where you left each piece of work.
 
 tackOS is the machinery: a set of skills, a little config and one checking script. It has no opinions about how you work. Those go in your own layers.
 

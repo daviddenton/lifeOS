@@ -4,10 +4,10 @@ import json
 import os
 import subprocess
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 import pytest
 
@@ -988,34 +988,43 @@ def test_a_child_without_its_own_credentials_uses_its_parents(machine: Machine) 
     assert "~/.tackOS/layers/team store --file ~/.tackOS/loadouts/default/credentials" in machine.run("--helpers")[1]
 
 
-def leave_session(machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-    records = [{"type": "user", "cwd": "/x", "timestamp": (start + timedelta(minutes=m)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")}
-               for m in minutes]
-    machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
+def talk(machine: Machine, session: str, launch: Path, start: datetime, turns: list[tuple[int, bool, str]]) -> None:
+    def record(minute: int, owner: bool, text: str) -> dict[str, Any]:
+        at = (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        return {"type": "user" if owner else "assistant", "cwd": str(launch), "sessionId": session, "timestamp": at,
+                "message": {"content": text if owner else [{"type": "text", "text": text}]}}
+    launch.mkdir(parents=True, exist_ok=True)
+    machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(record(*turn)) for turn in turns))
 
 
-def leave_day_entry(machine: Machine, day: date, sessions: list[str], loadouts: str = "") -> None:
-    stamp = f"loadouts: [{loadouts}]\n" if loadouts else ""
-    machine.write(f".tackOS/projects/demo/activity/{day:%Y}/{day}--ann--{'box' if not loadouts else 'other'}.md",
-                  f"---\ntitle: x\ndate: {day}\n{stamp}sessions: [{', '.join(f'claude:{s}' for s in sessions)}]\n---\n")
-
-
-def test_report_splits_active_hours_and_sessions_by_loadout(machine: Machine) -> None:
+def test_report_gives_each_loadouts_hours_by_project_and_counts_the_owners_switches(machine: Machine) -> None:
     today = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
     machine.write(".tackOS/loadouts/career/loadout.md", f"---\nlayers:\n  - url: {GITHUB}tackOS\nprojects: []\n---\n")
     machine.write(".tackOS/loadouts/switches.log",
-                  f"{(today - timedelta(days=30)).isoformat()} default\n{(today + timedelta(hours=2)).isoformat()} career\n")
+                  f"{(today - timedelta(days=30)).isoformat()} default\n{(today + timedelta(hours=3)).isoformat()} career\n")
     machine.write(".tackOS/loadouts/active", "career\n")
-    leave_session(machine, "a", today, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90])
-    leave_session(machine, "b", today + timedelta(hours=3), [0, 10, 20, 200, 210])
-    leave_day_entry(machine, today.date(), ["a", "b"])
-    leave_day_entry(machine, today.date(), ["gone"], loadouts="career")
-    leave_day_entry(machine, (today - timedelta(days=10)).date(), ["a"])
+    talk(machine, "a", machine.home / "work" / "demo", today, [
+        (0, True, "Start."), (10, False, "Ok."), (20, True, "More."), (30, False, "Done."),
+        (35, True, "Now the other one."), (36, False, "tackOS: working on other\nOn it."), (45, True, "And?"), (59, False, "Done."),
+        (60, True, "Back to the demo."), (61, False, "tackOS: working on demo\nBack."), (66, True, "Good."),
+        (170, True, "After lunch."), (171, False, "Ok."),
+    ])
+    talk(machine, "b", machine.home / "scratch", today, [(70, True, "Try a thing."), (76, False, "Tried."), (82, True, "Again."), (150, True, "Later.")])
+    talk(machine, "c", machine.home / "x", today + timedelta(hours=4), [(0, True, "One."), (10, True, "Two."), (20, True, "Three."), (200, True, "Four."), (210, True, "Five.")])
+    talk(machine, "old", machine.home / "work" / "demo", today - timedelta(days=10), [(0, True, "Long ago."), (10, True, "Still.")])
 
     assert machine.run("--report") == (0, [
-        "default  1 session   1.5h  75%",
-        "career   2 sessions  0.5h  25%  (1 without a transcript)",
-        "Report: 7 days, 3 sessions, 2.0h",
+        "default  2 sessions  1.3h  72%",
+        "  demo       0.6h  48%",
+        "  other      0.5h  37%",
+        "  unmatched  0.2h  15%",
+        "  3 switches, longest on one Project 0.5h (demo)",
+        "career   1 session   0.5h  28%",
+        "  unmatched  0.5h  100%",
+        "  0 switches, longest on one Project 0.3h (unmatched)",
+        "Report: 7 days, 3 sessions, 5 stretches, 1.8h",
     ])
 
 

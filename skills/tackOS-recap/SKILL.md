@@ -45,12 +45,13 @@ Show it in this shape, Projects with the most recent activity first:
 ---
 Layers: <current | updated | updated, run /tackOS-sync | left alone: layers> · Projects: <current | pulled: projects | left alone: projects> · Unmatched dirs: <dirs> (add to a Project?) · Pushes: <ok | failed: projects> · Retro: <n> days since last · Check: <ok | n failures: first one>
 Loadouts, 7 days: <name pct%, …>
+Projects, 7 days: <project pct%, …> · <n> switches
 ```
 
 - **Numbers:** number every **Next:** and every **Still open** line 1, 2, 3… down the page, so the owner can pick one by number.
 - **Card:** built from the Project's latest Day Entry. When entries from more than one author or machine share the latest day, fold them together and name each author.
 - **Still open:** the Open threads of each card's latest Day Entry, which Harvest keeps as the Project's whole list. List every one of them, once, oldest `since` date first, with its Project. Do not read older entries for threads, and do not judge whether a thread is resolved: a thread leaves the list only when Harvest closes it. Leave the list out when it is empty.
-- **Footer:** `Loadout:` names the Active Loadout. `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in the Loadout's `~/.tackOS/loadouts/<name>/credentials`. Retro days count from the time in `~/.tackOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too. For `Loadouts, 7 days:`, run `…check.py --report` and give each Loadout's name and share of hours, largest first; leave the line out when only one Loadout has hours.
+- **Footer:** `Loadout:` names the Active Loadout. `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in the Loadout's `~/.tackOS/loadouts/<name>/credentials`. Retro days count from the time in `~/.tackOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too. For `Loadouts, 7 days:`, run `…check.py --report` and give each Loadout's name and share of hours, largest first; leave the line out when only one Loadout has hours. For `Projects, 7 days:`, give the Active Loadout's Projects and shares from the same run, largest first, and its switches.
 - Paraphrase as the entries do. Keep each card and each thread to a short line, but leave no thread out.
 
 Done when every gathered Project has a card and every thread of each card's latest entry is listed once.

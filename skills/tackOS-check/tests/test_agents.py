@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from test_check import LOADOUT, MCP_FRAGMENT, Machine, leave_session, skill
+from test_check import LOADOUT, MCP_FRAGMENT, Machine, skill
 
 Server = dict[str, Any]
 Turn = tuple[int, bool, str]
@@ -46,10 +46,6 @@ class Driver(ABC):
     @abstractmethod
     def add_owner_setting(self, machine: Machine) -> str:
         """Adds a setting no layer declares, and gives the drift line that names it."""
-
-    @abstractmethod
-    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-        """A session with a message at each minute after start."""
 
     @abstractmethod
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
@@ -103,9 +99,6 @@ class Claude(Driver):
         machine.write_json(".claude/settings.json", {**read(machine, ".claude/settings.json"), "tui": "fullscreen"})
         return 'drift  ~/.claude/settings.json: tui "fullscreen"'
 
-    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-        leave_session(machine, session, start, minutes)
-
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
         def record(minute: int, owner: bool, text: str) -> dict[str, Any]:
             content: Any = text if owner else [{"type": "text", "text": text}]
@@ -156,15 +149,6 @@ class Opencode(Driver):
     def add_owner_setting(self, machine: Machine) -> str:
         machine.write_json(self.config, {**read(machine, self.config), "theme": "tokyonight"})
         return 'drift  ~/.config/opencode/opencode.json: theme "tokyonight"'
-
-    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-        path = machine.home / ".local" / "share" / "opencode" / "opencode.db"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(path) as db:
-            db.execute("create table if not exists session_message (session_id text, type text, seq integer, data text)")
-            db.executemany("insert into session_message values (?, ?, ?, ?)", [
-                (session, "user", seq, json.dumps({"time": {"created": int((start + timedelta(minutes=minute)).timestamp() * 1000)}}))
-                for seq, minute in enumerate(minutes)])
 
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
         path = machine.home / ".local" / "share" / "opencode" / "opencode.db"
@@ -237,14 +221,6 @@ class Codex(Driver):
         path.write_text('model = "gpt-5"\n' + path.read_text())
         return 'drift  ~/.codex/config.toml: model "gpt-5"'
 
-    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-        folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
-        folder.mkdir(parents=True, exist_ok=True)
-        stamp = lambda minute: (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        meta = {"timestamp": stamp(minutes[0]), "type": "session_meta", "payload": {"id": session, "session_id": session, "cwd": str(machine.home)}}
-        turns = [{"timestamp": stamp(minute), "type": "event_msg", "payload": {"type": "user_message"}} for minute in minutes]
-        (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in [meta, *turns]))
-
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
         folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -304,12 +280,6 @@ class Antigravity(Driver):
     def add_owner_setting(self, machine: Machine) -> str:
         machine.write_json(self.config, {**read(machine, self.config), "agentMode": "plan"})
         return 'drift  ~/.gemini/antigravity-cli/settings.json: agentMode "plan"'
-
-    def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
-        stamp = lambda minute: (start + timedelta(minutes=minute)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        steps = [{"step_index": index, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "created_at": stamp(minute), "content": "x"}
-                 for index, minute in enumerate(minutes)]
-        machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl", "".join(json.dumps(step) + "\n" for step in steps))
 
     def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
         def step(index: int, turn: Turn) -> dict[str, Any]:
@@ -463,13 +433,21 @@ def test_what_the_owner_adds_to_the_agent_is_drift(wired: Machine, agent: Driver
     assert {setting, f"drift  ~/{agent.skills}/scratch: unmanaged skill"} <= set(lines)
 
 
+REPORT_OF_ONE_DEMO_SESSION = [
+    "default  1 session   0.5h  100%",
+    "  demo  0.5h  100%",
+    "  0 switches, longest on one Project 0.5h (demo)",
+    "Report: 7 days, 1 session, 1 stretch, 0.5h",
+]
+
+
 def test_the_report_counts_the_agents_sessions(wired: Machine, agent: Driver) -> None:
     start = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
-    agent.leave_session(wired, "s1", start, [0, 10, 20, 30])
-    wired.write(f".tackOS/projects/demo/activity/{start:%Y}/{start.date()}--ann--box.md",
-                f"---\ntitle: x\ndate: {start.date()}\nsessions: [{agent.name}:s1]\n---\n")
+    launch = wired.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    agent.leave_conversation(wired, "s1", launch, start, [(0, True, "Start."), (10, False, "Ok."), (20, True, "More."), (30, False, "Done.")])
 
-    assert wired.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
+    assert wired.run("--report") == (0, REPORT_OF_ONE_DEMO_SESSION)
 
 
 # Codex reads one global rules file, so sync writes it whole; these are the promises that file brings with it.
@@ -587,13 +565,18 @@ def test_a_layers_antigravity_hooks_are_merged_into_hooks_json(antigravity: Mach
 
 def test_the_report_counts_a_conversation_from_the_antigravity_app_too(antigravity: Machine) -> None:
     start = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
-    Antigravity().leave_session(antigravity, "s1", start, [0, 10, 20, 30])
+    launch = antigravity.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    Antigravity().leave_conversation(antigravity, "s1", launch, start, [(0, True, "Start."), (10, False, "Ok."), (20, True, "More."), (30, False, "Done.")])
     (antigravity.home / ".gemini" / "antigravity-cli" / "brain").rename(antigravity.home / ".gemini" / "antigravity" / "brain") \
         if (antigravity.home / ".gemini" / "antigravity").mkdir(parents=True, exist_ok=True) is None else None
-    antigravity.write(f".tackOS/projects/demo/activity/{start:%Y}/{start.date()}--ann--box.md",
-                      f"---\ntitle: x\ndate: {start.date()}\nsessions: [antigravity:s1]\n---\n")
 
-    assert antigravity.run("--report") == (0, ["default  1 session   0.5h  100%", "Report: 7 days, 1 session, 0.5h"])
+    assert antigravity.run("--report") == (0, [
+        "default  1 session   0.5h  100%",
+        "  unmatched  0.5h  100%",
+        "  0 switches, longest on one Project 0.5h (unmatched)",
+        "Report: 7 days, 1 session, 1 stretch, 0.5h",
+    ])
 
 
 def test_an_empty_config_file_that_antigravity_made_reads_as_empty(machine: Machine) -> None:

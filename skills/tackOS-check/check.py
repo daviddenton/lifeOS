@@ -1081,7 +1081,6 @@ class Agent:
     fragment: str
     old_fragment: str | None
     configs: Callable[[Wiring], list[ConfigTarget]]
-    session_times: Callable[[str], list[datetime]]
     prerequisites: Callable[[], list[Finding]] = lambda: []
     expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
     sessions: Callable[[datetime], list[Session]] = lambda since: []
@@ -1121,11 +1120,6 @@ def claude_configs(wiring: Wiring) -> list[ConfigTarget]:
 @cache
 def claude_transcripts() -> dict[str, Path]:
     return {path.stem: path for path in (CLAUDE / "projects").glob("*/*.jsonl")}
-
-
-def claude_times(session: str) -> list[datetime]:
-    transcripts = claude_transcripts()
-    return [instant(record["timestamp"]) for record in session_records(transcripts[session])] if session in transcripts else []
 
 
 def claude_sessions(since: datetime) -> list[Session]:
@@ -1194,17 +1188,6 @@ def opencode_prerequisites() -> list[Finding]:
     exported = any(OPENCODE_EXPORT.search(text) for text in texts)
     return [] if exported else [fail("no shell profile exports OPENCODE_DISABLE_CLAUDE_CODE=1",
                                      "add the export to the profile and open a new terminal")]
-
-
-def opencode_times(session: str) -> list[datetime]:
-    """Each message's created time, read-only, as Harvest reads opencode's database."""
-    path = HOME / ".local" / "share" / "opencode" / "opencode.db"
-    if not path.is_file():
-        return []
-    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
-        rows = db.execute("select data from session_message where session_id = ? order by seq", (session,)).fetchall()
-    created = [(json.loads(data).get("time") or {}).get("created") for (data,) in rows]
-    return [datetime.fromtimestamp(ms / 1000, timezone.utc) for ms in created if isinstance(ms, (int, float))]
 
 
 CODEX = HOME / ".codex"
@@ -1351,12 +1334,6 @@ def codex_sessions(since: datetime) -> list[Session]:
     return [session for session in map(codex_session, paths) if session]
 
 
-def codex_times(session: str) -> list[datetime]:
-    """Each record's time in the session's rollout file, which Codex names after the session."""
-    found = sorted((CODEX / "sessions").glob(f"*/*/*/rollout-*-{session}.jsonl"))
-    return [instant(record["timestamp"]) for path in found for record in jsonl_records(path) if record.get("timestamp")]
-
-
 GEMINI = HOME / ".gemini"
 ANTIGRAVITY = GEMINI / "antigravity-cli"
 ANTIGRAVITY_SKILLS = GEMINI / "config" / "skills"
@@ -1474,23 +1451,17 @@ def antigravity_sessions(since: datetime) -> list[Session]:
     return [session for store in (ANTIGRAVITY, GEMINI / "antigravity") for session in store_sessions(store)]
 
 
-def antigravity_times(session: str) -> list[datetime]:
-    """Each step's time in the conversation's transcript, which the CLI and the desktop app each keep as JSON lines beside their databases."""
-    paths = [root / "brain" / session / ".system_generated" / "logs" / "transcript.jsonl" for root in (ANTIGRAVITY, GEMINI / "antigravity")]
-    return [instant(record["created_at"]) for path in paths if path.is_file() for record in jsonl_records(path) if record.get("created_at")]
-
-
 AGENTS: tuple[Agent, ...] = (
     Agent("claude", skills=CLAUDE / "skills", link_folders=(CLAUDE / "rules", CLAUDE / "skills"), links=claude_links,
-          fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, session_times=claude_times, expiring=claude_expiring, sessions=claude_sessions,
+          fragment=CLAUDE_FRAGMENT, old_fragment=CLAUDE_OLD_FRAGMENT, configs=claude_configs, expiring=claude_expiring, sessions=claude_sessions,
           own_skills=frozenset({"synced"})),
     Agent("opencode", skills=OPENCODE / "skills", link_folders=(OPENCODE / "skills", OPENCODE / "plugins"), links=opencode_links,
-          fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, session_times=opencode_times, prerequisites=opencode_prerequisites,
+          fragment=OPENCODE_FRAGMENT, old_fragment=OPENCODE_OLD_FRAGMENT, configs=opencode_configs, prerequisites=opencode_prerequisites,
           sessions=opencode_sessions),
     Agent("codex", skills=CODEX_SKILLS, link_folders=(CODEX_SKILLS,), links=codex_links, fragment=CODEX_FRAGMENT, old_fragment=None,
-          configs=codex_configs, session_times=codex_times, sessions=codex_sessions, prerequisites=codex_prerequisites, files=rules_file(CODEX / "AGENTS.md")),
+          configs=codex_configs, sessions=codex_sessions, prerequisites=codex_prerequisites, files=rules_file(CODEX / "AGENTS.md")),
     Agent("antigravity", skills=ANTIGRAVITY_SKILLS, link_folders=(ANTIGRAVITY_SKILLS,), links=antigravity_links, fragment=ANTIGRAVITY_FRAGMENT,
-          old_fragment=None, configs=antigravity_configs, session_times=antigravity_times, sessions=antigravity_sessions, prerequisites=antigravity_prerequisites,
+          old_fragment=None, configs=antigravity_configs, sessions=antigravity_sessions, prerequisites=antigravity_prerequisites,
           files=rules_file(GEMINI / "config" / "AGENTS.md"), more_fragments=(ANTIGRAVITY_HOOKS,)),
 )
 AGENT_NAMES = tuple(agent.name for agent in AGENTS)
@@ -1952,33 +1923,79 @@ def active_hours(times: list[datetime]) -> float:
     return sum(((later - earlier) for earlier, later in zip(times, times[1:]) if later - earlier <= IDLE), timedelta()).total_seconds() / 3600
 
 
-def loadout_report(days: int) -> int:
-    """Sessions and active hours per Loadout over the last days, from the Day Entries' sessions and the agents' transcripts."""
-    since = datetime.now().astimezone().date() - timedelta(days=days - 1)
-    sessions: dict[str, str] = {}
-    for entry in sorted((PROJECTS).glob("*/activity/*/*.md")):
-        data = frontmatter(entry)[0] or {}
-        day = data.get("date")
-        if not isinstance(day, date) or day < since:
-            continue
-        stamps = [name for name in data.get("loadouts", []) or [] if isinstance(name, str)]
-        for session in data.get("sessions", []) or []:
-            sessions.setdefault(str(session), stamps[0] if len(stamps) == 1 else "")
-    totals: dict[str, tuple[int, float, int]] = {}
-    for session, stamped in sessions.items():
-        agent, _, key = session.partition(":")
-        reader = next((each.session_times for each in AGENTS if each.name == agent), lambda _: [])
-        times = reader(key)
-        name = loadout_name_at(times[0]) if times else stamped or "unknown"
-        count, hours, missing = totals.get(name, (0, 0.0, 0))
-        totals[name] = (count + 1, hours + active_hours(times), missing + (0 if times else 1))
-    all_hours = sum(hours for _, hours, _ in totals.values())
-    width = max((len(name) for name in totals), default=0)
-    for name, (count, hours, missing) in sorted(totals.items(), key=lambda item: -item[1][1]):
-        share = round(100 * hours / all_hours) if all_hours else 0
-        unknown = f"  ({missing} without a transcript)" if missing else ""
-        print(f"{name:<{width}}  {count} {'session ' if count == 1 else 'sessions'}  {hours:.1f}h  {share}%{unknown}")
-    print(f"Report: {days} days, {plural(len(sessions), 'session')}, {all_hours:.1f}h")
+@dataclass(frozen=True)
+class Moment:
+    """One message on the report's timeline: when, whose, and the stretch's Loadout and Project."""
+    at: datetime
+    owner: bool
+    loadout: str
+    project: str
+    session: str
+    active: timedelta
+
+
+def moments(stretches: list[Stretch], since: datetime) -> list[Moment]:
+    """Each message since then, with the active time before it: the gap from the session's previous message, unless that gap is idle."""
+    def active(messages: tuple[Message, ...], index: int) -> timedelta:
+        gap = messages[index].at - messages[index - 1].at if index and messages[index - 1].at >= since else IDLE * 2
+        return gap if gap <= IDLE else timedelta()
+    return sorted((Moment(stretch.session.messages[index].at, stretch.session.messages[index].owner, stretch.loadout, stretch.project,
+                          f"{stretch.session.agent}:{stretch.session.id}", active(stretch.session.messages, index))
+                   for stretch in stretches for index in range(stretch.first, stretch.end) if stretch.session.messages[index].at >= since),
+                  key=lambda moment: moment.at)
+
+
+def runs(timeline: list[Moment]) -> list[list[Moment]]:
+    """The messages in runs on one Project, each broken by a change of Project or an idle gap."""
+    def extend(found: list[list[Moment]], moment: Moment) -> list[list[Moment]]:
+        last = found[-1][-1] if found else None
+        joins = last is not None and last.project == moment.project and moment.at - last.at <= IDLE
+        return [*found[:-1], [*found[-1], moment]] if joins else [*found, [moment]]
+    return reduce(extend, timeline, [])
+
+
+def switches(owner: list[Moment]) -> list[Moment]:
+    """Each owner message that changes Project within IDLE of the one before: a context change."""
+    return [later for earlier, later in zip(owner, owner[1:]) if later.project != earlier.project and later.at - earlier.at <= IDLE]
+
+
+def hours(span: timedelta) -> str:
+    return f"{span.total_seconds() / 3600:.1f}h"
+
+
+def share(part: timedelta, whole: timedelta) -> int:
+    return round(100 * part / whole) if whole else 0
+
+
+def loadout_report(loadout: Loadout, days: int) -> int:
+    """Sessions, active hours and Projects per Loadout over the last days, from this machine's sessions routed as Harvest routes them."""
+    since = local_midnight(datetime.now().astimezone().date() - timedelta(days=days - 1))
+    stretches = [stretch for stretch in find_stretches(since, read_projects(loadout)[0])[0]]
+    timeline = moments(stretches, since)
+    owner = [moment for moment in timeline if moment.owner]
+    total = sum((moment.active for moment in timeline), timedelta())
+    names = sorted({moment.loadout for moment in timeline}, key=lambda name: -sum((m.active for m in timeline if m.loadout == name), timedelta()))
+    width = max(map(len, names), default=0)
+
+    def block(name: str) -> list[str]:
+        mine = [moment for moment in timeline if moment.loadout == name]
+        spent = sum((moment.active for moment in mine), timedelta())
+        by_project = {project: sum((m.active for m in mine if m.project == project), timedelta()) for project in {m.project for m in mine}}
+        projects = sorted(by_project, key=lambda project: (-by_project[project], project))
+        wide = max(map(len, projects))
+        longest = max((run for run in runs(timeline) if run[0].loadout == name), key=lambda run: run[-1].at - run[0].at, default=None)
+        focus = f", longest on one Project {hours(longest[-1].at - longest[0].at)} ({longest[0].project})" if longest else ""
+        count = len({moment.session for moment in mine})
+        return [
+            f"{name:<{width}}  {count} {'session ' if count == 1 else 'sessions'}  {hours(spent)}  {share(spent, total)}%",
+            *(f"  {project:<{wide}}  {hours(by_project[project])}  {share(by_project[project], spent)}%" for project in projects),
+            f"  {plural(sum(1 for moment in switches(owner) if moment.loadout == name), 'switch', 'switches')}{focus}",
+        ]
+
+    for line in [*(line for name in names for line in block(name)),
+                 f"Report: {days} days, {plural(len({m.session for m in timeline}), 'session')}, "
+                 f"{plural(len(stretches), 'stretch', 'stretches')}, {hours(total)}"]:
+        print(line)
     return 0
 
 
@@ -2226,9 +2243,6 @@ def report(sections: list[tuple[str, list[Finding]]]) -> int:
 def main(argv: list[str]) -> int:
     if "--loadout-at" in argv:
         return loadout_at(argv[argv.index("--loadout-at") + 1])
-    if "--report" in argv:
-        after = argv[argv.index("--days") + 1] if "--days" in argv else "7"
-        return loadout_report(int(after))
     if "--refs" in argv:
         return refs()
     if "--helpers" in argv:
@@ -2244,6 +2258,8 @@ def main(argv: list[str]) -> int:
     if "--extract" in argv and loadout is not None:
         at = argv.index("--extract")
         return extract_report(loadout, argv[at + 1], argv[at + 2])
+    if "--report" in argv and loadout is not None:
+        return loadout_report(loadout, int(argv[argv.index("--days") + 1]) if "--days" in argv else 7)
     if "--harvest-plan" in argv and loadout is not None:
         at = argv.index("--harvest-plan")
         return harvest_plan_report(loadout, argv[at + 1] if len(argv) > at + 1 and not argv[at + 1].startswith("--") else None)

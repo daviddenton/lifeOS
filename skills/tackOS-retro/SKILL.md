@@ -31,6 +31,7 @@ Read user messages, assistant text, tool calls (each call's tool name and input)
 - **Misfire:** a skill that should have triggered and didn't, or one that triggered and shouldn't have.
 - **Bad rule:** a layer rule that the agent ignored, or that steered it wrong. Also read each layer's `AGENTS.md`, since every session loads it: a rule that changes nothing the agent does is a Bad rule, and so is guidance that only some tasks need, which belongs in a skill.
 - **Detour:** a long search for something a context pointer would have found at once.
+- **Context switching:** run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --report --days <the window's days>`. A Loadout with more than 2 switches per active hour is a signal: give its switches, hours and Projects. It goes on the For you list, because no layer change fixes it.
 
 Note each signal with its sessions and a one-line paraphrase.
 

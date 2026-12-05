@@ -1,4 +1,7 @@
-import os, subprocess, datetime as dt, pathlib
+import datetime as dt
+import os
+import pathlib
+import subprocess
 
 root = pathlib.Path('home').resolve()
 remotes = pathlib.Path('remotes').resolve()
@@ -63,11 +66,13 @@ def push_kettle_project():
     sh('git', 'remote', 'add', 'origin', str(remotes / 'kettle.git'), cwd=proj)
     sh('git', 'push', '-q', '-u', 'origin', 'main', cwd=proj)
 
-import json, uuid
+import json
+import uuid
+
 
 def ts(d, hh, mm):
     local = dt.datetime(d.year, d.month, d.day, hh, mm).astimezone()
-    return local.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    return local.astimezone(dt.UTC).strftime('%Y-%m-%dT%H:%M:%S.000Z')
 
 def session(folder, cwd, branch, turns, sidechain=False):
     sid = str(uuid.uuid4())

@@ -5,10 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from test_check import LOADOUT, SETTINGS_FRAGMENT, Machine, skill
-
 
 ITERM = {"hooks": [{"type": "command", "command": "~/.config/iterm2/cc-status"}]}
 NUDGE = {"hooks": [{"type": "command", "command": "bash nudge.sh"}]}
@@ -262,8 +259,8 @@ def test_switching_to_a_child_loadout_wires_its_layers_on_top_of_its_parents(mac
     code, lines = machine.run("--apply")
     assert code == 0
     assert {
-        f"link  add ~/.claude/rules/manager.md -> ~/.tackOS/layers/manager/AGENTS.md",
-        f"link  add ~/.claude/skills/lead -> ~/.tackOS/layers/manager/skills/lead",
+        "link  add ~/.claude/rules/manager.md -> ~/.tackOS/layers/manager/AGENTS.md",
+        "link  add ~/.claude/skills/lead -> ~/.tackOS/layers/manager/skills/lead",
         "config  ~/.config/opencode/opencode.json: add instructions[] \"~/.tackOS/layers/manager/AGENTS.md\"",
     } <= set(lines)
     assert target(machine.home / ".claude" / "skills" / "alpha") == str(machine.life / "layers" / "tackOS" / "skills" / "alpha")

@@ -1,4 +1,7 @@
-import datetime as dt, json, pathlib, uuid
+import datetime as dt
+import json
+import pathlib
+import uuid
 
 root = pathlib.Path('home').resolve()
 today = dt.date.today()
@@ -47,7 +50,7 @@ write('notes/garden/plan.md', '# Garden plan\n\nTomatoes go in the south bed.\n'
 
 def ts(d, hh, mm):
     local = dt.datetime(d.year, d.month, d.day, hh, mm).astimezone()
-    return local.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    return local.astimezone(dt.UTC).strftime('%Y-%m-%dT%H:%M:%S.000Z')
 
 def session(cwd, turns):
     sid = str(uuid.uuid4())

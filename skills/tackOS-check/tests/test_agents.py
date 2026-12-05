@@ -7,12 +7,11 @@ import re
 import sqlite3
 import tomllib
 from abc import ABC, abstractmethod
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-
 from test_check import LOADOUT, MCP_FRAGMENT, Machine, skill
 
 Server = dict[str, Any]
@@ -64,7 +63,7 @@ class Driver(ABC):
 
 
 def utc(start: datetime, minute: int) -> str:
-    return (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return (start + timedelta(minutes=minute)).astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def read(machine: Machine, relative: str) -> Any:
@@ -198,7 +197,7 @@ class Codex(Driver):
 
     def rules(self, machine: Machine) -> set[Path]:
         path = machine.home / ".codex" / "AGENTS.md"
-        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.M) if path.is_file() else []
+        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.MULTILINE) if path.is_file() else []
         return {Path(source.replace("~", str(machine.home), 1)) for source in sources}
 
     def slash(self, machine: Machine) -> set[str]:
@@ -262,7 +261,7 @@ class Antigravity(Driver):
 
     def rules(self, machine: Machine) -> set[Path]:
         path = machine.home / ".gemini" / "config" / "AGENTS.md"
-        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.M) if path.is_file() else []
+        sources = re.findall(r"^<!-- tackOS: from (\S+) -->$", path.read_text(), re.MULTILINE) if path.is_file() else []
         return {Path(source.replace("~", str(machine.home), 1)) for source in sources}
 
     def slash(self, machine: Machine) -> set[str]:
@@ -596,7 +595,7 @@ def leave_demo_and_other(machine: Machine) -> Path:
 
 
 CLAIMED = [(0, True, "Fix the demo."), (30, False, "Fixed."), (60, True, "Now the other one, please."), (63, False, "tackOS: working on other\nStarting.")]
-START = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+START = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 
 
 def test_stretches_cut_each_agents_session_at_a_claim(machine: Machine, agent: Driver) -> None:

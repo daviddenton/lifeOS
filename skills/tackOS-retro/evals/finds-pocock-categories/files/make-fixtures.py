@@ -1,4 +1,7 @@
-import datetime as dt, json, pathlib, uuid
+import datetime as dt
+import json
+import pathlib
+import uuid
 
 root = pathlib.Path('home').resolve()
 today = dt.date.today()
@@ -80,7 +83,7 @@ write('dev/initech/printer/src/test/kotlin/DuplexTest.kt', 'class DuplexTest\n')
 
 def ts(d, hh, mm):
     local = dt.datetime(d.year, d.month, d.day, hh, mm).astimezone()
-    return local.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    return local.astimezone(dt.UTC).strftime('%Y-%m-%dT%H:%M:%S.000Z')
 
 def session(cwd, turns):
     sid = str(uuid.uuid4())

@@ -4,10 +4,11 @@ import json
 import os
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -88,7 +89,7 @@ class Machine:
         path.chmod(0o755)
 
     def run(self, *args: str, env: dict[str, str] | None = None) -> tuple[int, list[str]]:
-        result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env={**self.env(), **(env or {})}, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env={**self.env(), **(env or {})}, check=False, capture_output=True, text=True, timeout=120)
         assert not result.stderr.strip(), result.stderr
         return result.returncode, result.stdout.splitlines()
 
@@ -256,10 +257,10 @@ def test_a_claim_moves_the_rest_of_a_session_to_the_claimed_project(machine: Mac
     os.utime(transcript, (old, old))
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
-        "whether to backfill those days, then run Harvest's named-days mode",
-        "warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
-        "whether to backfill those days, then run Harvest's named-days mode",
+        ("warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
+        ("warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
         "Check: ok",
     ])
 
@@ -283,10 +284,10 @@ def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Mach
     os.utime(transcript, (old, old))
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
-        "whether to backfill those days, then run Harvest's named-days mode",
-        "warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
-        "whether to backfill those days, then run Harvest's named-days mode",
+        ("warn  Retention: demo: no Day Entry for 10-01; transcripts expire from 2026-10-31 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
+        ("warn  Retention: other: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
         "Check: ok",
     ])
 
@@ -698,8 +699,8 @@ def test_gaps_that_sync_closes_are_one_stale_warning(machine: Machine) -> None:
     code, lines = machine.run()
     assert code == 0
     assert problems(lines) == [
-        "warn  Wiring: stale, run /tackOS-sync (3 gaps: missing ~/.claude/skills/alpha; "
-        "missing ~/.claude/skills/fresh; missing ~/.config/opencode/skills/fresh)",
+        ("warn  Wiring: stale, run /tackOS-sync (3 gaps: missing ~/.claude/skills/alpha; "
+        "missing ~/.claude/skills/fresh; missing ~/.config/opencode/skills/fresh)"),
         "Check: ok",
     ]
 
@@ -741,8 +742,8 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
     leave_old_transcript(machine)
     code, lines = machine.run()
     assert (code, problems(lines)) == (0, [
-        "warn  Retention: demo: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
-        "whether to backfill those days, then run Harvest's named-days mode",
+        ("warn  Retention: demo: no Day Entry for 10-02; transcripts expire from 2026-11-01 · fix: ask the owner "
+        "whether to backfill those days, then run Harvest's named-days mode"),
         "Check: ok",
     ])
     machine.write(".tackOS/projects/demo/activity/2026/2026-10-02--ann--box.md", "---\ntitle: x\n---\n")
@@ -765,8 +766,8 @@ def test_values_left_from_an_emptied_fragment_are_stale(machine: Machine) -> Non
     machine.write_json(".tackOS/layers/tackOS/agents/claude/settings.json", {})
     code, lines = machine.run()
     assert (code, [line for line in lines if "Wiring" in line]) == (0, [
-        "warn  Wiring: stale, run /tackOS-sync (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
-        "~/.claude/settings.json: statusLine.command is no longer managed; ~/.claude/settings.json: permissions.allow[] is no longer managed)",
+        ("warn  Wiring: stale, run /tackOS-sync (3 gaps: ~/.claude/settings.json: statusLine.type is no longer managed; "
+        "~/.claude/settings.json: statusLine.command is no longer managed; ~/.claude/settings.json: permissions.allow[] is no longer managed)"),
     ])
 
 
@@ -841,14 +842,14 @@ def test_a_loadout_that_extends_itself_through_its_chain_fails(machine: Machine)
     machine.write(".tackOS/loadouts/a/loadout.md", child("b"))
     machine.write(".tackOS/loadouts/b/loadout.md", child("a"))
     machine.write(".tackOS/loadouts/active", "a\n")
-    code, lines = machine.run()
+    _code, lines = machine.run()
     assert "FAIL  Loadout: Loadout a extends itself through a · fix: fix the extends lines" in lines
 
 
 def test_a_child_loadout_that_lists_tackOS_fails(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/manager/loadout.md", child(body=f"layers:\n  - url: {GITHUB}tackOS\n"))
     machine.write(".tackOS/loadouts/active", "manager\n")
-    code, lines = machine.run()
+    _code, lines = machine.run()
     assert ("FAIL  Loadout: ~/.tackOS/loadouts/manager/loadout.md: layers must be a list of url or folder entries,"
             " without tackOS, which the root lists · fix: fix the file") in lines
 
@@ -867,13 +868,13 @@ def test_a_project_only_another_loadout_lists_is_not_unlisted(machine: Machine) 
     machine.write(".tackOS/loadouts/manager/loadout.md", child(body="projects:\n  - folder: team\n"))
     machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
     machine.write(".tackOS/loadouts/active", "default\n")
-    code, lines = machine.run()
+    _code, lines = machine.run()
     assert "ok    Projects" in lines, lines
 
 
 def test_a_project_no_loadout_lists_is_unlisted(machine: Machine) -> None:
     machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
-    code, lines = machine.run()
+    _code, lines = machine.run()
     assert "FAIL  Projects: ~/.tackOS/projects/team is not in any Loadout · fix: add it to a Loadout or remove it" in lines
 
 
@@ -1045,7 +1046,7 @@ def test_a_child_without_its_own_credentials_uses_its_parents(machine: Machine) 
 
 def talk(machine: Machine, session: str, launch: Path, start: datetime, turns: list[tuple[int, bool, str]]) -> None:
     def record(minute: int, owner: bool, text: str) -> dict[str, Any]:
-        at = (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        at = (start + timedelta(minutes=minute)).astimezone(UTC).isoformat().replace("+00:00", "Z")
         return {"type": "user" if owner else "assistant", "cwd": str(launch), "sessionId": session, "timestamp": at,
                 "message": {"content": text if owner else [{"type": "text", "text": text}]}}
     launch.mkdir(parents=True, exist_ok=True)

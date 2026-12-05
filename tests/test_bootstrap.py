@@ -112,7 +112,7 @@ class Machine:
     def run(self, typed: str = "") -> subprocess.CompletedProcess[str]:
         # No controlling terminal, so the script reads the answers from stdin.
         return subprocess.run(["bash", str(SCRIPT)], env=self.env(), input=typed, start_new_session=True,
-                              capture_output=True, text=True, timeout=60)
+                              check=False, capture_output=True, text=True, timeout=60)
 
     def run_in_terminal(self, typed: str) -> str:
         """As curl | bash runs it: stdin is a pipe, stdout and stderr are a terminal, and the answers are typed there."""
@@ -394,9 +394,9 @@ def test_a_tackOS_with_version_tags_is_pinned_to_the_latest_by_default(machine: 
 
     assert result.returncode == 0, result.stderr
     assert f"layers:\n  - url: {DEFAULT_TACKOS}\n    ref: refs/tags/v1.10.0\nprojects" in machine.loadout()
-    at = lambda rev: subprocess.run(["git", "-C", str(machine.clone), "rev-parse", rev], capture_output=True, text=True).stdout.strip()
+    at = lambda rev: subprocess.run(["git", "-C", str(machine.clone), "rev-parse", rev], check=False, capture_output=True, text=True).stdout.strip()
     assert at("HEAD") == at("v1.10.0^{commit}") != at("main")
-    assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "-q", "HEAD"]).returncode != 0
+    assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "-q", "HEAD"], check=False).returncode != 0
 
 
 def test_answering_main_follows_the_default_branch(machine: Machine) -> None:
@@ -407,7 +407,7 @@ def test_answering_main_follows_the_default_branch(machine: Machine) -> None:
     assert result.returncode == 0, result.stderr
     assert f"layers:\n  - url: {DEFAULT_TACKOS}\nprojects" in machine.loadout()
     assert subprocess.run(["git", "-C", str(machine.clone), "symbolic-ref", "--short", "HEAD"],
-                          capture_output=True, text=True).stdout.strip() == "main"
+                          check=False, capture_output=True, text=True).stdout.strip() == "main"
 
 
 def test_choosing_codex_installs_its_cask_and_starts_it_on_sync(machine: Machine) -> None:

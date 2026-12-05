@@ -1,4 +1,7 @@
-import os, subprocess, datetime as dt, pathlib
+import datetime as dt
+import os
+import pathlib
+import subprocess
 
 root = pathlib.Path('home').resolve()
 remotes = pathlib.Path('remotes').resolve()

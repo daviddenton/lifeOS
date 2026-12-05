@@ -17,14 +17,15 @@ import tempfile
 import time
 import tomllib
 from collections import Counter
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
 from contextlib import closing
-from datetime import date, datetime, timedelta, timezone
-from itertools import groupby
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
 from functools import cache, reduce
+from itertools import groupby, pairwise
 from pathlib import Path
-from typing import NamedTuple, Any, Callable, Iterable
+from typing import Any, NamedTuple
 from urllib.parse import unquote, urlparse
 
 import tomli_w
@@ -37,12 +38,12 @@ PROJECTS = LIFE / "projects"
 LOADOUTS = LIFE / "loadouts"
 SYNC = "/tackOS-sync"
 TOKEN = "the token, per sync's Credentials section"
-FRONT = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
-FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1", re.S | re.M)
+FRONT = re.compile(r"\A---\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1", re.DOTALL | re.MULTILINE)
 INLINE = re.compile(r"`[^`\n]*`")
 LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 TICKED = re.compile(r"`(\.\.?/[^`\s]+\.md)`")
-NOT_RELATIVE = re.compile(r"^([a-z][a-z0-9+.-]*:|#|/|~)", re.I)
+NOT_RELATIVE = re.compile(r"^([a-z][a-z0-9+.-]*:|#|/|~)", re.IGNORECASE)
 SKIPPED_DIRS = ("evals", "node_modules")
 MISSING = object()
 
@@ -156,7 +157,7 @@ def tilde(path: Path | str) -> str:
 def run(args: list[str], cwd: Path | None = None, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(
-            args, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+            args, cwd=cwd, check=False, capture_output=True, text=True, timeout=timeout,
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         )
     except (subprocess.TimeoutExpired, OSError) as error:
@@ -209,7 +210,7 @@ def lenient_frontmatter(path: Path) -> dict[str, Any]:
     if data is not None:
         return data
     match = FRONT.match(path.read_text(encoding="utf-8"))
-    pairs = re.findall(r"^([\w-]+):[ \t]*(.*)$", match.group(1), re.M) if match else []
+    pairs = re.findall(r"^([\w-]+):[ \t]*(.*)$", match.group(1), re.MULTILINE) if match else []
     return {key: value.strip().strip("\"'") for key, value in pairs}
 
 
@@ -811,7 +812,7 @@ def split_at_claims(message: Message) -> list[Message]:
     if not starts:
         return [message]
     bounds = [0, *starts, len(message.text)]
-    parts = [message.text[begin:end] for begin, end in zip(bounds, bounds[1:])]
+    parts = [message.text[begin:end] for begin, end in pairwise(bounds)]
     return [*(Message(message.at, False, part) for part in parts[:-1]), dataclasses.replace(message, text=parts[-1])]
 
 
@@ -844,7 +845,7 @@ def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[in
 
 
 GIT_CALL = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?\s+(commit|push)\b")
-COMMIT_OUTPUT = re.compile(r"^\[(\S+)(?: \(root-commit\))? [0-9a-f]+\] (.+)$", re.M)
+COMMIT_OUTPUT = re.compile(r"^\[(\S+)(?: \(root-commit\))? [0-9a-f]+\] (.+)$", re.MULTILINE)
 COMMIT_MESSAGE = re.compile(r"""-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')""")
 
 
@@ -1100,7 +1101,7 @@ class Agent:
     fragment: str
     old_fragment: str | None
     configs: Callable[[Wiring], list[ConfigTarget]]
-    prerequisites: Callable[[], list[Finding]] = lambda: []
+    prerequisites: Callable[[], list[Finding]] = list
     expiring: Callable[[set[str]], list[Stretches]] = lambda names: []
     sessions: Callable[[datetime], list[Session]] = lambda since: []
     own_skills: frozenset[str] = frozenset()
@@ -1157,7 +1158,7 @@ OPENCODE = HOME / ".config" / "opencode"
 OPENCODE_FRAGMENT = "agents/opencode/opencode.json"
 OPENCODE_OLD_FRAGMENT = "config/opencode.json"
 PROFILES = (".zshrc", ".bashrc", ".profile")
-OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.M)
+OPENCODE_EXPORT = re.compile(r"^\s*export\s+OPENCODE_DISABLE_CLAUDE_CODE=[\"']?1[\"']?\s*$", re.MULTILINE)
 
 
 OPENCODE_PLUGINS = "agents/opencode/plugins"
@@ -1268,7 +1269,7 @@ def opencode_message(kind: str, data: str) -> Message | None:
     created = (value.get("time") or {}).get("created")
     if not isinstance(created, (int, float)):
         return None
-    at = datetime.fromtimestamp(created / 1000, timezone.utc).astimezone()
+    at = datetime.fromtimestamp(created / 1000, UTC).astimezone()
     if kind == "user":
         return Message(at, True, str(value.get("text", "")))
     parts = [part for part in (value.get("content") if kind == "assistant" else None) or [] if isinstance(part, dict)]
@@ -1295,8 +1296,8 @@ def opencode_sessions(since: datetime) -> list[Session]:
     return [Session("opencode", id, directory, tuple(m for m in (opencode_message(*row) for row in rows[id]) if m)) for id, directory in heads]
 
 
-PATCHED_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
-EXIT_CODE = re.compile(r"exit(?:ed with)? code:?\s*(-?\d+)", re.I)
+PATCHED_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
+EXIT_CODE = re.compile(r"exit(?:ed with)? code:?\s*(-?\d+)", re.IGNORECASE)
 
 
 def exited_ok(output: str) -> bool:
@@ -1419,7 +1420,7 @@ def antigravity_index(store: Path) -> dict[str, tuple[str | None, str | None]]:
     return {str(id): (first_folder(uris), parent or None) for id, uris, parent in rows}
 
 
-ANTIGRAVITY_READS = re.compile(r"read|view|list|search|grep|find", re.I)
+ANTIGRAVITY_READS = re.compile(r"read|view|list|search|grep|find", re.IGNORECASE)
 
 
 def antigravity_args(call: dict[str, Any]) -> dict[str, Any]:
@@ -1443,7 +1444,7 @@ def antigravity_messages(steps: list[dict[str, Any]]) -> tuple[Message, ...]:
             return None
         at = instant(step["created_at"])
         if kind == "USER_INPUT":
-            request = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, re.S)
+            request = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, re.DOTALL)
             return Message(at, True, request.group(1) if request else content)
         own = [(call, antigravity_args(call)) for call in step.get("tool_calls") or [] if isinstance(call, dict)]
         edits = tuple(str(value) for call, given in own if not ANTIGRAVITY_READS.search(str(call.get("name", "")))
@@ -1916,7 +1917,7 @@ def switch_line(name: str) -> str:
 
 def instant(text: str) -> datetime:
     """A time with no offset is the machine's local time."""
-    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone()
+    return datetime.fromisoformat(text).astimezone()
 
 
 def loadout_name_at(moment: datetime) -> str:
@@ -1939,7 +1940,7 @@ IDLE = timedelta(minutes=15)
 
 def active_hours(times: list[datetime]) -> float:
     """Time between consecutive records, leaving out any gap longer than IDLE, so a session left open overnight counts no more than its work."""
-    return sum(((later - earlier) for earlier, later in zip(times, times[1:]) if later - earlier <= IDLE), timedelta()).total_seconds() / 3600
+    return sum(((later - earlier) for earlier, later in pairwise(times) if later - earlier <= IDLE), timedelta()).total_seconds() / 3600
 
 
 @dataclass(frozen=True)
@@ -1975,7 +1976,7 @@ def runs(timeline: list[Moment]) -> list[list[Moment]]:
 
 def switches(owner: list[Moment]) -> list[Moment]:
     """Each owner message that changes Project within IDLE of the one before: a context change."""
-    return [later for earlier, later in zip(owner, owner[1:]) if later.project != earlier.project and later.at - earlier.at <= IDLE]
+    return [later for earlier, later in pairwise(owner) if later.project != earlier.project and later.at - earlier.at <= IDLE]
 
 
 def hours(span: timedelta) -> str:
@@ -2012,8 +2013,8 @@ def loadout_report(loadout: Loadout, days: int) -> int:
         ]
 
     for line in [*(line for name in names for line in block(name)),
-                 f"Report: {days} days, {plural(len({m.session for m in timeline}), 'session')}, "
-                 f"{plural(len(stretches), 'stretch', 'stretches')}, {hours(total)}"]:
+                 (f"Report: {days} days, {plural(len({m.session for m in timeline}), 'session')}, "
+                 f"{plural(len(stretches), 'stretch', 'stretches')}, {hours(total)}")]:
         print(line)
     return 0
 
@@ -2171,17 +2172,17 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
         *(f"late {stretch_line(stretch)}" for stretch in late),
         *(f"unmatched {stretch_line(stretch, project=False)}" for stretch in unmatched),
         *map(ignored_line, ignored),
-        f"Harvest plan: {plural(len(windows), 'window')}, {plural(len(kept), 'stretch', 'stretches')}, {len(late)} late, {len(unmatched)} unmatched, "
-        f"{plural(len(ignored), 'ignored claim')}",
+        (f"Harvest plan: {plural(len(windows), 'window')}, {plural(len(kept), 'stretch', 'stretches')}, {len(late)} late, {len(unmatched)} unmatched, "
+        f"{plural(len(ignored), 'ignored claim')}"),
     ]
     for line in lines:
         print(line)
     return 0
 
 
-RECAP_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning)</command-name>|^/tackOS-(?:recap|morning)\b|^Base directory for this skill: \S*tackOS-recap\s*$", re.M)
+RECAP_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning)</command-name>|^/tackOS-(?:recap|morning)\b|^Base directory for this skill: \S*tackOS-recap\s*$", re.MULTILINE)
 SKILL_TEXT = "Base directory for this skill:"
-COMMAND_NAME = re.compile(r"<command-name>(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.S)
+COMMAND_NAME = re.compile(r"<command-name>(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.DOTALL)
 
 
 def harvested(messages: tuple[Message, ...]) -> list[Message]:

@@ -64,6 +64,6 @@ Done when reading the file back gives that time.
 
 ### 6. Pick up
 
-End the recap with one line: `Pick an item by number, or name a Project.` When the owner picks one, make the first line of your next reply the **claim** for its Project, exactly `tackOS: working on <project>`, then start on the item. When the owner closes or drops items instead, claim each one's Project and repeat each thread's words and `since` date, so that Harvest closes the right thread. Harvest records everything after the claim in that Project's log, whatever dir the session was started in, and records the recap itself in no log.
+End the recap with one line: `Pick an item by number, or name a Project.` When the owner picks one, make the first line of your next reply the **claim** for its Project, exactly `tackOS: working on <project>`, then start on the item. When the owner closes or drops items instead, claim each one's Project and repeat each thread's words and `since` date, so that Harvest closes the right thread. When the owner asks to go through the threads, take them one at a time: say what each is and where it stands now, checked in the repo or tracker where you can, and ask whether to close it (y/n). Harvest records everything after the claim in that Project's log, whatever dir the session was started in, and records the recap itself in no log.
 
 Done when the owner has picked, and the claim line opens your reply; or the owner has moved on without picking.

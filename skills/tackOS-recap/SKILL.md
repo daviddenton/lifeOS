@@ -24,13 +24,13 @@ Done when Harvest has reported.
 
 ### 3. Gather
 
-The recap covers the **Active Loadout**: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <now>` for its name, then `--projects-of <name>` for its Projects, its parents' included. Run `…check.py --recap-days <name>` for the number of days, then read the Day Entries dated within that many days from each of those Projects' `activity/`, from all authors and machines. A Project with none drops out of the recap.
+The recap covers the **Active Loadout**: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <now>` for its name, then `…check.py --recap-data <name>`. Each `card` line is a Project to show, in the order to show it, with its number, its latest day, how many days ago that was, and the entries of that day. Each `open` line is an open thread, with its number and its `since` date. Read every entry that a `card` line names.
 
-Done when you hold every such entry, grouped by Project.
+Done when you hold every `card` line's entries and every `open` line.
 
 ### 4. Write the recap
 
-Show it in this shape, Projects with the most recent activity first:
+Show it in this shape, the cards in the order of the `card` lines:
 
 ```markdown
 # Recap, <weekday> <date> <time> · harvested since <earliest window start>: <n entries | nothing>
@@ -48,13 +48,13 @@ Loadouts, 7 days: <name pct%, …>
 Projects, 7 days: <project pct%, …> · <n> switches
 ```
 
-- **Numbers:** number every **Next:** and every **Still open** line 1, 2, 3… down the page, so the owner can pick one by number. Read a pick typed as a letter as its place in the alphabet (a = 1, z = 26, aa = 27, ab = 28), and say the numbers you read back.
-- **Card:** built from the Project's latest Day Entry. When entries from more than one author or machine share the latest day, fold them together and name each author.
-- **Still open:** the Open threads of each card's latest Day Entry, which Harvest keeps as the Project's whole list. List every one of them, once, oldest `since` date first, with its Project. Do not read older entries for threads, and do not judge whether a thread is resolved: a thread leaves the list only when Harvest closes it. Leave the list out when it is empty.
+- **Numbers:** give each **Next:** its `card` line's number and each **Still open** line its `open` line's number, so the owner can pick one by number. Read a pick typed as a letter as its place in the alphabet (a = 1, z = 26, aa = 27, ab = 28), and say the numbers you read back.
+- **Card:** built from the entries on its `card` line. When the line names more than one, fold them together and name each author.
+- **Still open:** one line for each `open` line, in its order, with its date and Project. A thread leaves the list only when Harvest closes it. Leave the list out when there is no `open` line.
 - **Footer:** `Loadout:` names the Active Loadout. `Layers:` and `Projects:` come from step 1. Unmatched dirs and push failures come from Harvest's report. When pushes fail on authentication, add: token expired? Replace it in the Loadout's `~/.tackOS/loadouts/<name>/credentials`. Retro days count from the time in `~/.tackOS/retro-since`, or "never" if it is absent. For `Check:`, run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py` and use its last line, with its first `FAIL` line when there is one. Lost days from Harvest's report go here too. For `Loadouts, 7 days:`, run `…check.py --report` and give each Loadout's name and share of hours, largest first; leave the line out when only one Loadout has hours. For `Projects, 7 days:`, give the Active Loadout's Projects and shares from the same run, largest first, and its switches.
 - Paraphrase as the entries do. Keep each card and each thread to a short line, but leave no thread out.
 
-Done when every gathered Project has a card and every thread of each card's latest entry is listed once.
+Done when every `card` line has a card and every `open` line has a Still open line.
 
 ### 5. Mark
 

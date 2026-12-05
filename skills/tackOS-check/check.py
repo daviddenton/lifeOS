@@ -674,6 +674,65 @@ def project_from(folder: Path, data: dict[str, Any]) -> Project:
     return Project(folder.name, folder, frozenset(normalise_repo(str(r)) for r in data.get("repos") or []), tuple(str(d) for d in data.get("dirs") or []))
 
 
+DAY_ENTRY_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})--(.+?)--(.+)")
+DAY_ENTRY_FIELDS = ("title", "type", "project", "date", "author", "machine", "agents", "repos", "sessions")
+OPEN_THREADS = re.compile(r"^## Open threads[ \t]*\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+THREAD = re.compile(r"^- (.+?)(?: \(since (\d{4}-\d{2}-\d{2})\))?[ \t]*$", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class DayEntry:
+    """One author and machine's Day Entry for one day of a Project, at the path its Project, day, author and machine give."""
+    project: Path
+    day: date
+    author: str
+    machine: str
+
+    @property
+    def path(self) -> Path:
+        return self.project / "activity" / f"{self.day:%Y}" / f"{self.day:%Y-%m-%d}--{self.author}--{self.machine}.md"
+
+    @staticmethod
+    def of(path: Path) -> DayEntry | None:
+        named = DAY_ENTRY_NAME.fullmatch(path.stem)
+        try:
+            return DayEntry(path.parents[2], date.fromisoformat(named.group(1)), named.group(2), named.group(3)) if named else None
+        except ValueError:
+            return None
+
+    def open_threads(self) -> list[tuple[date, str]]:
+        """The Project's open threads as this entry left them, each with its since date, else the entry's own."""
+        section = OPEN_THREADS.search(frontmatter_body(self.path.read_text(encoding="utf-8")))
+        return [(date.fromisoformat(since) if since else self.day, text.strip())
+                for text, since in THREAD.findall(section.group(1) if section else "")]
+
+
+def frontmatter_body(text: str) -> str:
+    match = FRONT.match(text)
+    return text[match.end():] if match else text
+
+
+def day_entries(project: Path, author: str = "*", machine: str = "*") -> list[DayEntry]:
+    """A Project's Day Entries, oldest first; an author and machine narrow them to that writer's."""
+    found = (DayEntry.of(path) for path in project.glob(f"activity/*/*--{author}--{machine}.md"))
+    return sorted((entry for entry in found if entry), key=lambda entry: (entry.day, entry.author, entry.machine))
+
+
+def day_entry_findings(project: Path) -> list[Finding]:
+    """Each Day Entry's frontmatter has every field, and its project, date, author and machine match its path."""
+    def problems(entry: DayEntry) -> list[str]:
+        data, error = frontmatter(entry.path)
+        if data is None:
+            return [error]
+        named = {"project": project.name, "date": str(entry.day), "author": entry.author, "machine": entry.machine}
+        return [
+            *(f"{field} does not match its path" for field, value in named.items() if field in data and str(data[field]) != value),
+            *([] if data.get("type", "activity") == "activity" else ["type must be activity"]),
+            *(f"no {field}" for field in DAY_ENTRY_FIELDS if field not in data),
+        ]
+    return [fail(f"{tilde(entry.path)}: {problem}", "fix the frontmatter") for entry in day_entries(project) for problem in problems(entry)]
+
+
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
     root = PROJECTS
     folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
@@ -692,7 +751,7 @@ def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
             *([] if data.get("project") else [fail(f"{tilde(file)}: no project", "add it")]),
             *([] if repos or dirs else [fail(f"{tilde(file)}: needs repos or dirs", "add one")]),
         ]
-        return project_from(folder, data), unlisted + problems
+        return project_from(folder, data), unlisted + problems + day_entry_findings(folder)
 
     results = [read(folder) for folder in folders]
     projects = [project for project, _ in results if project]
@@ -1549,7 +1608,7 @@ def retention_findings(loadout: Loadout, projects: list[Project]) -> list[Findin
         kept, project = keeps[stretch.session.agent], named.get(stretch.project)
         day = stretch.messages[-1].at.astimezone().date()
         expiring = stretch.session.messages[-1].at + kept - RETENTION_WARNING <= now
-        entry = project and project.path / "activity" / f"{day:%Y}" / f"{day:%Y-%m-%d}--{loadout.author}--{loadout.machine}.md"
+        entry = project and DayEntry(project.path, day, loadout.author, loadout.machine).path
         return (stretch.project, day, day + kept) if expiring and entry and not entry.is_file() else None
 
     gaps = [found for found in map(gap, find_stretches(Window(datetime.min.replace(tzinfo=UTC), now - min(keeps.values()) + RETENTION_WARNING), projects, keeping)[0]) if found]
@@ -1703,11 +1762,8 @@ def layer_rows(layer: Entry, skills: list[Skill], skillsets: list[ExternalSkills
 
 
 def latest_entry(project: Project) -> str:
-    entries = sorted(path.stem for path in (project.path / "activity").glob("*/*.md"))
-    if not entries:
-        return "none"
-    day, author, machine = entries[-1].split("--")
-    return f"{day} {author}@{machine}"
+    entries = day_entries(project.path)
+    return f"{entries[-1].day} {entries[-1].author}@{entries[-1].machine}" if entries else "none"
 
 
 def project_row(project: Project) -> str:
@@ -2111,16 +2167,15 @@ def local_midnight(day: date) -> datetime:
 
 def watermark(project: Project, author: str, machine: str) -> datetime | None:
     """Where this author and machine's newest Day Entry stops: its through time, else the end of its day."""
-    entries = sorted(project.path.glob(f"activity/*/*--{author}--{machine}.md"), key=lambda path: path.name)
+    entries = day_entries(project.path, author, machine)
     if not entries:
         return None
-    data, _ = frontmatter(entries[-1])
-    through = (data or {}).get("through")
+    through = (frontmatter(entries[-1].path)[0] or {}).get("through")
     if isinstance(through, datetime):
         return through.astimezone()
     if isinstance(through, str):
         return instant(through)
-    return local_midnight(date.fromisoformat(entries[-1].name[:10]) + timedelta(days=1))
+    return local_midnight(entries[-1].day + timedelta(days=1))
 
 
 def day_range(first: date, last: date) -> str:
@@ -2140,8 +2195,8 @@ def defined_at(project: Project, at: datetime) -> Project:
 
 def harvested_sessions(project: Project, author: str, machine: str) -> frozenset[str]:
     """Every session this author and machine's Day Entries of the Project name."""
-    return frozenset(str(session) for path in project.path.glob(f"activity/*/*--{author}--{machine}.md")
-                     for session in (frontmatter(path)[0] or {}).get("sessions") or [])
+    return frozenset(str(session) for entry in day_entries(project.path, author, machine)
+                     for session in (frontmatter(entry.path)[0] or {}).get("sessions") or [])
 
 
 def late_stretches(stretches: list[Stretch], projects: list[Project], marks: dict[str, datetime | None], author: str, machine: str) -> list[Stretch]:
@@ -2276,12 +2331,29 @@ def projects_of(name: str) -> int:
 RECAP_DAYS = 7
 
 
-def recap_days(name: str) -> int:
-    """How many days of Day Entries the recap reads: the nearest Loadout in the chain that sets it wins."""
+def recap_data(name: str) -> int:
+    """What the recap shows for a Loadout: each Project's latest day of entries within its recap days, newest first, then their open threads, oldest first.
+    The recap days come from the nearest Loadout in the chain that sets them."""
     chain, resolved = reported_chain(name)
-    if resolved:
-        print(next((file.recap_days for file in reversed(chain) if file.recap_days is not None), RECAP_DAYS))
-    return 0 if resolved else 1
+    if not resolved:
+        return 1
+    days = next((file.recap_days for file in reversed(chain) if file.recap_days is not None), RECAP_DAYS)
+    today = datetime.now().astimezone().date()
+    recent = {project: [entry for entry in day_entries(PROJECTS / project) if entry.day > today - timedelta(days=days)]
+              for project in dict.fromkeys(entry.name for file in chain for entry in file.projects)}
+    latest = {project: [entry for entry in entries if entry.day == entries[-1].day] for project, entries in recent.items() if entries}
+    cards = sorted(latest.items(), key=lambda card: (-card[1][0].day.toordinal(), card[0]))
+    raised = [(project, text, day) for project, entries in cards for entry in entries for day, text in entry.open_threads()]
+    threads = sorted({(min(d for p, t, d in raised if (p, t) == (project, text)), project, text) for project, text, _ in raised})
+    lines = [
+        *(f"card {n} {project} {entries[0].day} {(today - entries[0].day).days} {' '.join(tilde(entry.path) for entry in entries)}"
+          for n, (project, entries) in enumerate(cards, 1)),
+        *(f"open {n} {day} {project} {text}" for n, (day, project, text) in enumerate(threads, len(cards) + 1)),
+        f"Recap data: {days} days, {plural(len(cards), 'Project')}, {plural(len(threads), 'open thread')}",
+    ]
+    for line in lines:
+        print(line)
+    return 0
 
 
 def switch(name: str) -> int:
@@ -2327,8 +2399,8 @@ def main(argv: list[str]) -> int:
         return refs()
     if "--helpers" in argv:
         return helpers()
-    if "--recap-days" in argv:
-        return recap_days(argv[argv.index("--recap-days") + 1])
+    if "--recap-data" in argv:
+        return recap_data(argv[argv.index("--recap-data") + 1])
     if "--projects-of" in argv:
         return projects_of(argv[argv.index("--projects-of") + 1])
     if "--switch" in argv:

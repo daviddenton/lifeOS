@@ -6,7 +6,7 @@ import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +92,12 @@ class Machine:
         result = subprocess.run(["uv", "run", "-q", "--script", str(SCRIPT), *args], env={**self.env(), **(env or {})}, check=False, capture_output=True, text=True, timeout=120)
         assert not result.stderr.strip(), result.stderr
         return result.returncode, result.stdout.splitlines()
+
+
+def day_entry(machine: Machine, project: str, day: date, body: str = "## Summary\nWork.", author: str = "ann", on: str = "box") -> Path:
+    return machine.write(f".tackOS/projects/{project}/activity/{day:%Y}/{day}--{author}--{on}.md", (
+        f"---\ntitle: {day} {author}@{on}\ntype: activity\nproject: {project}\ndate: {day}\nauthor: {author}\nmachine: {on}\n"
+        f"agents: [claude]\nrepos: []\nsessions: [claude:s1]\n---\n\n{body}\n"))
 
 
 def skill(name: str, extra: str = "", body: str = "") -> str:
@@ -592,7 +598,7 @@ def test_the_machine_name_falls_back_to_the_short_hostname(machine: Machine) -> 
     machine.command("scutil", "exit 1")
     machine.command("hostname", '[ "$1" = "-s" ] && echo other')
     leave_old_transcript(machine)
-    machine.write(".tackOS/projects/demo/activity/2026/2026-10-02--ann--other.md", "---\ntitle: x\n---\n")
+    day_entry(machine, "demo", date(2026, 10, 2), on="other")
     assert problems(machine.run()[1]) == ["Check: ok"]
 
 
@@ -829,7 +835,7 @@ def test_an_old_transcript_without_a_day_entry_warns(machine: Machine) -> None:
         "whether to backfill those days, then run Harvest's named-days mode"),
         "Check: ok",
     ])
-    machine.write(".tackOS/projects/demo/activity/2026/2026-10-02--ann--box.md", "---\ntitle: x\n---\n")
+    day_entry(machine, "demo", date(2026, 10, 2))
     assert machine.run() == (0, [
         "ok    Loadout", "ok    Credentials", "ok    External Skillsets", "ok    Skills", "ok    MCP", "ok    Config",
         "ok    Projects", "ok    Freshness", "ok    Retention", "ok    Wiring", "Check: ok",
@@ -1038,14 +1044,14 @@ def test_recap_days_is_seven_unless_the_nearest_loadout_in_the_chain_sets_it(mac
     machine.write(".tackOS/loadouts/manager/loadout.md", child(body="recap-days: 3\n"))
     machine.write(".tackOS/loadouts/lead/loadout.md", child("manager"))
     machine.write(".tackOS/loadouts/intern/loadout.md", child("lead", body="recap-days: 14\n"))
-    assert [machine.run("--recap-days", name) for name in ("default", "manager", "lead", "intern")] == [
-        (0, ["7"]), (0, ["3"]), (0, ["3"]), (0, ["14"])]
+    assert [machine.run("--recap-data", name)[1][-1] for name in ("default", "manager", "lead", "intern")] == [
+        f"Recap data: {days} days, 0 Projects, 0 open threads" for days in (7, 3, 3, 14)]
 
 
 def test_recap_days_must_be_a_positive_whole_number(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents:", "recap-days: 0\nagents:"))
     assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: recap-days must be a whole number of days, 1 or more · fix: fix the file" in machine.run()[1]
-    assert machine.run("--recap-days", "default")[0] == 1
+    assert machine.run("--recap-data", "default")[0] == 1
 
 
 def test_projects_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
@@ -1261,3 +1267,75 @@ def test_a_layer_pinned_to_the_latest_tag_does_not_warn(machine: Machine) -> Non
     machine.git(work, "push", "-q", "origin", "--tags")
     pin_work(machine, "    ref: refs/tags/v1.10.0\n")
     assert problems(machine.run()[1]) == ["Check: ok"]
+
+
+def days_ago(n: int) -> date:
+    return date.today() - timedelta(days=n)
+
+
+def with_other_project(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+
+
+def test_recap_data_orders_projects_by_latest_entry_and_lists_their_open_threads_oldest_first(machine: Machine) -> None:
+    with_other_project(machine)
+    d1, d2, d3, d4, d20 = days_ago(1), days_ago(2), days_ago(3), days_ago(4), days_ago(20)
+    day_entry(machine, "demo", d4, f"## Open threads\n- What should the default timeout be? (since {d4})\n- Should it beep? (since {d4})")
+    day_entry(machine, "demo", d2, f"## Decisions\n- Closed: Should it beep? (since {d4})\n\n## Open threads\n- How often should the reminder fire? (since {d2})")
+    latest = day_entry(machine, "demo", d1, f"## Where we left it\nSketched.\n\n## Open threads\n- How often should the reminder fire? (since {d2})")
+    other = day_entry(machine, "other", d3, f"## Open threads\n- Find a source for cup sizes. (since {d20})")
+
+    assert machine.run("--recap-data", "default") == (0, [
+        f"card 1 demo {d1} 1 ~/{latest.relative_to(machine.home)}",
+        f"card 2 other {d3} 3 ~/{other.relative_to(machine.home)}",
+        f"open 3 {d20} other Find a source for cup sizes.",
+        f"open 4 {d2} demo How often should the reminder fire?",
+        "Recap data: 7 days, 2 Projects, 2 open threads",
+    ])
+
+
+def test_recap_data_folds_the_latest_days_entries_and_lists_a_shared_thread_once(machine: Machine) -> None:
+    d1, d5 = days_ago(1), days_ago(5)
+    ann = day_entry(machine, "demo", d1, f"## Open threads\n- Is ticket 9 needed? (since {d5})")
+    bob = day_entry(machine, "demo", d1, f"## Open threads\n- Is ticket 9 needed? (since {d5})\n- Who owns the release?", author="bob", on="lap")
+
+    assert machine.run("--recap-data", "default") == (0, [
+        f"card 1 demo {d1} 1 ~/{ann.relative_to(machine.home)} ~/{bob.relative_to(machine.home)}",
+        f"open 2 {d5} demo Is ticket 9 needed?",
+        f"open 3 {d1} demo Who owns the release?",
+        "Recap data: 7 days, 1 Project, 2 open threads",
+    ])
+
+
+def test_recap_data_leaves_out_a_project_with_no_entry_in_its_loadouts_recap_days(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("---\nlayers:", "---\nrecap-days: 3\nlayers:"))
+    day_entry(machine, "demo", days_ago(3), "## Open threads\n- An old question.")
+
+    assert machine.run("--recap-data", "default") == (0, ["Recap data: 3 days, 0 Projects, 0 open threads"])
+
+
+def test_a_day_entry_whose_frontmatter_does_not_match_its_path_fails(machine: Machine) -> None:
+    entry = day_entry(machine, "demo", days_ago(1))
+    entry.write_text(entry.read_text().replace("author: ann", "author: bob").replace("sessions: [claude:s1]\n", ""))
+
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (1, [
+        f"FAIL  Projects: ~/{entry.relative_to(machine.home)}: author does not match its path · fix: fix the frontmatter",
+        f"FAIL  Projects: ~/{entry.relative_to(machine.home)}: no sessions · fix: fix the frontmatter",
+        "Check: 2 failures",
+    ])
+
+
+def test_a_day_entry_that_is_not_an_activity_or_has_no_frontmatter_fails(machine: Machine) -> None:
+    note = day_entry(machine, "demo", days_ago(1))
+    note.write_text(note.read_text().replace("type: activity", "type: note"))
+    bare = day_entry(machine, "demo", days_ago(2))
+    bare.write_text("## Summary\nWork.\n")
+
+    code, lines = machine.run()
+    assert (code, problems(lines)) == (1, [
+        f"FAIL  Projects: ~/{bare.relative_to(machine.home)}: no frontmatter · fix: fix the frontmatter",
+        f"FAIL  Projects: ~/{note.relative_to(machine.home)}: type must be activity · fix: fix the frontmatter",
+        "Check: 2 failures",
+    ])

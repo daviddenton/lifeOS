@@ -69,7 +69,7 @@ Report, in this order, for the recap to use:
 4. Lost days (older than their agent keeps sessions).
 5. Ignored claims, with their sessions and days, the Project each one named, and why, as its `ignored` line says: no such Project, or a Project outside the session's Loadout.
 
-Before reporting, verify: every Day Entry written exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
+Before reporting, verify: every Day Entry written exists at its path, `…check.py` reports no `Projects` failure for it, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
 
 ## Day Entry
 

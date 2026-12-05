@@ -1,4 +1,13 @@
-from sandbox import day, day_entry, loadout, machine, project, publish
+from sandbox import (
+    day,
+    day_entry,
+    loadout,
+    machine,
+    project,
+    publish,
+    publish_layer,
+    wire,
+)
 
 machine()
 loadout("""
@@ -59,3 +68,5 @@ The steeping chart covers green and black tea; next: add oolong.
 - Find a source for standard cup sizes. (since {d20})
 """)
 publish('kettle')
+publish_layer()
+wire()

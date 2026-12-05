@@ -16,8 +16,11 @@ from typing import Any
 ROOT = pathlib.Path('home').resolve()
 REMOTES = pathlib.Path('remotes').resolve()
 AUTHOR, MACHINE = 'tester', 'evalbox'
+PROJECTS_URL = 'https://example.invalid/tester/tackOS-project-'
+LAYERS_URL = 'https://github.com/tackOS-dev/'
+CREDENTIALS = '.tackOS/loadouts/default/credentials'
 TODAY = dt.date.fromisoformat(os.environ['SANDBOX_TODAY']) if os.environ.get('SANDBOX_TODAY') else dt.date.today()
-ENV = dict(os.environ, HOME=str(ROOT), GIT_CONFIG_NOSYSTEM='1')
+ENV = dict(os.environ, HOME=str(ROOT), GIT_CONFIG_NOSYSTEM='1', PATH=f"{pathlib.Path('bin').resolve()}{os.pathsep}{os.environ['PATH']}")
 
 Turn = tuple[dt.date, int, int, str, Any]
 
@@ -40,14 +43,19 @@ def git(*args: str, cwd: pathlib.Path) -> None:
 
 
 def machine() -> None:
-    """The machine's name, its git identity and the tackOS author."""
+    """The machine's name, its git identity, the tackOS author, the Loadout's credentials and the shell profile.
+
+    git reaches a published Project's or layer's https origin in ./remotes."""
     for name in ('scutil', 'hostname'):
         command = pathlib.Path('bin', name)
         command.parent.mkdir(exist_ok=True)
         command.write_text(f'#!/bin/sh\necho {MACHINE}\n')
         command.chmod(0o755)
-    write('.gitconfig', '[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n')
+    write('.gitconfig', '[user]\n\tname = Tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n'
+                        f'[url "file://{REMOTES}/"]\n\tinsteadOf = {PROJECTS_URL}\n\tinsteadOf = {LAYERS_URL}\n')
     write('.tackOS/author', f'{AUTHOR}\n')
+    write(CREDENTIALS, '').chmod(0o600)
+    write('.zshrc', 'export OPENCODE_DISABLE_CLAUDE_CODE=1\n')
 
 
 def loadout(body: str, name: str = 'default') -> None:
@@ -88,15 +96,31 @@ sessions: [{', '.join(sessions)}]
 
 
 def publish(name: str) -> None:
-    """Commits a Project's folder and pushes it to its own bare remote."""
-    folder = ROOT / '.tackOS/projects' / name
+    """Commits a Project's folder and pushes it to its bare remote, ./remotes/<name>.git, as sync sets a Project up."""
+    _push(ROOT / '.tackOS/projects' / name, f'{PROJECTS_URL}{name}', name)
+
+
+def publish_layer() -> None:
+    """Commits the tackOS layer and pushes it to its bare remote, ./remotes/tackOS.git, as the Loadout lists it."""
+    _push(ROOT / '.tackOS/layers/tackOS', f'{LAYERS_URL}tackOS', 'tackOS')
+
+
+def _push(folder: pathlib.Path, origin: str, name: str) -> None:
     REMOTES.mkdir(exist_ok=True)
     git('init', '--bare', '-q', str(REMOTES / f'{name}.git'), cwd=REMOTES)
     git('init', '-q', cwd=folder)
     git('add', '.', cwd=folder)
-    git('commit', '-q', '-m', f'Seed {name} Project', cwd=folder)
-    git('remote', 'add', 'origin', str(REMOTES / f'{name}.git'), cwd=folder)
+    git('commit', '-q', '-m', f'Seed {name}', cwd=folder)
+    git('remote', 'add', 'origin', origin, cwd=folder)
+    git('config', '--local', '--add', 'credential.helper', '', cwd=folder)
+    git('config', '--local', '--add', 'credential.helper', f'store --file ~/{CREDENTIALS}', cwd=folder)
     git('push', '-q', '-u', 'origin', 'main', cwd=folder)
+
+
+def wire() -> None:
+    """Links the Loadout's skills and rules into each agent, and writes their config, as sync does."""
+    subprocess.run(['uv', 'run', '-q', '--script', str(ROOT / '.tackOS/layers/tackOS/skills/tackOS-check/check.py'), '--apply'],
+                   cwd=ROOT, env=ENV, check=True, capture_output=True)
 
 
 def clone(relative: str, origin: str, commit: bool = True) -> pathlib.Path:

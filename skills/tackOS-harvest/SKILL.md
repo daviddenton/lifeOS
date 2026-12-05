@@ -22,41 +22,25 @@ Harvest reads up to **now**, the time this step runs: every window ends there. D
 
 When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
 
-Done when every Project has its window (possibly empty). If all are empty, skip to step 7.
+Done when every Project has its window (possibly empty). If all are empty, skip to step 6.
 
-### 3. Collect sessions
+### 3. Collect and route
 
-Collect every top-level session with at least one message timestamped inside any Project's window, from every agent in [Agents](../tackOS-sync/SKILL.md#agents), whatever the Loadout's `agents`. Each agent's Sessions section says where its store is, how to read it, and which sessions are top-level.
+Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --stretches <earliest window start>`. It reads every agent's top-level sessions, cuts each into stretches at its claims, and routes each stretch as [Routing](#routing) says. Each line is one stretch: `<agent>:<session>  <loadout>  <project>  <first>  <last>  <launch dir>`, with `unmatched` for a stretch that matches no Project. Each `ignored` line is a claim that named no Project of its session's Loadout.
 
-A session's **launch dir** is the one its agent's Sessions section names, passed through `realpath`.
+Keep each stretch whose times overlap its Project's window. Note for the report each `unmatched` stretch's launch dir and days, and each `ignored` line.
 
-A session's **Loadout** is the one it started under: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <first record's time>`. Its **Projects** are what `--projects-of <loadout>` prints, once per Loadout: that Loadout's and its parents'.
+Done when you hold each kept stretch's session, Loadout and Project, and the unmatched dirs and ignored claims.
 
-Done when you have each session's id, agent, launch dir and Loadout.
+### 4. Read
 
-### 4. Route
+For each Project with a kept stretch, run `…check.py --extract <project> <its window start>`. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. The recap run, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
 
-A session is cut into **stretches** at each **claim**: a line in assistant text that reads exactly `tackOS: working on <project>`, naming a Project in `~/.tackOS/projects/`. When the claim is in the first text of a reply, its stretch starts at the user message that reply answers, because that message asks for the move. A claim later in a reply starts its stretch at the claim. A claim naming any other Project, or a Project outside the session's Loadout, is ignored: it cuts nothing, and it is named in the report. Each stretch belongs to at most one Project. A stretch that starts at a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project its launch dir matches, among the session's Loadout's Projects only:
+Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 
-- **Repo match:** the launch dir is inside a git clone (`git -C <dir> rev-parse --show-toplevel`) with any remote (`git -C <dir> remote -v`) whose `host/owner/name` equals an entry in a Project's `repos`. Normalise both sides: ssh and https are equal, drop `.git`, compare case-insensitively.
-- **Dir match:** the launch dir equals, or sits under, an entry in a Project's `dirs`.
+Done when every stretch-day in every extract is kept or dropped.
 
-A stretch matching nothing is **unmatched**: record its launch dir and days for the report, and read nothing more of it.
-
-Done when every stretch of every collected session is routed or unmatched.
-
-### 5. Read
-
-For each routed stretch, for each pending day of its Project, read only the stretch's records whose timestamp falls inside the Project's window and on that local day. A stretch spanning midnight contributes to each day it touched. A stretch's content goes only into its own Project's entry, even when the session's other stretches were about other Projects.
-
-- Read: user message text, assistant text, the file paths of edit and write tool calls, the messages of `git commit` commands, and whether each `git commit` and `git push` succeeded.
-- Skip the recap: the user message that runs `/tackOS-recap` (or loads the `tackOS-recap` skill, or runs the older `/tackOS-morning`) and every record up to the next user message. It summarises every Project, so it belongs to none.
-- Skip: thinking, all other tool results, every session that is not top-level, and compaction records, as each agent's Sessions section marks them.
-- Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
-
-Done when every routed session-day is read or dropped.
-
-### 6. Write Day Entries
+### 5. Write Day Entries
 
 Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together, with `through` set to the window's end, and `loadouts` listing each stretch's Loadout in order of first use (kept from the entry being rewritten, with new ones added). When the watermark's day already has this author and machine's entry, rewrite that entry: fold the new stretch-days into what it already says, so that it reads as one day. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
 
@@ -73,7 +57,7 @@ Write as a **paraphrase**. Code, logs, stack traces and credentials stay out ent
 
 Done when every pending day with work has its file, each with the window's end as `through`, and no other file changed.
 
-### 7. Commit, push, report
+### 6. Commit, push, report
 
 For each Project with new entries that is a git repo: commit only the files it wrote, with message `harvest: <first-day>..<last-day> <author>@<machine>` (a single day needs no range), then `git pull --rebase`, then `git push`. Entries are one file per writer, so a rebase never conflicts. On push failure, leave the commit local, record the failure, and carry on; the next Harvest pushes it. A folder-backed Project just keeps its files.
 
@@ -122,9 +106,22 @@ The end state, then the concrete next step.
 
 Omit an empty section. `through` is the time Harvest read up to when it wrote the entry, as an ISO 8601 local time; an entry without one covers its whole day. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched). A repo worked in is the git clone holding the launch dir or an edited path (`git -C <dir> rev-parse --show-toplevel`), named by its `origin` remote. Take its branch from the first that applies:
 
-1. The launch dir's clone: the records' `gitBranch`.
-2. Any other clone: the branch in that stretch's `git commit` output (`[<branch> <sha>]`).
+1. The launch dir's clone: the branch on the stretch's line in the extract.
+2. Any other clone: the branch of that stretch's `git commit` (`commit ok on <branch>`).
 3. Otherwise: the clone's current branch (`git -C <clone> branch --show-current`).
 4. A clone that no longer exists: `host/owner/name` with no `@branch`.
 
 `sessions` lists every session folded into the entry.
+
+## Routing
+
+`check.py --stretches` applies these rules. Read them to explain a result.
+
+A **claim** is a line in agent text that reads exactly `tackOS: working on <project>`, naming a Project in `~/.tackOS/projects/`. Each claim starts a stretch. A claim in the first text of a reply starts its stretch at the owner message that reply answers, because that message asks for the move. A later claim starts its stretch at the claim. A claim naming a Project outside the session's Loadout (that Loadout's and its parents' Projects, from `check.py --loadout-at` at the session's first message) is ignored: it cuts nothing.
+
+A stretch that starts at a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project, among the Loadout's, that its launch dir (through `realpath`) matches:
+
+- **Repo match:** the launch dir is inside a git clone with any remote whose `host/owner/name` equals an entry in the Project's `repos`. Ssh and https are equal, `.git` is dropped, and case is ignored.
+- **Dir match:** the launch dir equals, or sits under, an entry in the Project's `dirs`.
+
+A stretch that matches nothing is `unmatched`.

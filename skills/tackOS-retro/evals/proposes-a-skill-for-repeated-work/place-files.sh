@@ -4,4 +4,4 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cp -R "$here/files/." .
 python3 make-fixtures.py
 rm make-fixtures.py
-bash "$here/../sandbox.sh" acme/kettle globex/toaster
+bash "$here/../../../../evals/sandbox.sh" acme/kettle globex/toaster

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Completes a Retro eval's sandbox after its fixtures are written. Run it from the sandbox root, with each
+# Completes a tackOS eval's sandbox after its fixtures are written. Run it from the sandbox root, with each
 # fixture repo under home/dev as an argument (<account>/<repo>): it becomes a clone whose origin is that account.
 set -eu
-tackos="$(cd "$(dirname "$0")/../../.." && pwd)"
+tackos="$(cd "$(dirname "$0")/.." && pwd)"
 layer=home/.tackOS/layers/tackOS
 
 skills=(tackOS-retro tackOS-harvest tackOS-sync tackOS-upgrade tackOS-check)
@@ -22,7 +22,13 @@ mkdir -p bin
 printf '#!/bin/sh\nUV_CACHE_DIR="$HOME/.cache/uv" UV_OFFLINE=1 exec %s "$@"\n' "$(command -v uv)" > bin/uv
 chmod +x bin/uv
 
-# The sandbox has no git, so make the clones here.
+# The sandbox cannot write xcrun's cache, so /usr/bin/git and its helpers fail there. Put the real git's folder
+# first, so that git also finds the real git-upload-pack and git-receive-pack.
+real_git="$(xcrun -f git 2>/dev/null || command -v git)"
+printf '#!/bin/sh\nPATH="%s:$PATH" exec %s "$@"\n' "$(dirname "$real_git")" "$real_git" > bin/git
+chmod +x bin/git
+
+# Make the clones here, outside the sandbox.
 for repo in "$@"; do
   git -C "home/dev/$repo" init -q
   git -C "home/dev/$repo" remote add origin "https://github.com/$repo"

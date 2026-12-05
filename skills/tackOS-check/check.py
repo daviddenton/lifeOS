@@ -746,6 +746,7 @@ class GitCall:
     kind: str
     ok: bool
     subject: str = ""
+    branch: str = ""
 
 
 @dataclass(frozen=True)
@@ -819,7 +820,7 @@ def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[in
 
 
 GIT_CALL = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?\s+(commit|push)\b")
-COMMIT_OUTPUT = re.compile(r"^\[\S+ [0-9a-f]+\] (.+)$", re.M)
+COMMIT_OUTPUT = re.compile(r"^\[(\S+)(?: \(root-commit\))? [0-9a-f]+\] (.+)$", re.M)
 COMMIT_MESSAGE = re.compile(r"""-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')""")
 
 
@@ -831,17 +832,18 @@ def commit_message(command: str) -> str:
 
 
 def git_calls(command: str, ok: bool, output: str) -> tuple[GitCall, ...]:
-    """Each git commit and push in a command, in order. The nth commit takes the nth subject git printed, else the message its own part of the command gives."""
+    """Each git commit and push in a command, in order. The nth commit takes the nth branch and subject git printed, else the message its own part of the command gives."""
     found = list(GIT_CALL.finditer(command))
     parts = [command[match.start():end] for match, end in zip(found, [later.start() for later in found[1:]] + [len(command)])]
     printed = COMMIT_OUTPUT.findall(output)
     commits = [index for index, match in enumerate(found) if match.group(1) == "commit"]
 
-    def subject(index: int) -> str:
+    def commit(index: int) -> GitCall:
         nth = commits.index(index)
-        return printed[nth] if nth < len(printed) else commit_message(parts[index])
+        branch, subject = printed[nth] if nth < len(printed) else ("", commit_message(parts[index]))
+        return GitCall("commit", ok, subject, branch)
 
-    return tuple(GitCall(match.group(1), ok, subject(index) if match.group(1) == "commit" else "") for index, match in enumerate(found))
+    return tuple(commit(index) if match.group(1) == "commit" else GitCall(match.group(1), ok) for index, match in enumerate(found))
 
 
 ToolResult = tuple[bool, str]
@@ -1979,7 +1981,7 @@ IgnoredClaim = tuple[Session, Message, str]
 
 
 def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stretch], list[IgnoredClaim]]:
-    """Every stretch of every agent's sessions with a message since then, cut at claims and routed as Harvest steps 3 and 4 say.
+    """Every stretch of every agent's sessions with a message since then, cut at claims and routed as Harvest's Routing section says.
 
     A session routes among its own Loadout's Projects, that Loadout being the one active at its first message."""
     @cache
@@ -2054,12 +2056,13 @@ def extract_lines(message: Message) -> list[str]:
     return [
         *([f"{at} {'owner' if message.owner else 'agent'}: {said(message.text)}"] if message.text.strip() else []),
         *(f"{at} edit: {tilde(path)}" for path in message.edits),
-        *(f"{at} {call.kind} {'ok' if call.ok else 'failed'}{f': {call.subject}' if call.subject else ''}" for call in message.git),
+        *(f"{at} {call.kind} {'ok' if call.ok else 'failed'}{f' on {call.branch}' if call.branch else ''}{f': {call.subject}' if call.subject else ''}"
+          for call in message.git),
     ]
 
 
 def extract_report(loadout: Loadout, project: str, since: str) -> int:
-    """What Harvest step 5 reads from one Project's stretches since then, by local day."""
+    """What Harvest step 4 reads from one Project's stretches since then, by local day."""
     start = instant(since)
     stretches = [stretch for stretch in find_stretches(start, read_projects(loadout)[0])[0] if stretch.project == project]
     read = [(message.at.astimezone().date(), index, message) for index, stretch in enumerate(stretches)

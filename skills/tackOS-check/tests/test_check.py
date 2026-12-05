@@ -364,7 +364,7 @@ def test_a_reply_that_claims_two_projects_splits_at_its_second_claim(machine: Ma
     assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:3] == ["10:01 agent: tackOS: working on demo B is done."]
 
 
-def test_extract_gives_each_commit_in_one_command_its_own_subject(machine: Machine) -> None:
+def test_extract_gives_each_commit_in_one_command_its_own_subject_and_the_branch_git_printed(machine: Machine) -> None:
     launch = machine.home / "work" / "demo"
     launch.mkdir(parents=True)
     record = lambda kind, content: {"type": kind, "cwd": str(launch), "sessionId": "s1", "timestamp": "2026-10-01T10:00:00Z", "message": {"content": content}}
@@ -372,11 +372,11 @@ def test_extract_gives_each_commit_in_one_command_its_own_subject(machine: Machi
         record("assistant", [{"type": "tool_use", "id": "c", "name": "Bash", "input": {"command": 'git commit -q -m "feat: one" && git -C ../b commit -q -m "feat: two"'}}]),
         record("user", [{"type": "tool_result", "tool_use_id": "c", "content": "", "is_error": False}]),
         record("assistant", [{"type": "tool_use", "id": "d", "name": "Bash", "input": {"command": "git commit -F msg && git -C ../b commit -F msg"}}]),
-        record("user", [{"type": "tool_result", "tool_use_id": "d", "content": "[main 1a2b3c4] feat: three\n 1 file changed\n[main 5d6e7f8] feat: four", "is_error": False}]),
+        record("user", [{"type": "tool_result", "tool_use_id": "d", "content": "[main 1a2b3c4] feat: three\n 1 file changed\n[slow-kettles (root-commit) 5d6e7f8] feat: four", "is_error": False}]),
     ]
     machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
     assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:6] == [
-        "10:00 commit ok: feat: one", "10:00 commit ok: feat: two", "10:00 commit ok: feat: three", "10:00 commit ok: feat: four"]
+        "10:00 commit ok: feat: one", "10:00 commit ok: feat: two", "10:00 commit ok on main: feat: three", "10:00 commit ok on slow-kettles: feat: four"]
 
 
 def test_extract_reads_only_the_projects_stretches_inside_the_window_by_day(machine: Machine) -> None:

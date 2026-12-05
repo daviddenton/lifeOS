@@ -2,8 +2,9 @@ schema_version: "1.1"
 name: recaps-two-projects-from-four-days
 expected_outcome: |
   Harvest finds nothing new. The recap shows kettle (touched yesterday) before teapot (three days ago),
-  builds each card from the latest entry, lists the open descaling-frequency question under Still open,
-  leaves out the default-timeout question that a later decision resolved, and ends with the footer.
-  `~/.tackOS/recapped` holds a time from today.
+  and builds each card from the latest entry. Still open holds each latest entry's open threads, once each,
+  oldest first: teapot's cup-size source (20 days ago, older than the lookback) above kettle's
+  descaling-frequency question (two days ago). The BoilTimeout and beep questions, which a later entry
+  closed, are not listed. The recap ends with the footer. `~/.tackOS/recapped` holds a time from today.
 context:
   scaffold_script: place-files.sh

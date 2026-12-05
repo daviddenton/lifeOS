@@ -64,6 +64,13 @@ Write as a **paraphrase**. Code, logs, stack traces and credentials stay out ent
 
 **Where we left it** carries the weight: the recap is built from it. State the end state as of the day's last record, after every commit and push that day, and name one concrete next step that is still undone at that point. A session running past midnight continues in the next day's entry.
 
+**Open threads** is the Project's whole list of [open threads](../../GLOSSARY.md), not only the day's, so the newest entry is the one place to find them. When you rewrite an entry, start from its own Open threads. For a new entry, start from the Project's newest Day Entry, from any author or machine (fold together the entries that share that day):
+
+- Copy each thread forward word for word, with its `(since YYYY-MM-DD)` date. A thread without a date takes the date of the entry it is in.
+- Take a thread off the list only when the day's work settled it, or the owner closed or dropped it. Then add `Closed: <its words> (since <its date>)` to Decisions, followed by how it ended.
+- Add each new question or blocker with the day's date. When the day's next step replaces an earlier entry's next step that was neither done nor dropped, add the earlier step as a thread with that entry's date.
+- Put one thread in each bullet. Split a bullet that holds two threads, and give both parts its date.
+
 Done when every pending day with work has its file, each with the window's end as `through`, and no other file changed.
 
 ### 7. Commit, push, report
@@ -104,12 +111,13 @@ Two to four lines: what the day was for.
 
 ## Decisions
 - One line each.
+- Closed: Should the release script fail on a Slack error? (since 2026-11-24): yes, it now does.
 
 ## Where we left it
 The end state, then the concrete next step.
 
 ## Open threads
-- Questions raised but not answered, and blockers.
+- Every thread still open in the Project, one per bullet: Is ticket 9 still needed? (since 2026-11-20)
 ```
 
 Omit an empty section. `through` is the time Harvest read up to when it wrote the entry, as an ISO 8601 local time; an entry without one covers its whole day. `repos` lists `host/owner/name@branch` for each repo worked in, including repos outside the Project's definition that a routed session edited (the stretch decides the Project, not the repo it touched). A repo worked in is the git clone holding the launch dir or an edited path (`git -C <dir> rev-parse --show-toplevel`), named by its `origin` remote. Take its branch from the first that applies:

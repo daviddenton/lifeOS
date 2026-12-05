@@ -74,6 +74,10 @@ _Avoid_: journal, history, notes
 One author's work in one Project on one machine over one day, harvested up to its `through` time; the unit an Activity Log is made of, and extended only by Harvest while it is that author and machine's newest.
 _Avoid_: session note, log entry, journal entry
 
+**Open thread**:
+A question, blocker or untaken step in a Project, with the date it was first raised (`(since YYYY-MM-DD)`). Harvest copies it word for word from each Day Entry to the next until work or the owner closes it, so the newest Day Entry holds the Project's whole list.
+_Avoid_: todo, item, loose end
+
 **Loop**:
 The cycle tackOS runs on any machine: start with the recap, work under a claimed Project, record with Harvest and improve with the Retro. It runs whenever the owner sits down at a machine, not on a schedule.
 _Avoid_: daily loop

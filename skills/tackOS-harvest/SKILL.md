@@ -28,7 +28,7 @@ Done when you hold now, the author, the machine, each window, each kept stretch 
 
 ### 2. Read
 
-For each Project with a kept or late stretch, run `…check.py --extract <project> <its window start>`, or from the midnight of its first late stretch's day when that is earlier; before the window start, read only the late stretches. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. The recap run, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
+For each Project with a kept or late stretch, run `…check.py --extract <project> <its window start>`, or from the midnight of its first late stretch's day when that is earlier; before the window start, read only the late stretches. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. A recap or Harvest run, the text the harness sends in the owner's place, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
 
 Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 

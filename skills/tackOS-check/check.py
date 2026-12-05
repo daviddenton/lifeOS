@@ -2180,16 +2180,16 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
     return 0
 
 
-RECAP_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning)</command-name>|^/tackOS-(?:recap|morning)\b|^Base directory for this skill: \S*tackOS-recap\s*$", re.MULTILINE)
+LOG_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning|harvest)</command-name>|^/tackOS-(?:recap|morning|harvest)\b|^Base directory for this skill: \S*tackOS-(?:recap|harvest)\s*$", re.MULTILINE)
 SKILL_TEXT = "Base directory for this skill:"
 COMMAND_NAME = re.compile(r"<command-name>(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.DOTALL)
 
 
 def harvested(messages: tuple[Message, ...]) -> list[Message]:
-    """The messages Harvest reads: none from a recap run up to the owner's next message, and no skill text the harness sends as the owner."""
+    """The messages Harvest reads: none from a recap or Harvest run up to the owner's next message, and no skill text the harness sends as the owner."""
     def step(state: tuple[list[Message], bool], message: Message) -> tuple[list[Message], bool]:
         kept, skipping = state
-        if message.owner and RECAP_RUN.search(message.text):
+        if message.owner and LOG_RUN.search(message.text):
             return kept, True
         if message.owner and message.text.startswith(SKILL_TEXT):
             return kept, skipping

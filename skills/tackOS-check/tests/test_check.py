@@ -425,6 +425,27 @@ def test_extract_prints_what_harvest_reads_from_a_projects_stretches(machine: Ma
     ])
 
 
+def test_extract_leaves_out_a_harvest_run_up_to_the_owners_next_message(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, minute, **marks: {"type": kind, "cwd": str(launch), "sessionId": "s1",
+                                                     "timestamp": f"2026-10-01T12:{minute:02d}:00Z", "message": {"content": content}, **marks}
+    records = [
+        record("user", "Fix the demo.", 0),
+        record("user", "<command-message>tackOS-harvest</command-message>\n<command-name>/tackOS-harvest</command-name>", 1),
+        record("user", "Base directory for this skill: /x/tackOS-harvest\n\nHarvest.", 1, isMeta=True),
+        record("assistant", [{"type": "tool_use", "id": "c", "name": "Bash", "input": {"command": 'git commit -q -m "harvest: 2026-10-01 me@box"'}}], 2),
+        record("user", [{"type": "tool_result", "tool_use_id": "c", "content": "", "is_error": False}], 2),
+        record("assistant", [{"type": "text", "text": "Harvest is done."}], 3),
+        record("user", "Carry on.", 4),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:-1] == [
+        "12:00 owner: Fix the demo.",
+        "12:04 owner: Carry on.",
+    ]
+
+
 def test_extract_leaves_out_what_the_harness_sends_in_the_owners_place(machine: Machine) -> None:
     launch = machine.home / "work" / "demo"
     launch.mkdir(parents=True)

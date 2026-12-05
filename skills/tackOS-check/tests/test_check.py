@@ -1034,12 +1034,6 @@ def test_loadout_at_without_a_switch_log_names_the_active_loadout(machine: Machi
     assert machine.run("--loadout-at", "2026-11-30T12:00:00Z") == (0, ["default"])
 
 
-def test_projects_of_lists_a_loadouts_projects_with_its_parents(machine: Machine) -> None:
-    machine.write(".tackOS/loadouts/manager/loadout.md", child(body="projects:\n  - folder: team\n"))
-    assert machine.run("--projects-of", "manager") == (0, ["demo", "team"])
-    assert machine.run("--projects-of", "default") == (0, ["demo"])
-
-
 def test_recap_days_is_seven_unless_the_nearest_loadout_in_the_chain_sets_it(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/manager/loadout.md", child(body="recap-days: 3\n"))
     machine.write(".tackOS/loadouts/lead/loadout.md", child("manager"))
@@ -1054,8 +1048,8 @@ def test_recap_days_must_be_a_positive_whole_number(machine: Machine) -> None:
     assert machine.run("--recap-data", "default")[0] == 1
 
 
-def test_projects_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
-    code, lines = machine.run("--projects-of", "boss")
+def test_recap_data_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
+    code, lines = machine.run("--recap-data", "boss")
     assert (code, lines) == (1, ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync"])
 
 

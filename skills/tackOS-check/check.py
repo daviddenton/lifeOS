@@ -2320,14 +2320,6 @@ def reported_chain(name: str) -> tuple[list[LoadoutFile], bool]:
     return chain, not problems
 
 
-def projects_of(name: str) -> int:
-    """The Projects a Loadout's sessions may route to: its own and every ancestor's."""
-    chain, resolved = reported_chain(name)
-    for entry in (entry for file in chain for entry in file.projects):
-        print(entry.name)
-    return 0 if resolved else 1
-
-
 RECAP_DAYS = 7
 
 
@@ -2401,8 +2393,6 @@ def main(argv: list[str]) -> int:
         return helpers()
     if "--recap-data" in argv:
         return recap_data(argv[argv.index("--recap-data") + 1])
-    if "--projects-of" in argv:
-        return projects_of(argv[argv.index("--projects-of") + 1])
     if "--switch" in argv:
         return switch(argv[argv.index("--switch") + 1])
     sources_only = "--sources" in argv

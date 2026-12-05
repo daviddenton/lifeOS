@@ -173,6 +173,11 @@ def sound_machine(root: Path) -> Machine:
     return machine
 
 
+def test_a_hidden_folder_among_the_projects_is_not_a_project(machine: Machine) -> None:
+    machine.write(".tackOS/projects/.claude/settings.local.json", "{}")
+    assert machine.run()[1][-1] == "Check: ok"
+
+
 def problems(lines: list[str]) -> list[str]:
     return [line for line in lines if not line.startswith("ok ")]
 

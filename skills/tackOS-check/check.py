@@ -735,7 +735,7 @@ def day_entry_findings(project: Path) -> list[Finding]:
 
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
     root = PROJECTS
-    folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
+    folders = sorted(child for child in root.iterdir() if child.is_dir() and not child.name.startswith(".")) if root.is_dir() else []
     listed = {ref.path for ref in loadout.projects} | {PROJECTS / name for name in projects_any_loadout_lists()}
 
     def read(folder: Path) -> tuple[Project | None, list[Finding]]:

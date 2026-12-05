@@ -1982,7 +1982,7 @@ def loadout_report(days: int) -> int:
     return 0
 
 
-IgnoredClaim = tuple[Session, Message, str]
+IgnoredClaim = tuple[Session, Message, str, str]
 
 
 def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stretch], list[IgnoredClaim]]:
@@ -2005,9 +2005,13 @@ def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stret
         return [Stretch(session, claim or (routed.name if routed else "unmatched"), loadout, begins, end)
                 for (begins, claim), end in zip(cuts, ends) if end > begins]
 
+    existing = {project.name for project in projects}
+
     def ignored(session: Session) -> list[IgnoredClaim]:
-        known = names_of(loadout_name_at(session.messages[0].at))
-        return [(session, message, name) for message in session.messages if not message.owner and message.at >= since
+        loadout = loadout_name_at(session.messages[0].at)
+        known = names_of(loadout)
+        return [(session, message, name, f"outside {loadout}" if name in existing else "no such Project")
+                for message in session.messages if not message.owner and message.at >= since
                 for name in CLAIM.findall(message.text) if name not in known]
 
     sessions = sorted((claimed(s) for agent in AGENTS for s in agent.sessions(since) if s.messages), key=lambda s: s.messages[0].at)
@@ -2019,16 +2023,82 @@ def minute(at: datetime) -> str:
     return at.astimezone().strftime("%Y-%m-%dT%H:%M")
 
 
+def stretch_line(stretch: Stretch, project: bool = True) -> str:
+    session, messages = stretch.session, stretch.messages
+    return (f"{session.agent}:{session.id}  {stretch.loadout}  {f'{stretch.project}  ' if project else ''}{minute(messages[0].at)}  {minute(messages[-1].at)}"
+            f"  {tilde(session.launch) if session.launch else '-'}")
+
+
+def ignored_line(claim: IgnoredClaim) -> str:
+    session, message, name, reason = claim
+    return f"ignored {session.agent}:{session.id}  {minute(message.at)}  {name}  {reason}"
+
+
 def stretches_report(loadout: Loadout, since: str) -> int:
     stretches, ignored = find_stretches(instant(since), read_projects(loadout)[0])
-    for stretch in stretches:
-        session, messages = stretch.session, stretch.messages
-        print(f"{session.agent}:{session.id}  {stretch.loadout}  {stretch.project}  {minute(messages[0].at)}  {minute(messages[-1].at)}"
-              f"  {tilde(session.launch) if session.launch else '-'}")
-    for session, message, name in ignored:
-        print(f"ignored {session.agent}:{session.id}  {minute(message.at)}  {name}")
+    for line in [*map(stretch_line, stretches), *map(ignored_line, ignored)]:
+        print(line)
     tail = f", {plural(len(ignored), 'ignored claim')}" if ignored else ""
     print(f"Stretches: {len(stretches)}{tail}")
+    return 0
+
+
+FALLBACK_DAYS = 30
+CLAUDE_KEEPS_DAYS = 30
+
+
+def local_midnight(day: date) -> datetime:
+    return datetime.combine(day, datetime.min.time()).astimezone()
+
+
+def watermark(project: Project, author: str, machine: str) -> datetime | None:
+    """Where this author and machine's newest Day Entry stops: its through time, else the end of its day."""
+    entries = sorted(project.path.glob(f"activity/*/*--{author}--{machine}.md"), key=lambda path: path.name)
+    if not entries:
+        return None
+    data, _ = frontmatter(entries[-1])
+    through = (data or {}).get("through")
+    if isinstance(through, datetime):
+        return through.astimezone()
+    if isinstance(through, str):
+        return instant(through)
+    return local_midnight(date.fromisoformat(entries[-1].name[:10]) + timedelta(days=1))
+
+
+def day_range(first: date, last: date) -> str:
+    return f"{first}" if first == last else f"{first}..{last}"
+
+
+def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
+    """Harvest's step 1: the time it reads up to, who and where it writes as, each Project's window, and the stretches it keeps.
+    Unmatched stretches and ignored claims belong to no window, so only those since the last Harvest on this machine are new."""
+    now = instant(now_text) if now_text else datetime.now().astimezone().replace(second=0, microsecond=0)
+    fallback, keeps = local_midnight(now.date() - timedelta(days=FALLBACK_DAYS)), now.date() - timedelta(days=CLAUDE_KEEPS_DAYS)
+    projects = sorted(read_projects(loadout)[0], key=lambda project: project.name)
+    marks = {project.name: watermark(project, loadout.author, loadout.machine) for project in projects}
+    windows = {name: start for name, start in ((name, mark or fallback) for name, mark in marks.items()) if start < now}
+    last_harvest = max((mark for mark in marks.values() if mark), default=fallback)
+    stretches, ignored = find_stretches(min(windows.values()), projects) if windows else ([], [])
+    kept = [stretch for stretch in stretches if stretch.project in windows and stretch.messages[-1].at >= windows[stretch.project]]
+    unmatched = [stretch for stretch in stretches if stretch.project == "unmatched" and stretch.messages[-1].at >= last_harvest]
+    ignored = [claim for claim in ignored if claim[1].at >= last_harvest]
+
+    def window_lines(name: str, start: datetime) -> list[str]:
+        first = start.date()
+        return [f"window {name} {minute(start)} {day_range(max(first, keeps), now.date())}",
+                *([f"lost {name} {day_range(first, keeps - timedelta(days=1))}"] if first < keeps else [])]
+
+    lines = [
+        f"now {minute(now)}", f"author {loadout.author}", f"machine {loadout.machine}",
+        *(line for name, start in windows.items() for line in window_lines(name, start)),
+        *(f"stretch {stretch_line(stretch)}" for stretch in kept),
+        *(f"unmatched {stretch_line(stretch, project=False)}" for stretch in unmatched),
+        *map(ignored_line, ignored),
+        f"Harvest plan: {plural(len(windows), 'window')}, {plural(len(kept), 'stretch', 'stretches')}, {len(unmatched)} unmatched, "
+        f"{plural(len(ignored), 'ignored claim')}",
+    ]
+    for line in lines:
+        print(line)
     return 0
 
 
@@ -2067,7 +2137,7 @@ def extract_lines(message: Message) -> list[str]:
 
 
 def extract_report(loadout: Loadout, project: str, since: str) -> int:
-    """What Harvest step 4 reads from one Project's stretches since then, by local day."""
+    """What Harvest step 2 reads from one Project's stretches since then, by local day."""
     start = instant(since)
     stretches = [stretch for stretch in find_stretches(start, read_projects(loadout)[0])[0] if stretch.project == project]
     read = [(message.at.astimezone().date(), index, message) for index, stretch in enumerate(stretches)
@@ -2174,6 +2244,9 @@ def main(argv: list[str]) -> int:
     if "--extract" in argv and loadout is not None:
         at = argv.index("--extract")
         return extract_report(loadout, argv[at + 1], argv[at + 2])
+    if "--harvest-plan" in argv and loadout is not None:
+        at = argv.index("--harvest-plan")
+        return harvest_plan_report(loadout, argv[at + 1] if len(argv) > at + 1 and not argv[at + 1].startswith("--") else None)
     if "--stretches" in argv and loadout is not None:
         return stretches_report(loadout, argv[argv.index("--stretches") + 1])
     if "--drift" in argv and loadout is not None:

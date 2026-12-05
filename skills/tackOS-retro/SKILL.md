@@ -18,9 +18,9 @@ Done when you hold the window's start and end.
 
 ### 2. Collect
 
-Find every top-level session in the window from every agent, using step 3 of `../tackOS-harvest/SKILL.md`. Include sessions that route to no Project. Exclude this session.
+Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --stretches <the window's start>`. Each line is one stretch of a top-level session from any agent: `<agent>:<session>  <loadout>  <project>  <first>  <last>  <launch dir>`, with `unmatched` for a stretch that routes to no Project. Keep the unmatched ones too. Exclude this session.
 
-Done when you hold every session's id, agent, launch dir and Loadout (Harvest's step 3 gives it).
+Done when you hold every session's id, agent, launch dir and Loadout.
 
 ### 3. Read for friction
 

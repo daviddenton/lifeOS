@@ -22,14 +22,14 @@ mkdir -p bin
 printf '#!/bin/sh\nUV_CACHE_DIR="$HOME/.cache/uv" UV_OFFLINE=1 exec %s "$@"\n' "$(command -v uv)" > bin/uv
 chmod +x bin/uv
 
-# The sandbox cannot write xcrun's cache, so /usr/bin/git and its helpers fail there. Put the real git's folder
-# first, so that git also finds the real git-upload-pack and git-receive-pack.
-real_git="$(xcrun -f git 2>/dev/null || command -v git)"
-printf '#!/bin/sh\nPATH="%s:$PATH" exec %s "$@"\n' "$(dirname "$real_git")" "$real_git" > bin/git
-chmod +x bin/git
-
 # Make the clones here, outside the sandbox.
 for repo in "$@"; do
   git -C "home/dev/$repo" init -q
   git -C "home/dev/$repo" remote add origin "https://github.com/$repo"
 done
+
+# The sandbox cannot write xcrun's cache, so /usr/bin/git fails there. Put a git first on PATH that calls the
+# Command Line Tools git directly. Other ways to reach the helpers measured worse in the evals.
+real_git="$(xcrun -f git 2>/dev/null || command -v git)"
+printf '#!/bin/sh\nexec %s "$@"\n' "$real_git" > bin/git
+chmod +x bin/git

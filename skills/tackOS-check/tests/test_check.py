@@ -291,7 +291,7 @@ def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Mach
     ])
 
 
-def test_stretches_cut_a_session_at_each_claim_and_route_each_part(machine: Machine) -> None:
+def test_stretches_cut_a_session_at_each_claim_route_each_part_and_say_why_a_claim_is_ignored(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
     launch = machine.home / "work" / "demo" / "api"
@@ -303,13 +303,59 @@ def test_stretches_cut_a_session_at_each_claim_and_route_each_part(machine: Mach
         record("user", "Now the other one, please.", "2026-10-02T09:00:00Z"),
         record("assistant", [{"type": "text", "text": "tackOS: working on other\nStarting."}], "2026-10-02T09:03:00Z"),
         record("assistant", [{"type": "text", "text": "Also:\ntackOS: working on nowhere"}], "2026-10-02T09:04:00Z"),
+        record("assistant", [{"type": "text", "text": "And:\ntackOS: working on side"}], "2026-10-02T09:05:00Z"),
     ]
+    machine.write(".tackOS/projects/side/project.md", "---\nproject: side\ndirs:\n  - ~/side\n---\n")
     machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
     assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
         "claude:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
-        "claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:04  ~/work/demo/api",
-        "ignored claude:s1  2026-10-02T09:04  nowhere",
-        "Stretches: 2, 1 ignored claim",
+        "claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:05  ~/work/demo/api",
+        "ignored claude:s1  2026-10-02T09:04  nowhere  no such Project",
+        "ignored claude:s1  2026-10-02T09:05  side  outside default",
+        "Stretches: 2, 2 ignored claims",
+    ])
+
+
+def test_harvest_plan_gives_each_projects_window_its_stretches_and_what_is_unmatched_or_ignored_since_the_last_harvest(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n  - folder: old\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    machine.write(".tackOS/projects/old/project.md", "---\nproject: old\ndirs:\n  - ~/attic\n---\n")
+    machine.write(".tackOS/projects/old/activity/2026/2026-08-30--ann--box.md", "---\ndate: 2026-08-30\n---\n")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-09-30--ann--box.md", "---\ndate: 2026-09-30\n---\n")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-10-01--ann--box.md", "---\ndate: 2026-10-01\nthrough: 2026-10-01T12:15\n---\n")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-10-02--bob--box.md", "---\ndate: 2026-10-02\nthrough: 2026-10-02T09:30\n---\n")
+    launch, scratch = machine.home / "work" / "demo" / "api", machine.home / "scratch"
+    launch.mkdir(parents=True)
+    scratch.mkdir()
+    record = lambda session, cwd, kind, content, at: {"type": kind, "cwd": str(cwd), "timestamp": at, "sessionId": session, "message": {"content": content}}
+    sessions = {
+        "s0": [record("s0", launch, "user", "Old work.", "2026-10-01T08:00:00Z"), record("s0", launch, "assistant", [{"type": "text", "text": "Done."}], "2026-10-01T08:10:00Z")],
+        "s1": [
+            record("s1", launch, "user", "Fix the demo.", "2026-10-01T12:00:00Z"),
+            record("s1", launch, "assistant", [{"type": "text", "text": "Fixed."}], "2026-10-01T12:30:00Z"),
+            record("s1", launch, "user", "Now the other one, please.", "2026-10-02T09:00:00Z"),
+            record("s1", launch, "assistant", [{"type": "text", "text": "tackOS: working on other\nStarting."}], "2026-10-02T09:03:00Z"),
+            record("s1", launch, "assistant", [{"type": "text", "text": "Also:\ntackOS: working on nowhere"}], "2026-10-02T09:04:00Z"),
+        ],
+        "s2": [record("s2", scratch, "user", "Try a thing.", "2026-10-01T15:00:00Z"), record("s2", scratch, "assistant", [{"type": "text", "text": "Tried."}], "2026-10-01T15:05:00Z")],
+        "s3": [record("s3", scratch, "user", "Reported last time.", "2026-10-01T09:00:00Z"),
+               record("s3", scratch, "assistant", [{"type": "text", "text": "tackOS: working on nowhere"}], "2026-10-01T09:01:00Z")],
+    }
+    for session, records in sessions.items():
+        machine.write(f".claude/projects/demo/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--harvest-plan", "2026-10-02T10:00", env={"TZ": "UTC"}) == (0, [
+        "now 2026-10-02T10:00",
+        "author ann",
+        "machine box",
+        "window demo 2026-10-01T12:15 2026-10-01..2026-10-02",
+        "window old 2026-08-31T00:00 2026-09-02..2026-10-02",
+        "lost old 2026-08-31..2026-09-01",
+        "window other 2026-09-02T00:00 2026-09-02..2026-10-02",
+        "stretch claude:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
+        "stretch claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:04  ~/work/demo/api",
+        "unmatched claude:s2  default  2026-10-01T15:00  2026-10-01T15:05  ~/scratch",
+        "ignored claude:s1  2026-10-02T09:04  nowhere  no such Project",
+        "Harvest plan: 3 windows, 2 stretches, 1 unmatched, 1 ignored claim",
     ])
 
 

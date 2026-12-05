@@ -10,29 +10,22 @@ Hard rule: a session's content reaches only the Activity Log of the one Project 
 
 ## Steps
 
-### 1. Load
+### 1. Plan
 
-Read the author from `~/.tackOS/author`, the machine's name as [Machine name](../tackOS-sync/SKILL.md#machine-name) gives it, and every `~/.tackOS/projects/*/project.md` (frontmatter: `project`, `repos`, `dirs`).
+Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --harvest-plan`. Days are calendar days in the machine's timezone. It prints:
 
-Done when you hold author, machine, and each Project's name, repos and dirs.
+- `now <time>`: Harvest reads up to this time. Every window ends there.
+- `author` and `machine`: the names the Day Entries carry.
+- `window <project> <start> <days>`: each Project with something to read, and its pending days. A window starts at the Project's **watermark**, where this author and machine's newest Day Entry stops: its `through` time, or the end of its day when it has none. With no entry yet, it starts at midnight 30 days ago.
+- `lost <project> <days>`: days older than Claude keeps its sessions. Note them for the report.
+- `stretch <agent>:<session>  <loadout>  <project>  <first>  <last>  <launch dir>`: each stretch that reaches into its Project's window. The command cuts each session into stretches at its claims and routes each stretch as [Routing](#routing) says.
+- `unmatched …` and `ignored …`: since the last Harvest on this machine, each stretch that matches no Project, and each claim that names no Project of its session's Loadout. Note both for the report.
 
-### 2. Find each window
+When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead: run `…check.py --stretches <the first named day's midnight>`, keep the named Projects' stretches on the named days, and skip any day that already has this author and machine's entry.
 
-Harvest reads up to **now**, the time this step runs: every window ends there. Days are calendar days in the machine's timezone (`date +%Z`). For each Project, the **watermark** comes from this author and machine's newest Day Entry (`activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`): its `through` time, or the end of its day when it has none. The Project's window runs from its watermark to now, and its pending days are the days the window touches, from the watermark's day through today. With no entry yet, the window starts at midnight 30 days ago. An agent that deletes its sessions (its Sessions section in [Agents](../tackOS-sync/SKILL.md#agents)) loses the days older than it keeps them: note each lost day for the report and skip it.
+Done when you hold now, the author, the machine, each window and each kept stretch. With no `stretch` line, skip to step 4.
 
-When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead, skipping any day that already has this author and machine's entry, and ignoring the 30-day cut-off while their transcripts are still on disk.
-
-Done when every Project has its window (possibly empty). If all are empty, skip to step 6.
-
-### 3. Collect and route
-
-Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --stretches <earliest window start>`. It reads every agent's top-level sessions, cuts each into stretches at its claims, and routes each stretch as [Routing](#routing) says. Each line is one stretch: `<agent>:<session>  <loadout>  <project>  <first>  <last>  <launch dir>`, with `unmatched` for a stretch that matches no Project. Each `ignored` line is a claim that named no Project of its session's Loadout.
-
-Keep each stretch whose times overlap its Project's window. Note for the report each `unmatched` stretch's launch dir and days, and each `ignored` line.
-
-Done when you hold each kept stretch's session, Loadout and Project, and the unmatched dirs and ignored claims.
-
-### 4. Read
+### 2. Read
 
 For each Project with a kept stretch, run `…check.py --extract <project> <its window start>`. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. The recap run, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
 
@@ -40,7 +33,7 @@ Keep a stretch-day that committed or edited anything, however small, or that rea
 
 Done when every stretch-day in every extract is kept or dropped.
 
-### 5. Write Day Entries
+### 3. Write Day Entries
 
 Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together, with `through` set to the window's end, and `loadouts` listing each stretch's Loadout in order of first use (kept from the entry being rewritten, with new ones added). When the watermark's day already has this author and machine's entry, rewrite that entry: fold the new stretch-days into what it already says, so that it reads as one day. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
 
@@ -57,7 +50,7 @@ Write as a **paraphrase**. Code, logs, stack traces and credentials stay out ent
 
 Done when every pending day with work has its file, each with the window's end as `through`, and no other file changed.
 
-### 6. Commit, push, report
+### 4. Commit, push, report
 
 For each Project with new entries that is a git repo: commit only the files it wrote, with message `harvest: <first-day>..<last-day> <author>@<machine>` (a single day needs no range), then `git pull --rebase`, then `git push`. Entries are one file per writer, so a rebase never conflicts. On push failure, leave the commit local, record the failure, and carry on; the next Harvest pushes it. A folder-backed Project just keeps its files.
 
@@ -67,7 +60,7 @@ Report, in this order, for the recap to use:
 2. Unmatched launch dirs, with their days. Suggest adding each to a Project's `repos` or `dirs`.
 3. Push failures, per Project.
 4. Lost days (older than their agent keeps sessions).
-5. Ignored claims, with their sessions and days, the Project each one named, and the session's Loadout when the Project is outside it.
+5. Ignored claims, with their sessions and days, the Project each one named, and why, as its `ignored` line says: no such Project, or a Project outside the session's Loadout.
 
 Before reporting, verify: every Day Entry written exists at its path and its frontmatter parses with the [Day Entry](#day-entry) fields, and each pushed Project is level with its remote in `git status`. Done when that holds (push failures recorded) and the report is shown.
 

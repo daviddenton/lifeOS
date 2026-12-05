@@ -849,6 +849,20 @@ def test_projects_of_lists_a_loadouts_projects_with_its_parents(machine: Machine
     assert machine.run("--projects-of", "default") == (0, ["demo"])
 
 
+def test_recap_days_is_seven_unless_the_nearest_loadout_in_the_chain_sets_it(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/manager/loadout.md", child(body="recap-days: 3\n"))
+    machine.write(".tackOS/loadouts/lead/loadout.md", child("manager"))
+    machine.write(".tackOS/loadouts/intern/loadout.md", child("lead", body="recap-days: 14\n"))
+    assert [machine.run("--recap-days", name) for name in ("default", "manager", "lead", "intern")] == [
+        (0, ["7"]), (0, ["3"]), (0, ["3"]), (0, ["14"])]
+
+
+def test_recap_days_must_be_a_positive_whole_number(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("agents:", "recap-days: 0\nagents:"))
+    assert "FAIL  Loadout: ~/.tackOS/loadouts/default/loadout.md: recap-days must be a whole number of days, 1 or more · fix: fix the file" in machine.run()[1]
+    assert machine.run("--recap-days", "default")[0] == 1
+
+
 def test_projects_of_a_loadout_that_does_not_resolve_fails(machine: Machine) -> None:
     code, lines = machine.run("--projects-of", "boss")
     assert (code, lines) == (1, ["FAIL  Loadout: ~/.tackOS/loadouts/boss/loadout.md is missing · fix: /tackOS-sync"])

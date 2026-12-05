@@ -103,6 +103,7 @@ projects:
   - url: https://github.com/daviddenton/tackOS-project-http4k
   - folder: garden       # folder-backed: ~/.tackOS/projects/garden
 agents: [claude, opencode]  # the agents sync wires; claude and opencode when a root names none
+recap-days: 7            # optional: the days of Day Entries the recap reads; 7 when no Loadout in the chain sets it
 ---
 ```
 
@@ -117,7 +118,7 @@ projects:
 ---
 ```
 
-A child only adds: its `layers` come after its parent's, its `projects` join its parent's, and its `agents` join its parent's. A layer or Project listed twice in one chain is an error, so `read-only` stays where a layer is first listed. Harvest reads every agent's sessions regardless of `agents`.
+A child only adds: its `layers` come after its parent's, its `projects` join its parent's, and its `agents` join its parent's. Its `recap-days`, when it sets one, replaces its parent's. A layer or Project listed twice in one chain is an error, so `read-only` stays where a layer is first listed. Harvest reads every agent's sessions regardless of `agents`.
 
 Machine-wide files, which no Loadout names:
 

@@ -317,6 +317,7 @@ class LoadoutFile:
     layers: tuple[Entry, ...]
     projects: tuple[Entry, ...]
     agents: tuple[str, ...]
+    recap_days: int | None = None
 
 
 @cache
@@ -335,6 +336,8 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
     is_root = parent is None
     layers, projects = data.get("layers", None if is_root else []), data.get("projects", [])
     agents = data.get("agents", list(DEFAULT_AGENTS) if is_root else [])
+    recap_days = data.get("recap-days")
+    sound_recap_days = recap_days is None or (isinstance(recap_days, int) and not isinstance(recap_days, bool) and recap_days >= 1)
     edit = "fix the file"
     bare = [entry for entries in (layers, projects) if isinstance(entries, list) for entry in entries if isinstance(entry, str)]
     layers = [long_form(entry) for entry in layers] if isinstance(layers, list) else layers
@@ -358,10 +361,12 @@ def read_loadout_file(name: str) -> tuple[LoadoutFile | None, list[Finding]]:
           for entry in entries if isinstance(entry, dict) for problem in ref_problems(kind, entry)),
         *([] if isinstance(agents, list) and (agents or not is_root) and set(agents) <= set(AGENT_NAMES)
           else [(f"agents may name only {', '.join(AGENT_NAMES[:-1])} and {AGENT_NAMES[-1]}", edit)]),
+        *([] if sound_recap_days else [("recap-days must be a whole number of days, 1 or more", edit)]),
     ]
     found = [fail(f"{shown}: {problem}", fix) for problem, fix in problems]
     return LoadoutFile(name, shown, parent if isinstance(parent, str) else None,
-                       tuple(parsed[LAYER]), tuple(parsed[PROJECT]), tuple(agents) if isinstance(agents, list) else ()), found
+                       tuple(parsed[LAYER]), tuple(parsed[PROJECT]), tuple(agents) if isinstance(agents, list) else (),
+                       recap_days if sound_recap_days else None), found
 
 
 def read_chain(name: str) -> tuple[list[LoadoutFile], list[Finding]]:
@@ -2101,6 +2106,17 @@ def projects_of(name: str) -> int:
     return 0 if resolved else 1
 
 
+RECAP_DAYS = 7
+
+
+def recap_days(name: str) -> int:
+    """How many days of Day Entries the recap reads: the nearest Loadout in the chain that sets it wins."""
+    chain, resolved = reported_chain(name)
+    if resolved:
+        print(next((file.recap_days for file in reversed(chain) if file.recap_days is not None), RECAP_DAYS))
+    return 0 if resolved else 1
+
+
 def switch(name: str) -> int:
     """Makes a Loadout active and logs the switch; sync then rewires the agents."""
     if not reported_chain(name)[1]:
@@ -2147,6 +2163,8 @@ def main(argv: list[str]) -> int:
         return refs()
     if "--helpers" in argv:
         return helpers()
+    if "--recap-days" in argv:
+        return recap_days(argv[argv.index("--recap-days") + 1])
     if "--projects-of" in argv:
         return projects_of(argv[argv.index("--projects-of") + 1])
     if "--switch" in argv:

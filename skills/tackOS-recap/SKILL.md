@@ -24,7 +24,7 @@ Done when Harvest has reported.
 
 ### 3. Gather
 
-The recap covers the **Active Loadout**: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <now>` for its name, then `--projects-of <name>` for its Projects, its parents' included. Read the Day Entries dated within the last 14 days from each of those Projects' `activity/`, from all authors and machines. A Project with none drops out of the recap.
+The recap covers the **Active Loadout**: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --loadout-at <now>` for its name, then `--projects-of <name>` for its Projects, its parents' included. Run `…check.py --recap-days <name>` for the number of days, then read the Day Entries dated within that many days from each of those Projects' `activity/`, from all authors and machines. A Project with none drops out of the recap.
 
 Done when you hold every such entry, grouped by Project.
 

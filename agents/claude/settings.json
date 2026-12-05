@@ -1,4 +1,9 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --claim:*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

@@ -2,3 +2,7 @@
 .agents/
 __pycache__/
 .pytest_cache/
+.playwright-mcp/
+.ruff-cache/
+.idea/
+.DS_Store

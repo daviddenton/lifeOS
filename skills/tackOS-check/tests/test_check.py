@@ -424,6 +424,31 @@ def test_extract_prints_what_harvest_reads_from_a_projects_stretches(machine: Ma
     ])
 
 
+def test_extract_leaves_out_what_the_harness_sends_in_the_owners_place(machine: Machine) -> None:
+    launch = machine.home / "work" / "demo"
+    launch.mkdir(parents=True)
+    human = {"kind": "human"}
+    record = lambda text, minute, **marks: {"type": "user", "cwd": str(launch), "sessionId": "s1",
+                                            "timestamp": f"2026-10-01T12:{minute:02d}:00Z", "message": {"content": text}, **marks}
+    records = [
+        record("Fix the demo.", 0, origin=human),
+        record("<local-command-caveat>The command below was run directly.</local-command-caveat>", 1, isMeta=True),
+        record("<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>", 1),
+        record("<local-command-stdout>Set model to Opus</local-command-stdout>", 2),
+        record("<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>", 3,
+               origin={"kind": "task-notification", "producer": "session-task"}),
+        record("[Request interrupted by user]", 4),
+        record("<command-message>cp</command-message>\n<command-name>/cp</command-name>\n<command-args>the fix</command-args>", 5, origin=human),
+        record("Carry on.", 6),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:-1] == [
+        "12:00 owner: Fix the demo.",
+        "12:05 owner: /cp the fix",
+        "12:06 owner: Carry on.",
+    ]
+
+
 def test_a_reply_that_claims_two_projects_splits_at_its_second_claim(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")

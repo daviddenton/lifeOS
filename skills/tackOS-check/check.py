@@ -746,11 +746,22 @@ def session_records(path: Path) -> list[dict[str, Any]]:
     return [r for r in jsonl_records(path) if r.get("type") in ("user", "assistant") and r.get("timestamp")]
 
 
+HARNESS_TEXT = ("<local-command-", "<command-name>", "<task-notification>", "[Request interrupted by user")
+
+
+def sent_by_harness(record: dict[str, Any]) -> bool:
+    """Text the harness puts in the owner's place. A record with no origin, such as a headless prompt, is told by its opening."""
+    origin = record.get("origin")
+    if record.get("isMeta") or isinstance(origin, dict) and origin.get("kind") != "human":
+        return True
+    return origin is None and assistant_text(record).lstrip().startswith(HARNESS_TEXT)
+
+
 def prompted(record: dict[str, Any]) -> bool:
-    """A message the owner typed, as opposed to a tool result the harness sent back."""
+    """A message the owner typed, as opposed to a tool result or other text the harness sent."""
     content = (record.get("message") or {}).get("content", "")
     return record["type"] == "user" and (isinstance(content, str) or any(
-        isinstance(part, dict) and part.get("type") == "text" for part in content))
+        isinstance(part, dict) and part.get("type") == "text" for part in content)) and not sent_by_harness(record)
 
 
 @dataclass(frozen=True)

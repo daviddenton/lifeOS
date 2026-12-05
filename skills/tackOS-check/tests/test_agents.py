@@ -51,6 +51,10 @@ class Driver(ABC):
         """A session launched in a dir, with each turn's text from the owner or the agent at its minute after start; a parent makes it a sub-agent's."""
 
     @abstractmethod
+    def ran(self, skill: str, args: str) -> str:
+        """The text of the owner's message when they run a skill by name, as the agent records it."""
+
+    @abstractmethod
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         """A session launched in a dir: the owner asks for a fix, then the agent edits src/Main.kt, commits "feat: fix it" and fails to push, a minute apart."""
 
@@ -104,6 +108,9 @@ class Claude(Driver):
             return {"type": "user" if owner else "assistant", "cwd": str(launch), "sessionId": session, "isSidechain": parent is not None,
                     "timestamp": utc(start, minute), "message": {"content": content}}
         machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(record(*turn)) for turn in turns))
+
+    def ran(self, skill: str, args: str) -> str:
+        return f"<command-message>{skill}</command-message>\n<command-name>/{skill}</command-name>\n<command-args>{args}</command-args>"
 
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         record = lambda kind, content, minute: {"type": kind, "cwd": str(launch), "gitBranch": "main", "sessionId": session,
@@ -160,6 +167,9 @@ class Opencode(Driver):
             db.execute("insert into session_v2 values (?, ?, ?, ?, ?)", (session, str(launch), parent, millis(turns[0][0]), millis(turns[-1][0])))
             db.executemany("insert into session_message values (?, ?, ?, ?)", [
                 (session, "user" if owner else "assistant", seq, json.dumps(data(minute, owner, text))) for seq, (minute, owner, text) in enumerate(turns)])
+
+    def ran(self, skill: str, args: str) -> str:
+        return f"Load the {skill} skill with your skill tool and follow it. {args}"
 
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         tool = lambda name, given, exit: {"type": "tool", "name": name, "state": {"status": "completed", "input": given, "metadata": {"exit": exit},
@@ -232,6 +242,9 @@ class Codex(Driver):
         lines = [meta, context, *(said(*turn) for turn in turns)]
         (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
 
+    def ran(self, skill: str, args: str) -> str:
+        return f"${skill} {args}"
+
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -291,6 +304,9 @@ class Antigravity(Driver):
         with sqlite3.connect(store / "conversation_summaries.db") as db:
             db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
             db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), parent, utc(start, turns[-1][0])))
+
+    def ran(self, skill: str, args: str) -> str:
+        return f"/{skill} {args}"
 
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         call = lambda name, **given: {"name": name, "args": {key: json.dumps(value) for key, value in given.items()}}
@@ -612,6 +628,25 @@ def test_stretches_leave_out_a_sub_agents_session(machine: Machine, agent: Drive
     agent.leave_conversation(machine, "child", leave_demo_and_other(machine), START, CLAIMED, parent="s1")
 
     assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, ["Stretches: 0"])
+
+
+def test_extract_leaves_out_a_recap_run_up_to_the_owners_next_message(machine: Machine, agent: Driver) -> None:
+    turns = [(0, True, "Fix the demo."), (1, True, agent.ran("tackOS-recap", "")), (2, False, "# Recap of every Project"), (3, True, "Pick 1.")]
+    agent.leave_conversation(machine, "s1", leave_demo_and_other(machine), START, turns)
+
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:-1] == [
+        "12:00 owner: Fix the demo.",
+        "12:03 owner: Pick 1.",
+    ]
+
+
+def test_extract_shows_a_skill_the_owner_ran_by_its_name(machine: Machine, agent: Driver) -> None:
+    agent.leave_conversation(machine, "s1", leave_demo_and_other(machine), START, [(0, True, agent.ran("cp", "the fix")), (1, False, "Pushed.")])
+
+    assert machine.run("--extract", "demo", "2026-09-30T00:00:00Z", env={"TZ": "UTC"})[1][2:-1] == [
+        "12:00 owner: /cp the fix",
+        "12:01 agent: Pushed.",
+    ]
 
 
 def test_extract_reads_each_agents_edits_commits_and_pushes(machine: Machine, agent: Driver) -> None:

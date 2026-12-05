@@ -719,17 +719,6 @@ def freshness_findings(loadout: Loadout) -> list[Finding]:
 CLAIM = re.compile(r"^tackOS: working on (\S+)\s*$", re.MULTILINE)
 
 
-def assistant_text(record: dict[str, Any]) -> str:
-    content = (record.get("message") or {}).get("content", "")
-    if isinstance(content, str):
-        return content
-    return "\n".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
-
-
-def local_day(timestamp: str) -> date:
-    return instant(timestamp).astimezone().date()
-
-
 def jsonl_records(path: Path) -> list[dict[str, Any]]:
     """Each line of a transcript that parses to an object; a torn last line is skipped."""
     def parse(line: str) -> Any:
@@ -739,29 +728,6 @@ def jsonl_records(path: Path) -> list[dict[str, Any]]:
             return None
     with path.open(encoding="utf-8", errors="replace") as lines:
         return [record for record in map(parse, lines) if isinstance(record, dict)]
-
-
-def session_records(path: Path) -> list[dict[str, Any]]:
-    """A Claude transcript's messages."""
-    return [r for r in jsonl_records(path) if r.get("type") in ("user", "assistant") and r.get("timestamp")]
-
-
-HARNESS_TEXT = ("<local-command-", "<command-name>", "<task-notification>", "[Request interrupted by user")
-
-
-def sent_by_harness(record: dict[str, Any]) -> bool:
-    """Text the harness puts in the owner's place. A record with no origin, such as a headless prompt, is told by its opening."""
-    origin = record.get("origin")
-    if record.get("isMeta") or isinstance(origin, dict) and origin.get("kind") != "human":
-        return True
-    return origin is None and assistant_text(record).lstrip().startswith(HARNESS_TEXT)
-
-
-def prompted(record: dict[str, Any]) -> bool:
-    """A message the owner typed, as opposed to a tool result or other text the harness sent."""
-    content = (record.get("message") or {}).get("content", "")
-    return record["type"] == "user" and (isinstance(content, str) or any(
-        isinstance(part, dict) and part.get("type") == "text" for part in content)) and not sent_by_harness(record)
 
 
 @dataclass(frozen=True)
@@ -774,12 +740,21 @@ class GitCall:
 
 @dataclass(frozen=True)
 class Message:
-    """One message of a session, in the same form for every agent: the owner's, or the agent's text, the files it edited and its git commits and pushes."""
+    """One message of a session, in the same form for every agent: the owner's, or the agent's text, the files it edited and its git commits and pushes.
+
+    command names the skill the message runs: the owner's, with its arguments as text, or one the harness loads for the agent, with no text."""
     at: datetime
     owner: bool
     text: str
     edits: tuple[str, ...] = ()
     git: tuple[GitCall, ...] = ()
+    command: str = ""
+
+
+def owner_message(at: datetime, text: str, runs: re.Pattern[str]) -> Message:
+    """The owner's message; when it runs a skill as the agent's pattern shows, its name and its arguments."""
+    run = runs.search(text)
+    return Message(at, True, (run.group(2) or "").strip(), command=run.group(1)) if run else Message(at, True, text)
 
 
 @dataclass(frozen=True)
@@ -896,14 +871,53 @@ def claude_results(records: list[dict[str, Any]]) -> dict[str, ToolResult]:
             for part in record["message"]["content"] if isinstance(part, dict) and part.get("type") == "tool_result"}
 
 
+def claude_text(record: dict[str, Any]) -> str:
+    content = (record.get("message") or {}).get("content", "")
+    if isinstance(content, str):
+        return content
+    return "\n".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
+
+
+def session_records(path: Path) -> list[dict[str, Any]]:
+    """A Claude transcript's messages."""
+    return [r for r in jsonl_records(path) if r.get("type") in ("user", "assistant") and r.get("timestamp")]
+
+
+HARNESS_TEXT = ("<local-command-", "<command-name>", "<task-notification>", "[Request interrupted by user")
+
+
+def sent_by_harness(record: dict[str, Any]) -> bool:
+    """Text the harness puts in the owner's place. A record with no origin, such as a headless prompt, is told by its opening."""
+    origin = record.get("origin")
+    if record.get("isMeta") or isinstance(origin, dict) and origin.get("kind") != "human":
+        return True
+    return origin is None and claude_text(record).lstrip().startswith(HARNESS_TEXT)
+
+
+def prompted(record: dict[str, Any]) -> bool:
+    """A message the owner typed, as opposed to a tool result or other text the harness sent."""
+    content = (record.get("message") or {}).get("content", "")
+    return record["type"] == "user" and (isinstance(content, str) or any(
+        isinstance(part, dict) and part.get("type") == "text" for part in content)) and not sent_by_harness(record)
+
+
+SKILL_TEXT = "Base directory for this skill:"
+CLAUDE_RUN = re.compile(r"<command-name>/(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.DOTALL)
+
+
 def claude_message(record: dict[str, Any], results: dict[str, ToolResult]) -> Message:
+    at, text = instant(record["timestamp"]), claude_text(record)
+    if record["type"] == "user" and text.startswith(SKILL_TEXT):
+        return Message(at, False, "", command=Path(text[len(SKILL_TEXT):].split("\n", 1)[0].strip()).name)
     owner = prompted(record)
+    if owner:
+        return owner_message(at, text, CLAUDE_RUN)
     content = (record.get("message") or {}).get("content")
     uses = [part for part in content if isinstance(part, dict) and part.get("type") == "tool_use"] if record["type"] == "assistant" and isinstance(content, list) else []
     edits = tuple(str(use["input"][CLAUDE_EDITS[use["name"]]]) for use in uses if use.get("name") in CLAUDE_EDITS and CLAUDE_EDITS[use["name"]] in (use.get("input") or {}))
     git = tuple(call for use in uses if use.get("name") == "Bash"
                 for call in git_calls(str((use.get("input") or {}).get("command", "")), *results.get(use.get("id", ""), (False, ""))))
-    return Message(instant(record["timestamp"]), owner, assistant_text(record) if owner or record["type"] == "assistant" else "", edits, git)
+    return Message(at, False, text if record["type"] == "assistant" else "", edits, git)
 
 
 def claude_session(path: Path) -> Session:
@@ -1175,12 +1189,16 @@ def opencode_server(entry: dict[str, Any]) -> dict[str, Any]:
     return {"type": "remote", **{key: entry[key] for key in ("url", "headers") if key in entry}}
 
 
+OPENCODE_COMMAND = "Load the {} skill with your skill tool and follow it."
+OPENCODE_RUN = re.compile(r"\A" + re.escape(OPENCODE_COMMAND).replace(r"\{\}", r"(\S+)") + r"\s*(.*)\Z", re.DOTALL)
+
+
 def opencode_configs(wiring: Wiring) -> list[ConfigTarget]:
     """opencode reads rules, commands and servers from its one config file, so sync generates them there."""
     commands = {
         skill.name: {
             "description": skill.meta.get("description", ""),
-            "template": f"Load the {skill.name} skill with your skill tool and follow it. $ARGUMENTS",
+            "template": f"{OPENCODE_COMMAND.format(skill.name)} $ARGUMENTS",
         }
         for skill in wiring.skills if skill.user_invoked
     }
@@ -1262,7 +1280,7 @@ def opencode_message(kind: str, data: str) -> Message | None:
         return None
     at = datetime.fromtimestamp(created / 1000, UTC).astimezone()
     if kind == "user":
-        return Message(at, True, str(value.get("text", "")))
+        return owner_message(at, str(value.get("text", "")), OPENCODE_RUN)
     parts = [part for part in (value.get("content") if kind == "assistant" else None) or [] if isinstance(part, dict)]
     tools = [(str(part.get("name", "")), part.get("state") or {}) for part in parts if part.get("type") == "tool"]
     text = "\n".join(part.get("text", "") for part in parts if part.get("type") == "text")
@@ -1310,6 +1328,9 @@ def codex_command(payload: dict[str, Any]) -> str:
     return " ".join(map(str, given)) if isinstance(given, list) else str(given or "")
 
 
+CODEX_RUN = re.compile(r"\A\$(\S+)\s*(.*)\Z", re.DOTALL)
+
+
 def codex_message(record: dict[str, Any], outputs: dict[str, str]) -> Message | None:
     """A message, edit or command line, leaving out the context Codex adds itself; event lines repeat the messages, so they are not read."""
     payload = record.get("payload") or {}
@@ -1325,10 +1346,9 @@ def codex_message(record: dict[str, Any], outputs: dict[str, str]) -> Message | 
     if kind != "message" or payload.get("role") not in ("user", "assistant"):
         return None
     text = "\n".join(str(item.get("text", "")) for item in payload.get("content") or [] if isinstance(item, dict))
-    owner = payload["role"] == "user"
-    if owner and text.startswith(("<environment_context>", "# AGENTS.md instructions")):
-        return None
-    return Message(at, owner, text)
+    if payload["role"] == "assistant":
+        return Message(at, False, text)
+    return None if text.startswith(("<environment_context>", "# AGENTS.md instructions")) else owner_message(at, text, CODEX_RUN)
 
 
 def codex_session(path: Path) -> Session | None:
@@ -1412,6 +1432,7 @@ def antigravity_index(store: Path) -> dict[str, tuple[str | None, str | None]]:
     return {str(id): (first_folder(uris), parent or None) for id, uris, parent in rows}
 
 
+ANTIGRAVITY_RUN = re.compile(r"\A/(\S+)\s*(.*)\Z", re.DOTALL)
 ANTIGRAVITY_READS = re.compile(r"read|view|list|search|grep|find", re.IGNORECASE)
 
 
@@ -1437,7 +1458,7 @@ def antigravity_messages(steps: list[dict[str, Any]]) -> tuple[Message, ...]:
         at = instant(step["created_at"])
         if kind == "USER_INPUT":
             request = re.search(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", content, re.DOTALL)
-            return Message(at, True, request.group(1) if request else content)
+            return owner_message(at, request.group(1) if request else content, ANTIGRAVITY_RUN)
         own = [(call, antigravity_args(call)) for call in step.get("tool_calls") or [] if isinstance(call, dict)]
         edits = tuple(str(value) for call, given in own if not ANTIGRAVITY_READS.search(str(call.get("name", "")))
                       for key, value in given.items() if key.endswith(("File", "Path")) and isinstance(value, str))
@@ -2181,26 +2202,23 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
     return 0
 
 
-LOG_RUN = re.compile(r"<command-name>/tackOS-(?:recap|morning|harvest)</command-name>|^/tackOS-(?:recap|morning|harvest)\b|^Base directory for this skill: \S*tackOS-(?:recap|harvest)\s*$", re.MULTILINE)
-SKILL_TEXT = "Base directory for this skill:"
-COMMAND_NAME = re.compile(r"<command-name>(\S+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.DOTALL)
+LOG_SKILLS = frozenset({"tackOS-recap", "tackOS-morning", "tackOS-harvest"})
 
 
 def harvested(messages: tuple[Message, ...]) -> list[Message]:
-    """The messages Harvest reads: none from a recap or Harvest run up to the owner's next message, and no skill text the harness sends as the owner."""
+    """The messages Harvest reads: none from a recap or Harvest run up to the owner's next message, and no skill the harness loads for the agent."""
     def step(state: tuple[list[Message], bool], message: Message) -> tuple[list[Message], bool]:
         kept, skipping = state
-        if message.owner and LOG_RUN.search(message.text):
+        if message.command in LOG_SKILLS or skipping and not message.owner:
             return kept, True
-        if message.owner and message.text.startswith(SKILL_TEXT):
+        if message.command and not message.owner:
             return kept, skipping
-        return (kept, True) if skipping and not message.owner else ([*kept, message], False)
+        return [*kept, message], False
     return reduce(step, messages, ([], False))[0]
 
 
-def said(text: str) -> str:
-    command = COMMAND_NAME.search(text)
-    plain = f"{command.group(1)} {command.group(2) or ''}" if command else text
+def said(message: Message) -> str:
+    plain = f"/{message.command} {message.text}" if message.command else message.text
     one_line = " ".join(plain.split())
     return one_line if len(one_line) <= 2000 else one_line[:2000] + "…"
 
@@ -2208,7 +2226,7 @@ def said(text: str) -> str:
 def extract_lines(message: Message) -> list[str]:
     at = message.at.astimezone().strftime("%H:%M")
     return [
-        *([f"{at} {'owner' if message.owner else 'agent'}: {said(message.text)}"] if message.text.strip() else []),
+        *([f"{at} {'owner' if message.owner else 'agent'}: {said(message)}"] if message.command or message.text.strip() else []),
         *(f"{at} edit: {tilde(path)}" for path in message.edits),
         *(f"{at} {call.kind} {'ok' if call.ok else 'failed'}{f' on {call.branch}' if call.branch else ''}{f': {call.subject}' if call.subject else ''}"
           for call in message.git),

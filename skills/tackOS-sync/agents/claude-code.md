@@ -31,6 +31,7 @@ The `mcpServers` key of `~/.claude.json`. A local server is `{"type": "stdio", "
 
 - Store: `~/.claude/projects/*/*.jsonl`, depth 2 only, files modified since the earliest window start. The file's folder name is unreliable; use records.
 - Records with `type` `user` or `assistant` carry `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId` and `message`.
+- Skill runs: the owner's message holds `<command-name>/<name></command-name>`, then the arguments in `<command-args>`. The skill's text follows in a record that starts with `Base directory for this skill: <path>`. That record is the harness's, not the owner's. The same record shows a skill that the agent loads.
 - Launch dir: the first record's `cwd`.
 - Not top-level: sidechains (`isSidechain: true`) and the transcripts in `subagents/` folders. Compaction records (`isCompactSummary: true`) are not read.
 - Kept for 30 days: Claude deletes older transcripts.

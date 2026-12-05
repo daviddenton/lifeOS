@@ -36,6 +36,7 @@ The output and the fragment are TOML. Sync reads and writes them as data, so a c
 - Edits: a `response_item` whose `payload.type` is `custom_tool_call` and whose `name` is `apply_patch`. Its `input` names each file on an `*** Add File:`, `*** Update File:` or `*** Delete File:` line.
 - Commands: a `response_item` whose `payload.type` is `function_call` (its `arguments` hold the command) or `local_shell_call`. Its result is the `function_call_output` with the same `call_id`, whose `output` shows the exit code.
 - Not read: `reasoning` items, and `compacted` lines, which are compaction records.
+- Skill runs: the owner's message starts with `$<name>`, then the arguments.
 - Launch dir: the `cwd` in `session_meta`.
 - Not top-level: a session whose `session_meta` has `parent_thread_id`, which a sub-agent runs.
 - Kept: tackOS relies on no expiry. A `rollout-*.jsonl.zst` file is one that Codex compressed: skip it, and say so in the report.

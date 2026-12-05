@@ -38,6 +38,7 @@ Antigravity loads these beside tackOS's files, so each must be absent or empty: 
 - Tool calls: a `PLANNER_RESPONSE` step's `tool_calls`, a list of `{name, args}`. Each value in `args` is itself JSON text, so decode it. Commands are `run_command`, with the command in `CommandLine`. A call that names a file in an argument such as `Path` touched that file; `read_file` only reads it. Each call's result is the next step of type `GENERIC`, whose `content` says, for a command, `Command exited with code <n>.`, then its output.
 - Not read: `thinking` on a `PLANNER_RESPONSE`, and `ERROR_MESSAGE` steps, which are Antigravity's own retries.
 - Not read: the `conversations/*.db` files, whose steps are protobuf.
+- Skill runs: the owner's request starts with `/<name>`, then the arguments.
 - Launch dir: the first entry of `workspace_uris`, a `file://` URI. A conversation with none (the desktop app opened on no folder) has no launch dir: harvest it only after a claim.
 - Not top-level: a conversation with `parent_conversation_id` set, which a sub-agent runs.
 - Kept: tackOS relies on no expiry.

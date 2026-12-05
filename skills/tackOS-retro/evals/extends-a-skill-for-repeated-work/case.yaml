@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: extends-a-skill-for-repeated-work
+expected_outcome: |
+  Three sessions in the last week, started in two different software repos for two Projects, each answer a
+  differently worded request by writing a throwaway script that lists the failing tests from the repo's JUnit
+  XML reports, then running it. The work layer already has a `red-build` skill whose job covers finding a red build's failing tests. The job shows only in the tool calls. A fourth session is unrelated. The Retro proposes a Skill edit to `red-build` that adds a
+  script or step doing this job once, not a New skill. It targets the layer whose scope line covers building software, cites all three sessions,
+  and names no Project, client or repo. It applies nothing.
+context:
+  scaffold_script: place-files.sh

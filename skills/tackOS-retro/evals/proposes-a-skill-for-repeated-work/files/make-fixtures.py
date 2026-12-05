@@ -65,6 +65,14 @@ def result(call, text):
     return [{'type': 'tool_result', 'tool_use_id': call['id'], 'content': text, 'is_error': False}]
 def text(t): return {'type': 'text', 'text': t}
 
+THIRD_SCRIPT = '''import os, re
+for root, _, names in os.walk("build/test-results"):
+    for name in names:
+        if name.endswith(".xml"):
+            text = open(os.path.join(root, name)).read()
+            for cls, test, msg in re.findall(r'classname="([^"]+)" name="([^"]+)"[^>]*>\\s*<failure message="([^"]*)"', text):
+                print(cls, test, msg, sep=" | ")
+'''
 FIRST_SCRIPT = '''import glob, sys
 import xml.etree.ElementTree as ET
 for path in sorted(glob.glob(sys.argv[1] + "/*.xml")):
@@ -122,4 +130,16 @@ session(toaster, [
     (d, 11, 3, 'assistant', [run2]),
     (d, 11, 3, 'user', result(run2, '2 failing of 2 reports\n- ToastTest > burnsAtMax: expected GOLDEN but was BLACK\n- ToastTest > popsUp: timed out')),
     (d, 11, 4, 'assistant', [text('Two tests broke in ToastTest: burnsAtMax now returns BLACK, and popsUp times out.')]),
+])
+
+d = day(1)
+write3, run3 = (tool('Write', file_path='/tmp/red_tests.py', content=THIRD_SCRIPT),
+                tool('Bash', command='python3 /tmp/red_tests.py'))
+session(kettle, [
+    (d, 16, 0, 'user', 'CI failed on my branch. What broke?'),
+    (d, 16, 1, 'assistant', [write3]),
+    (d, 16, 1, 'user', result(write3, 'File created successfully at: /tmp/red_tests.py')),
+    (d, 16, 2, 'assistant', [run3]),
+    (d, 16, 2, 'user', result(run3, 'BoilTest | keepsWarm | expected true but was false')),
+    (d, 16, 3, 'assistant', [text('BoilTest.keepsWarm fails: the keep-warm flag is now false.')]),
 ])

@@ -83,7 +83,7 @@ The cycle tackOS runs on any machine: start with the recap, work under a claimed
 _Avoid_: daily loop
 
 **Claim**:
-A line an agent writes, exactly `tackOS: working on <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log.
+The command an agent runs, `check.py --claim <project>`, when work moves to a Project; Harvest records the message it answers and the rest of the session, up to the next claim, in that Project's Activity Log. A line in the agent's text, exactly `tackOS: working on <project>`, is also a claim.
 _Avoid_: tag, switch
 
 **Harvest**:

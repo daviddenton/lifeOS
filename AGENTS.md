@@ -10,4 +10,4 @@ Answer a factual question the same way: "are these the same?", "does it pass?" a
 
 ## Claim the Project you work on
 
-When work moves to a Project other than the one this session is recording for, make the first line of your reply exactly `tackOS: working on <project>`, with the Project's name as in `~/.tackOS/projects/`. Harvest records the message you answer and everything after it in that Project's Activity Log, whatever dir the session started in. Claim again each time the work moves.
+When work moves to a Project other than the one this session is recording for, claim it: run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --claim <project>`, with the Project's name as in `~/.tackOS/projects/`. When the owner's message moves the work, make the claim the first action of your reply. Harvest then records the message you answer and everything after it in that Project's Activity Log, whatever dir the session started in. When the command refuses the name, claim one of the Projects it names. Claim again each time the work moves. An agent with no shell tool claims with a line in its reply, exactly `tackOS: working on <project>`.

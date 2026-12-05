@@ -58,12 +58,20 @@ class Driver(ABC):
     def leave_work(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
         """A session launched in a dir: the owner asks for a fix, then the agent edits src/Main.kt, commits "feat: fix it" and fails to push, a minute apart."""
 
+    @abstractmethod
+    def leave_claim(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        """A session launched in a dir: at minute 0 the owner asks to fix the demo, at 30 the agent says it is fixed,
+        at 60 the owner asks for the other one, at 62 the agent runs CLAIM_RUN and at 63 it says it is starting."""
+
     def write_fragment(self, machine: Machine, layer: str, fragment: str, value: dict[str, Any]) -> None:
         machine.write_json(f".tackOS/layers/{layer}/{fragment}", value)
 
     def skill_links(self, machine: Machine) -> dict[str, Path]:
         folder = machine.home / self.skills
         return {entry.name: Path(os.path.realpath(entry)) for entry in folder.iterdir() if entry.is_symlink()} if folder.is_dir() else {}
+
+
+CLAIM_RUN = "uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --claim other"
 
 
 def utc(start: datetime, minute: int) -> str:
@@ -125,6 +133,18 @@ class Claude(Driver):
         ]
         machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
 
+    def leave_claim(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        record = lambda kind, content, minute: {"type": kind, "cwd": str(launch), "sessionId": session, "timestamp": utc(start, minute), "message": {"content": content}}
+        records = [
+            record("user", "Fix the demo.", 0),
+            record("assistant", [{"type": "text", "text": "Fixed."}], 30),
+            record("user", "Now the other one, please.", 60),
+            record("assistant", [{"type": "tool_use", "id": "k", "name": "Bash", "input": {"command": CLAIM_RUN}}], 62),
+            record("user", [{"type": "tool_result", "tool_use_id": "k", "content": "Claimed: other", "is_error": False}], 62),
+            record("assistant", [{"type": "text", "text": "Starting."}], 63),
+        ]
+        machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(r) for r in records))
+
 
 
 class Opencode(Driver):
@@ -179,6 +199,18 @@ class Opencode(Driver):
             (1, "assistant", {"content": [tool("edit", {"filePath": str(launch / "src" / "Main.kt")}, None)]}),
             (2, "assistant", {"content": [tool("shell", {"command": 'git commit -q -m "feat: fix it"'}, 0)]}),
             (3, "assistant", {"content": [tool("shell", {"command": "git push"}, 1)]}),
+        ])
+
+    def leave_claim(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        said = lambda text: {"content": [{"type": "text", "text": text}]}
+        claim = {"type": "tool", "name": "shell", "state": {"status": "completed", "input": {"command": CLAIM_RUN}, "metadata": {"exit": 0},
+                                                            "content": [{"type": "text", "text": "Claimed: other"}]}}
+        self.leave_messages(machine, session, launch, start, [
+            (0, "user", {"text": "Fix the demo."}),
+            (30, "assistant", said("Fixed.")),
+            (60, "user", {"text": "Now the other one, please."}),
+            (62, "assistant", {"content": [claim]}),
+            (63, "assistant", said("Starting.")),
         ])
 
     def leave_messages(self, machine: Machine, session: str, launch: Path, start: datetime, messages: list[tuple[int, str, dict[str, Any]]]) -> None:
@@ -263,6 +295,23 @@ class Codex(Driver):
         ]
         (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
 
+    def leave_claim(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        item = lambda minute, payload: {"timestamp": utc(start, minute), "type": "response_item", "payload": payload}
+        said = lambda minute, role, text: item(minute, {"type": "message", "role": role, "content": [
+            {"type": "input_text" if role == "user" else "output_text", "text": text}]})
+        lines = [
+            {"timestamp": utc(start, 0), "type": "session_meta", "payload": {"id": session, "cwd": str(launch)}},
+            said(0, "user", "Fix the demo."),
+            said(30, "assistant", "Fixed."),
+            said(60, "user", "Now the other one, please."),
+            item(62, {"type": "function_call", "name": "shell", "call_id": "k", "arguments": json.dumps({"command": ["bash", "-lc", CLAIM_RUN]})}),
+            item(62, {"type": "function_call_output", "call_id": "k", "output": json.dumps({"output": "Claimed: other", "metadata": {"exit_code": 0}})}),
+            said(63, "assistant", "Starting."),
+        ]
+        (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+
 
 
 class Antigravity(Driver):
@@ -324,6 +373,23 @@ class Antigravity(Driver):
         with sqlite3.connect(machine.home / ".gemini" / "antigravity-cli" / "conversation_summaries.db") as db:
             db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
             db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), None, utc(start, 3)))
+
+    def leave_claim(self, machine: Machine, session: str, launch: Path, start: datetime) -> None:
+        asked = lambda minute, text: {"type": "USER_INPUT", "created_at": utc(start, minute), "content": f"<USER_REQUEST>\n{text}\n</USER_REQUEST>"}
+        said = lambda minute, text, calls: {"type": "PLANNER_RESPONSE", "created_at": utc(start, minute), "content": text, "tool_calls": calls}
+        steps = [
+            asked(0, "Fix the demo."),
+            said(30, "Fixed.", []),
+            asked(60, "Now the other one, please."),
+            said(62, "", [{"name": "run_command", "args": {"CommandLine": json.dumps(CLAIM_RUN)}}]),
+            {"type": "GENERIC", "created_at": utc(start, 62), "content": "Command exited with code 0.\nClaimed: other"},
+            said(63, "Starting.", []),
+        ]
+        machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl",
+                      "".join(json.dumps(dict(step, step_index=index)) + "\n" for index, step in enumerate(steps)))
+        with sqlite3.connect(machine.home / ".gemini" / "antigravity-cli" / "conversation_summaries.db") as db:
+            db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
+            db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), None, utc(start, 63)))
 
 
 
@@ -616,6 +682,16 @@ START = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 
 def test_stretches_cut_each_agents_session_at_a_claim(machine: Machine, agent: Driver) -> None:
     agent.leave_conversation(machine, "s1", leave_demo_and_other(machine), START, CLAIMED)
+
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        f"{agent.name}:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
+        f"{agent.name}:s1  default  other  2026-10-01T13:00  2026-10-01T13:03  ~/work/demo/api",
+        "Stretches: 2",
+    ])
+
+
+def test_stretches_cut_each_agents_session_where_it_runs_the_claim_command(machine: Machine, agent: Driver) -> None:
+    agent.leave_claim(machine, "s1", leave_demo_and_other(machine), START)
 
     assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
         f"{agent.name}:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",

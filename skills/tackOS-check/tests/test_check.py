@@ -370,6 +370,51 @@ def test_stretches_cut_a_session_at_each_claim_route_each_part_and_say_why_a_cla
     ])
 
 
+def test_a_claim_line_and_a_claim_command_for_one_project_cut_once_and_a_claim_command_for_no_project_is_ignored(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, at: {"type": kind, "cwd": str(launch), "timestamp": at, "sessionId": "s1", "message": {"content": content}}
+    claim = lambda id, name: [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": f"uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --claim {name}"}}]
+    records = [
+        record("user", "Fix the demo.", "2026-10-01T12:00:00Z"),
+        record("assistant", [{"type": "text", "text": "Fixed."}], "2026-10-01T12:30:00Z"),
+        record("user", "Now the other one, please.", "2026-10-02T09:00:00Z"),
+        record("assistant", [{"type": "text", "text": "tackOS: working on other"}], "2026-10-02T09:01:00Z"),
+        record("assistant", claim("k1", "other"), "2026-10-02T09:02:00Z"),
+        record("assistant", [{"type": "text", "text": "Starting."}], "2026-10-02T09:03:00Z"),
+        record("assistant", claim("k2", "nowhere"), "2026-10-02T09:04:00Z"),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "claude:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
+        "claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:04  ~/work/demo/api",
+        "ignored claude:s1  2026-10-02T09:04  nowhere  no such Project",
+        "Stretches: 2, 1 ignored claim",
+    ])
+
+
+def test_a_command_that_only_mentions_the_claim_command_claims_nothing(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda content, at: {"type": "assistant", "cwd": str(launch), "timestamp": at, "sessionId": "s1", "message": {"content": content}}
+    run = lambda id, command: [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": command}}]
+    records = [
+        {"type": "user", "cwd": str(launch), "timestamp": "2026-10-01T12:00:00Z", "sessionId": "s1", "message": {"content": "Fix the demo."}},
+        record(run("g", 'grep -rn "check.py --claim other" docs'), "2026-10-01T12:01:00Z"),
+        record(run("c", "check.py --claim other; echo done"), "2026-10-01T12:02:00Z"),
+        record(run("p", "python3 - <<'EOF'\nprint('check.py --claim <project>')\nEOF"), "2026-10-01T12:03:00Z"),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "claude:s1  default  demo  2026-10-01T12:00  2026-10-01T12:03  ~/work/demo/api",
+        "Stretches: 1",
+    ])
+
+
 def test_harvest_plan_gives_each_projects_window_its_stretches_and_what_is_unmatched_or_ignored_since_the_last_harvest(machine: Machine) -> None:
     machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n  - folder: old\n"))
     machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
@@ -970,6 +1015,15 @@ def test_a_project_no_loadout_lists_is_unlisted(machine: Machine) -> None:
     machine.write(".tackOS/projects/team/project.md", "---\nproject: team\ndirs:\n  - ~/team\n---\n")
     _code, lines = machine.run()
     assert "FAIL  Projects: ~/.tackOS/projects/team is not in any Loadout · fix: add it to a Loadout or remove it" in lines
+
+
+def test_claim_accepts_a_project_of_the_active_loadout(machine: Machine) -> None:
+    assert machine.run("--claim", "demo") == (0, ["Claimed: demo"])
+
+
+def test_claim_refuses_a_project_outside_the_active_loadout_and_names_the_ones_it_has(machine: Machine) -> None:
+    machine.write(".tackOS/projects/side/project.md", "---\nproject: side\ndirs:\n  - ~/side\n---\n")
+    assert machine.run("--claim", "side") == (1, ["Claimed: nothing; side is not a Project of default, which has demo"])
 
 
 def test_switch_makes_a_sound_loadout_active_and_logs_it(machine: Machine) -> None:

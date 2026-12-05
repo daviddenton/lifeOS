@@ -808,6 +808,7 @@ class Message:
     edits: tuple[str, ...] = ()
     git: tuple[GitCall, ...] = ()
     command: str = ""
+    claims: tuple[str, ...] = ()
 
 
 def owner_message(at: datetime, text: str, runs: re.Pattern[str]) -> Message:
@@ -866,6 +867,11 @@ def claimed(session: Session) -> Session:
     return dataclasses.replace(session, messages=tuple(part for message in session.messages for part in split_at_claims(message)))
 
 
+def claims_of(message: Message) -> list[str]:
+    """Each Project an agent's message claims: by its claim lines, then by the claim commands it ran."""
+    return [*CLAIM.findall(message.text), *message.claims]
+
+
 def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[int, str | None], ...]:
     """Where each stretch begins, and the Project it claims (None before the first claim).
 
@@ -879,7 +885,7 @@ def claim_cuts(messages: tuple[Message, ...], names: set[str]) -> tuple[tuple[in
         if message.owner:
             return cuts, index
         unanswered = opening if not message.text.strip() else None
-        claims = [name for name in CLAIM.findall(message.text) if name in names]
+        claims = [name for name in claims_of(message) if name in names]
         (cut_at, current) = cuts[-1]
         if not claims or claims[-1] == current:
             return cuts, unanswered
@@ -915,6 +921,24 @@ def git_calls(command: str, ok: bool, output: str) -> tuple[GitCall, ...]:
         return GitCall("commit", ok, subject, branch)
 
     return tuple(commit(index) if match.group(1) == "commit" else GitCall(match.group(1), ok) for index, match in enumerate(found))
+
+
+CLAIM_RUN = re.compile(r"\A\s*(?:uv\s+run\s+(?:-\S+\s+)*)?\S*check\.py\s+--claim\s+([\w.-]+)\s*\Z")
+
+
+@dataclass(frozen=True)
+class ShellRun:
+    """One shell command the agent ran, whether it succeeded, and its output, however its agent stores them."""
+    command: str
+    ok: bool
+    output: str
+
+
+def agent_message(at: datetime, text: str, edits: tuple[str, ...] = (), runs: Iterable[ShellRun] = ()) -> Message:
+    """The agent's message, with the git commits and pushes and the claims of the shell commands it ran."""
+    ran = tuple(runs)
+    return Message(at, False, text, edits, tuple(call for run in ran for call in git_calls(run.command, run.ok, run.output)),
+                   claims=tuple(name for run in ran for name in CLAIM_RUN.findall(run.command)))
 
 
 ToolResult = tuple[bool, str]
@@ -974,9 +998,9 @@ def claude_message(record: dict[str, Any], results: dict[str, ToolResult]) -> Me
     content = (record.get("message") or {}).get("content")
     uses = [part for part in content if isinstance(part, dict) and part.get("type") == "tool_use"] if record["type"] == "assistant" and isinstance(content, list) else []
     edits = tuple(str(use["input"][CLAUDE_EDITS[use["name"]]]) for use in uses if use.get("name") in CLAUDE_EDITS and CLAUDE_EDITS[use["name"]] in (use.get("input") or {}))
-    git = tuple(call for use in uses if use.get("name") == "Bash"
-                for call in git_calls(str((use.get("input") or {}).get("command", "")), *results.get(use.get("id", ""), (False, ""))))
-    return Message(at, False, text if record["type"] == "assistant" else "", edits, git)
+    runs = [ShellRun(str((use.get("input") or {}).get("command", "")), *results.get(use.get("id", ""), (False, "")))
+            for use in uses if use.get("name") == "Bash"]
+    return agent_message(at, text if record["type"] == "assistant" else "", edits, runs)
 
 
 def claude_session(path: Path) -> Session:
@@ -1344,11 +1368,11 @@ def opencode_message(kind: str, data: str) -> Message | None:
     tools = [(str(part.get("name", "")), part.get("state") or {}) for part in parts if part.get("type") == "tool"]
     text = "\n".join(part.get("text", "") for part in parts if part.get("type") == "text")
     edits = tuple(path for name, state in tools if name in OPENCODE_EDITS for path in [edited_path(state.get("input") or {})] if path)
-    git = tuple(call for name, state in tools if name in ("shell", "bash") for call in git_calls(
-        str((state.get("input") or {}).get("command", "")),
-        state.get("status") == "completed" and (state.get("metadata") or {}).get("exit") in (0, None),
-        "\n".join(str(item.get("text", "")) for item in state.get("content") or [] if isinstance(item, dict))))
-    return Message(at, False, text, edits, git)
+    runs = [ShellRun(str((state.get("input") or {}).get("command", "")),
+                     state.get("status") == "completed" and (state.get("metadata") or {}).get("exit") in (0, None),
+                     "\n".join(str(item.get("text", "")) for item in state.get("content") or [] if isinstance(item, dict)))
+            for name, state in tools if name in ("shell", "bash")]
+    return agent_message(at, text, edits, runs)
 
 
 def opencode_sessions(window: Window) -> list[Session]:
@@ -1384,6 +1408,8 @@ def codex_command(payload: dict[str, Any]) -> str:
         given = json.loads(payload.get("arguments") or "{}").get("command") if payload.get("type") == "function_call" else (payload.get("action") or {}).get("command")
     except (json.JSONDecodeError, AttributeError):
         given = None
+    if isinstance(given, list) and len(given) == 3 and given[1] in ("-c", "-lc"):
+        return str(given[2])
     return " ".join(map(str, given)) if isinstance(given, list) else str(given or "")
 
 
@@ -1401,7 +1427,7 @@ def codex_message(record: dict[str, Any], outputs: dict[str, str]) -> Message | 
         return Message(at, False, "", tuple(PATCHED_FILE.findall(str(payload.get("input", "")))))
     if kind in ("function_call", "local_shell_call"):
         output = outputs.get(str(payload.get("call_id")), "")
-        return Message(at, False, "", (), git_calls(codex_command(payload), exited_ok(output), output))
+        return agent_message(at, "", runs=[ShellRun(codex_command(payload), exited_ok(output), output)])
     if kind != "message" or payload.get("role") not in ("user", "assistant"):
         return None
     text = "\n".join(str(item.get("text", "")) for item in payload.get("content") or [] if isinstance(item, dict))
@@ -1521,9 +1547,9 @@ def antigravity_messages(steps: list[dict[str, Any]]) -> tuple[Message, ...]:
         own = [(call, antigravity_args(call)) for call in step.get("tool_calls") or [] if isinstance(call, dict)]
         edits = tuple(str(value) for call, given in own if not ANTIGRAVITY_READS.search(str(call.get("name", "")))
                       for key, value in given.items() if key.endswith(("File", "Path")) and isinstance(value, str))
-        git = tuple(found for call, given in own if call.get("name") == "run_command"
-                    for found in git_calls(str(given.get("CommandLine", "")), exited_ok(output_of_call.get(id(call), "")), output_of_call.get(id(call), "")))
-        return Message(at, False, content, edits, git)
+        runs = [ShellRun(str(given.get("CommandLine", "")), exited_ok(output), output)
+                for call, given in own if call.get("name") == "run_command" for output in [output_of_call.get(id(call), "")]]
+        return agent_message(at, content, edits, runs)
 
     return tuple(m for m in map(message, steps) if m)
 
@@ -2100,14 +2126,27 @@ def loadout_report(loadout: Loadout, days: int) -> int:
 IgnoredClaim = tuple[Session, Message, str, str]
 
 
+@cache
+def names_of(loadout: str) -> frozenset[str]:
+    """The Projects a session under this Loadout can claim: its own and its parents'."""
+    return frozenset(entry.name for file in read_chain(loadout)[0] for entry in file.projects)
+
+
+def claim(name: str) -> int:
+    """Changes nothing: the command, as the agent's session stores it, is the claim that Harvest reads."""
+    loadout = active_name()
+    known = names_of(loadout)
+    if name not in known:
+        print(f"Claimed: nothing; {name} is not a Project of {loadout}, which has {', '.join(sorted(known))}")
+        return 1
+    print(f"Claimed: {name}")
+    return 0
+
+
 def find_stretches(window: Window, projects: list[Project], agents: Iterable[Agent] = AGENTS) -> tuple[list[Stretch], list[IgnoredClaim]]:
     """Every stretch with a message since the window opens, of the agents' sessions updated in it, cut at claims and routed as Harvest's Routing section says.
 
     A session routes among its own Loadout's Projects, that Loadout being the one active at its first message."""
-    @cache
-    def names_of(loadout: str) -> frozenset[str]:
-        return frozenset(entry.name for file in read_chain(loadout)[0] for entry in file.projects)
-
     @cache
     def route_in(loadout: str) -> Callable[[str], Project | None]:
         return router([project for project in projects if project.name in names_of(loadout)])
@@ -2127,7 +2166,7 @@ def find_stretches(window: Window, projects: list[Project], agents: Iterable[Age
         known = names_of(loadout)
         return [(session, message, name, f"outside {loadout}" if name in existing else "no such Project")
                 for message in session.messages if not message.owner and message.at >= window.since
-                for name in CLAIM.findall(message.text) if name not in known]
+                for name in claims_of(message) if name not in known]
 
     sessions = sorted((claimed(s) for agent in agents for s in agent.sessions(window) if s.messages), key=lambda s: s.messages[0].at)
     stretches = [stretch for session in sessions for stretch in cut(session) if stretch.messages[-1].at >= window.since]
@@ -2395,6 +2434,8 @@ def main(argv: list[str]) -> int:
         return recap_data(argv[argv.index("--recap-data") + 1])
     if "--switch" in argv:
         return switch(argv[argv.index("--switch") + 1])
+    if "--claim" in argv:
+        return claim(argv[argv.index("--claim") + 1])
     sources_only = "--sources" in argv
     loadout, loadout_problems = read_loadout()
     if "--extract" in argv and loadout is not None:

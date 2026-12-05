@@ -117,7 +117,7 @@ Omit an empty section. `through` is the time Harvest read up to when it wrote th
 
 `check.py --stretches` applies these rules. Read them to explain a result.
 
-A **claim** is a line in agent text that reads exactly `tackOS: working on <project>`, naming a Project in `~/.tackOS/projects/`. Each claim starts a stretch. A claim in the first text of a reply starts its stretch at the owner message that reply answers, because that message asks for the move. A later claim starts its stretch at the claim. A claim naming a Project outside the session's Loadout (that Loadout's and its parents' Projects, from `check.py --loadout-at` at the session's first message) is ignored: it cuts nothing.
+A **claim** names a Project in `~/.tackOS/projects/`: a `check.py --claim <project>` command the agent runs, or a line in agent text that reads exactly `tackOS: working on <project>`. Each claim starts a stretch, except a claim of the Project the stretch already belongs to. A claim made before any text of a reply starts its stretch at the owner message that reply answers, because that message asks for the move. A later claim starts its stretch at the claim. A claim naming a Project outside the session's Loadout (that Loadout's and its parents' Projects, from `check.py --loadout-at` at the session's first message) is ignored: it cuts nothing.
 
 A stretch that starts at a claim belongs to the claimed Project. The stretch before the first claim belongs to the Project, among the Loadout's, that its launch dir (through `realpath`) matches:
 

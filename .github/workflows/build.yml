@@ -1,4 +1,4 @@
-# Tests tackOS: the check.py and bootstrap suites. Runs on every push to another branch and every pull request;
+# Tests tackOS: lints the Python and shell scripts, then runs the check.py, bootstrap and eval sandbox suites. Runs on every push to another branch and every pull request;
 # a push to main is tested by release.yml, which calls this first.
 name: Build
 
@@ -22,6 +22,11 @@ jobs:
           ref: ${{ inputs.ref || github.ref }}
 
       - uses: astral-sh/setup-uv@v7
+
+      - name: Lint
+        run: |
+          uvx ruff check .
+          git ls-files -z '*.sh' | xargs -0 uvx --from shellcheck-py shellcheck
 
       - name: Test
         run: |

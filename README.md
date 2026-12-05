@@ -29,10 +29,11 @@ The [GLOSSARY](GLOSSARY.md) defines every term. The [tour](https://tackos.dev/to
 
 - If you change `skills/tackOS-check/check.py`, update the check list in its `SKILL.md` to match, then run its tests: `uv run --with pytest --with pytest-xdist --with pyyaml pytest -n auto skills/tackOS-check/tests`.
 - If you change `bootstrap.sh`, run its tests: `uv run --with pytest --with pytest-xdist pytest -n auto tests`.
+- A skill eval builds its sandbox with `evals/sandbox.sh`, which runs the case's `files/make-fixtures.py`. Write a scenario with the calls in `evals/sandbox.py`. Each case's `expected-plan.txt` holds the Harvest plan of its sandbox. If you change a scenario, run `TACKOS_APPROVE=1 uv run --with pytest pytest tests/test_evals.py`, and read the new plans before you commit them.
 - The [glossary page](https://tackos.dev/docs/reference/glossary/) and the licence page on tackos.dev load `GLOSSARY.md` and `LICENSE` when the site builds, so a change to either shows after the site's next build.
 - If you add, remove or rename a skill, or change what one does, update its page in the [skill references](https://tackos.dev/docs/skills/), and the landing page and tour on [tackos.dev](https://tackos.dev).
 
-The Build workflow runs both test suites on every push to another branch and every pull request.
+The Build workflow runs ruff and shellcheck, then the test suites, on every push to another branch and every pull request.
 
 ## Licence
 

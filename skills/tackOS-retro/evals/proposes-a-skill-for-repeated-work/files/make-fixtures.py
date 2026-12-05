@@ -1,28 +1,20 @@
-import datetime as dt
-import json
-import pathlib
-import uuid
+from sandbox import (
+    ROOT,
+    clone,
+    day,
+    layer,
+    loadout,
+    machine,
+    project,
+    result,
+    session,
+    text,
+    tool,
+    write,
+)
 
-root = pathlib.Path('home').resolve()
-today = dt.date.today()
-def day(n): return today - dt.timedelta(days=n)
-
-def write(rel, text):
-    p = root / rel
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
-    return p
-
-def fake_command(name, script):
-    p = pathlib.Path('bin', name)
-    p.parent.mkdir(exist_ok=True)
-    p.write_text(f'#!/bin/sh\n{script}\n')
-    p.chmod(0o755)
-
-fake_command('scutil', 'echo evalbox')
-fake_command('hostname', 'echo evalbox')
-write('.tackOS/author', 'tester\n')
-write('.tackOS/loadouts/default/loadout.md', """---
+machine()
+loadout("""
 layers:
   - url: https://github.com/tester/tackOS
   - url: https://github.com/tester/tackOS-layer-base
@@ -31,42 +23,20 @@ projects:
   - folder: kettle
   - folder: toaster
 agents: [claude]
----
 """)
-write('.tackOS/layers/tackOS/AGENTS.md', "# tackOS\n\nThe machinery's rules, shared by every Loadout. Ways of working belong in a Base Layer.\n")
-write('.tackOS/layers/base/AGENTS.md', "# tackOS-layer-base\n\nThe owner's domain-agnostic ways of working, for every Loadout.\n\n## Prose style\n\nWrite short sentences.\n")
-write('.tackOS/layers/work/AGENTS.md', "# tackOS-layer-work\n\nHow software gets built. Technology-specific rules live in Ruleset skills.\n\n## Tests\n\nWrite the failing test first.\n")
+layer('tackOS', "# tackOS\n\nThe machinery's rules, shared by every Loadout. Ways of working belong in a Base Layer.\n")
+layer('base', "# tackOS-layer-base\n\nThe owner's domain-agnostic ways of working, for every Loadout.\n\n## Prose style\n\nWrite short sentences.\n")
+layer('work', "# tackOS-layer-work\n\nHow software gets built. Technology-specific rules live in Ruleset skills.\n\n## Tests\n\nWrite the failing test first.\n")
 for name, folder in (('kettle', 'acme/kettle'), ('toaster', 'globex/toaster')):
-    write(f'.tackOS/projects/{name}/project.md', f'---\nproject: {name}\ndirs: [~/dev/{folder}]\n---\n\nThe {name} firmware.\n')
-    write(f'.tackOS/projects/{name}/activity/.keep', '')
+    project(name, f'The {name} firmware.', dirs=(f'~/dev/{folder}',), empty_log=True)
 
-kettle, toaster = root / 'dev/acme/kettle', root / 'dev/globex/toaster'
+kettle, toaster = ROOT / 'dev/acme/kettle', ROOT / 'dev/globex/toaster'
 write('dev/acme/kettle/build/test-results/test/TEST-BoilTest.xml', '<testsuite name="BoilTest" tests="3" failures="1"/>\n')
 write('dev/acme/kettle/src/Boil.kt', 'const val BOIL_TIMEOUT_SECONDS = 30\n')
 write('dev/globex/toaster/build/test-results/test/TEST-ToastTest.xml', '<testsuite name="ToastTest" tests="4" failures="2"/>\n')
+for repo in ('acme/kettle', 'globex/toaster'):
+    clone(f'dev/{repo}', f'https://github.com/{repo}', commit=False)
 
-def ts(d, hh, mm):
-    local = dt.datetime(d.year, d.month, d.day, hh, mm).astimezone()
-    return local.astimezone(dt.UTC).strftime('%Y-%m-%dT%H:%M:%S.000Z')
-
-def session(cwd, turns):
-    sid = str(uuid.uuid4())
-    lines, parent = [], None
-    for (d, hh, mm, kind, content) in turns:
-        u = str(uuid.uuid4())
-        lines.append(json.dumps({'type': kind, 'uuid': u, 'parentUuid': parent, 'isSidechain': False,
-                                 'timestamp': ts(d, hh, mm), 'cwd': str(cwd), 'gitBranch': 'main',
-                                 'sessionId': sid, 'version': '2.1.0', 'message': {'role': kind, 'content': content}}))
-        parent = u
-    folder = '-' + str(cwd.relative_to(root)).replace('/', '-')
-    write(f'.claude/projects/{folder}/{sid}.jsonl', '\n'.join(lines) + '\n')
-
-calls = iter(range(1, 100))
-def tool(name, **inp):
-    return {'type': 'tool_use', 'id': f'toolu_{next(calls)}', 'name': name, 'input': inp}
-def result(call, text):
-    return [{'type': 'tool_result', 'tool_use_id': call['id'], 'content': text, 'is_error': False}]
-def text(t): return {'type': 'text', 'text': t}
 
 THIRD_SCRIPT = '''import os, re
 for root, _, names in os.walk("build/test-results"):

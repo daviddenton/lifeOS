@@ -1,0 +1,8 @@
+now 2026-06-15T12:00
+author tester
+machine evalbox
+window garden 2026-05-16T00:00 2026-05-16..2026-06-15
+window kettle 2026-05-16T00:00 2026-05-16..2026-06-15
+stretch claude:63d58368-ae36-5ded-aec7-625e0072189d  default  kettle  2026-06-11T09:00  2026-06-11T09:05  ~/dev/acme/kettle
+stretch claude:18a12ff9-0e83-59ca-a94d-85b91993b564  default  garden  2026-06-13T18:00  2026-06-13T18:05  ~/notes/garden
+Harvest plan: 2 windows, 2 stretches, 0 late, 0 unmatched, 0 ignored claims

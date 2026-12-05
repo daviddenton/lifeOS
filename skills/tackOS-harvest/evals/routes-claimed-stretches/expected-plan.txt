@@ -1,0 +1,10 @@
+now 2026-06-15T12:00
+author tester
+machine evalbox
+window kettle 2026-06-13T00:00 2026-06-13..2026-06-15
+window teapot 2026-05-16T00:00 2026-05-16..2026-06-15
+stretch claude:4cdacb52-394e-5293-b040-39027b543126  default  teapot  2026-06-14T09:00  2026-06-14T09:01  ~/notes/teapot
+stretch claude:4cdacb52-394e-5293-b040-39027b543126  default  kettle  2026-06-14T09:05  2026-06-14T09:09  ~/notes/teapot
+stretch claude:4cdacb52-394e-5293-b040-39027b543126  default  teapot  2026-06-14T09:30  2026-06-14T09:40  ~/notes/teapot
+ignored claude:4cdacb52-394e-5293-b040-39027b543126  2026-06-14T09:40  toaster  no such Project
+Harvest plan: 2 windows, 3 stretches, 0 late, 0 unmatched, 1 ignored claim

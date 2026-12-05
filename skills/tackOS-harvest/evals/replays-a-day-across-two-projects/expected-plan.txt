@@ -1,0 +1,10 @@
+now 2026-06-15T12:00
+author tester
+machine evalbox
+window kettle 2026-06-13T00:00 2026-06-13..2026-06-15
+window teapot 2026-05-16T00:00 2026-05-16..2026-06-15
+stretch claude:5be8a541-635e-5567-a29d-2e9fcc59145e  default  kettle  2026-06-13T15:00  2026-06-13T15:01  ~/dev/acme/kettle
+stretch claude:f1275fe0-cc22-574d-bfaa-89268f1f2a9f  default  kettle  2026-06-14T10:00  2026-06-14T10:31  ~/dev/acme/kettle
+stretch claude:8161afcb-bf27-5cf9-91a9-a654c558a415  default  teapot  2026-06-14T14:00  2026-06-14T14:20  ~/notes/teapot
+unmatched claude:8f681832-f570-573b-a384-4a9f484981ad  default  2026-06-14T16:00  2026-06-14T16:02  ~/dev/scratch
+Harvest plan: 2 windows, 3 stretches, 0 late, 1 unmatched, 0 ignored claims

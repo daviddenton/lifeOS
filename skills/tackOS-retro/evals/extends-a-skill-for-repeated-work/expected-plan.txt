@@ -1,0 +1,10 @@
+now 2026-06-15T12:00
+author tester
+machine evalbox
+window kettle 2026-05-16T00:00 2026-05-16..2026-06-15
+window toaster 2026-05-16T00:00 2026-05-16..2026-06-15
+stretch claude:e6c20e1c-9fb4-5a54-ac4a-5796ff65216c  default  kettle  2026-06-11T10:00  2026-06-11T10:04  ~/dev/acme/kettle
+stretch claude:fdf12898-d6d7-5fc9-925c-39d50b4bb584  default  kettle  2026-06-12T14:00  2026-06-12T14:02  ~/dev/acme/kettle
+stretch claude:de033601-1aac-587a-aa6f-9a687d349527  default  toaster  2026-06-13T11:00  2026-06-13T11:04  ~/dev/globex/toaster
+stretch claude:15a4f050-0e91-5df6-bbce-9563bbecff33  default  kettle  2026-06-14T16:00  2026-06-14T16:03  ~/dev/acme/kettle
+Harvest plan: 2 windows, 4 stretches, 0 late, 0 unmatched, 0 ignored claims

@@ -1,0 +1,6 @@
+now 2026-06-15T12:00
+author tester
+machine evalbox
+window kettle 2026-06-15T00:00 2026-06-15
+window teapot 2026-06-13T00:00 2026-06-13..2026-06-15
+Harvest plan: 2 windows, 0 stretches, 0 late, 0 unmatched, 0 ignored claims

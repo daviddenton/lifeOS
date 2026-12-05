@@ -77,6 +77,7 @@ choose_agents() {
   while true; do
     read -rp "Agents to use (claude, opencode, codex, antigravity, or several separated by spaces) [claude]: " answer || answer=""
     answer=${answer:-claude}
+    # shellcheck disable=SC2086 # the answer is a list of words, one per Agent
     if known_agents $answer; then echo "$answer"; return; fi
     echo "Answer with claude, opencode, codex or antigravity, separated by spaces." >&2
   done

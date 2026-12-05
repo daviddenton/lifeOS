@@ -291,6 +291,28 @@ def test_a_claimed_stretch_starts_at_the_message_its_claim_answers(machine: Mach
     ])
 
 
+def test_stretches_cut_a_session_at_each_claim_and_route_each_part(machine: Machine) -> None:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    record = lambda kind, content, at: {"type": kind, "cwd": str(launch), "timestamp": at, "sessionId": "s1", "message": {"content": content}}
+    records = [
+        record("user", "Fix the demo.", "2026-10-01T12:00:00Z"),
+        record("assistant", [{"type": "text", "text": "Fixed."}], "2026-10-01T12:30:00Z"),
+        record("user", "Now the other one, please.", "2026-10-02T09:00:00Z"),
+        record("assistant", [{"type": "text", "text": "tackOS: working on other\nStarting."}], "2026-10-02T09:03:00Z"),
+        record("assistant", [{"type": "text", "text": "Also:\ntackOS: working on nowhere"}], "2026-10-02T09:04:00Z"),
+    ]
+    machine.write(".claude/projects/demo/s1.jsonl", "\n".join(json.dumps(r) for r in records))
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        "claude:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
+        "claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:04  ~/work/demo/api",
+        "ignored claude:s1  2026-10-02T09:04  nowhere",
+        "Stretches: 2, 1 ignored claim",
+    ])
+
+
 def test_the_machine_name_falls_back_to_the_short_hostname(machine: Machine) -> None:
     machine.command("scutil", "exit 1")
     machine.command("hostname", '[ "$1" = "-s" ] && echo other')

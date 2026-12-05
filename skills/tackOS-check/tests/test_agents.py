@@ -16,6 +16,7 @@ import pytest
 from test_check import LOADOUT, MCP_FRAGMENT, Machine, leave_session, skill
 
 Server = dict[str, Any]
+Turn = tuple[int, bool, str]
 
 
 class Driver(ABC):
@@ -49,12 +50,20 @@ class Driver(ABC):
     def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
         """A session with a message at each minute after start."""
 
+    @abstractmethod
+    def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
+        """A session launched in a dir, with each turn's text from the owner or the agent at its minute after start; a parent makes it a sub-agent's."""
+
     def write_fragment(self, machine: Machine, layer: str, fragment: str, value: dict[str, Any]) -> None:
         machine.write_json(f".tackOS/layers/{layer}/{fragment}", value)
 
     def skill_links(self, machine: Machine) -> dict[str, Path]:
         folder = machine.home / self.skills
         return {entry.name: Path(os.path.realpath(entry)) for entry in folder.iterdir() if entry.is_symlink()} if folder.is_dir() else {}
+
+
+def utc(start: datetime, minute: int) -> str:
+    return (start + timedelta(minutes=minute)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def read(machine: Machine, relative: str) -> Any:
@@ -90,6 +99,13 @@ class Claude(Driver):
 
     def leave_session(self, machine: Machine, session: str, start: datetime, minutes: list[int]) -> None:
         leave_session(machine, session, start, minutes)
+
+    def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
+        def record(minute: int, owner: bool, text: str) -> dict[str, Any]:
+            content: Any = text if owner else [{"type": "text", "text": text}]
+            return {"type": "user" if owner else "assistant", "cwd": str(launch), "sessionId": session, "isSidechain": parent is not None,
+                    "timestamp": utc(start, minute), "message": {"content": content}}
+        machine.write(f".claude/projects/x/{session}.jsonl", "\n".join(json.dumps(record(*turn)) for turn in turns))
 
 
 class Opencode(Driver):
@@ -129,6 +145,18 @@ class Opencode(Driver):
             db.executemany("insert into session_message values (?, ?, ?, ?)", [
                 (session, "user", seq, json.dumps({"time": {"created": int((start + timedelta(minutes=minute)).timestamp() * 1000)}}))
                 for seq, minute in enumerate(minutes)])
+
+    def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
+        path = machine.home / ".local" / "share" / "opencode" / "opencode.db"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        millis = lambda minute: int((start + timedelta(minutes=minute)).timestamp() * 1000)
+        data = lambda minute, owner, text: ({"text": text} if owner else {"content": [{"type": "text", "text": text}]}) | {"time": {"created": millis(minute)}}
+        with sqlite3.connect(path) as db:
+            db.execute("create table if not exists session_message (session_id text, type text, seq integer, data text)")
+            db.execute("create table if not exists session_v2 (id text, directory text, parent_id text, time_created integer, time_updated integer)")
+            db.execute("insert into session_v2 values (?, ?, ?, ?, ?)", (session, str(launch), parent, millis(turns[0][0]), millis(turns[-1][0])))
+            db.executemany("insert into session_message values (?, ?, ?, ?)", [
+                (session, "user" if owner else "assistant", seq, json.dumps(data(minute, owner, text))) for seq, (minute, owner, text) in enumerate(turns)])
 
 
 class Codex(Driver):
@@ -175,6 +203,18 @@ class Codex(Driver):
         turns = [{"timestamp": stamp(minute), "type": "event_msg", "payload": {"type": "user_message"}} for minute in minutes]
         (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in [meta, *turns]))
 
+    def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
+        folder = machine.home / ".codex" / "sessions" / f"{start:%Y/%m/%d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        meta = {"timestamp": utc(start, turns[0][0]), "type": "session_meta",
+                "payload": {"id": session, "cwd": str(launch)} | ({"parent_thread_id": parent} if parent else {})}
+        context = {"timestamp": utc(start, turns[0][0]), "type": "response_item", "payload": {
+            "type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>x</environment_context>"}]}}
+        said = lambda minute, owner, text: {"timestamp": utc(start, minute), "type": "response_item", "payload": {
+            "type": "message", "role": "user" if owner else "assistant", "content": [{"type": "input_text" if owner else "output_text", "text": text}]}}
+        lines = [meta, context, *(said(*turn) for turn in turns)]
+        (folder / f"rollout-{start:%Y-%m-%dT%H-%M-%S}-{session}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+
 
 class Antigravity(Driver):
     name = "antigravity"
@@ -209,6 +249,18 @@ class Antigravity(Driver):
         steps = [{"step_index": index, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "created_at": stamp(minute), "content": "x"}
                  for index, minute in enumerate(minutes)]
         machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl", "".join(json.dumps(step) + "\n" for step in steps))
+
+    def leave_conversation(self, machine: Machine, session: str, launch: Path, start: datetime, turns: list[Turn], parent: str | None = None) -> None:
+        def step(index: int, turn: Turn) -> dict[str, Any]:
+            minute, owner, text = turn
+            content = f"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>" if owner else text
+            return {"step_index": index, "type": "USER_INPUT" if owner else "PLANNER_RESPONSE", "created_at": utc(start, minute), "content": content}
+        store = machine.home / ".gemini" / "antigravity-cli"
+        machine.write(f".gemini/antigravity-cli/brain/{session}/.system_generated/logs/transcript.jsonl",
+                      "".join(json.dumps(step(index, turn)) + "\n" for index, turn in enumerate(turns)))
+        with sqlite3.connect(store / "conversation_summaries.db") as db:
+            db.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text, parent_conversation_id text, last_modified_time text)")
+            db.execute("insert into conversation_summaries values (?, ?, ?, ?)", (session, json.dumps([launch.as_uri()]), parent, utc(start, turns[-1][0])))
 
 
 DRIVERS: list[Driver] = [Claude(), Opencode(), Codex(), Antigravity()]
@@ -471,3 +523,31 @@ def test_an_empty_config_file_that_antigravity_made_reads_as_empty(machine: Mach
 
     assert machine.run("--apply")[0] == 0
     assert machine.run()[1][-1] == "Check: ok"
+
+
+def leave_demo_and_other(machine: Machine) -> Path:
+    machine.write(".tackOS/loadouts/default/loadout.md", LOADOUT.replace("projects:\n", "projects:\n  - folder: other\n"))
+    machine.write(".tackOS/projects/other/project.md", "---\nproject: other\ndirs:\n  - ~/elsewhere\n---\n")
+    launch = machine.home / "work" / "demo" / "api"
+    launch.mkdir(parents=True)
+    return launch
+
+
+CLAIMED = [(0, True, "Fix the demo."), (30, False, "Fixed."), (60, True, "Now the other one, please."), (63, False, "tackOS: working on other\nStarting.")]
+START = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+
+
+def test_stretches_cut_each_agents_session_at_a_claim(machine: Machine, agent: Driver) -> None:
+    agent.leave_conversation(machine, "s1", leave_demo_and_other(machine), START, CLAIMED)
+
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, [
+        f"{agent.name}:s1  default  demo  2026-10-01T12:00  2026-10-01T12:30  ~/work/demo/api",
+        f"{agent.name}:s1  default  other  2026-10-01T13:00  2026-10-01T13:03  ~/work/demo/api",
+        "Stretches: 2",
+    ])
+
+
+def test_stretches_leave_out_a_sub_agents_session(machine: Machine, agent: Driver) -> None:
+    agent.leave_conversation(machine, "child", leave_demo_and_other(machine), START, CLAIMED, parent="s1")
+
+    assert machine.run("--stretches", "2026-09-30T00:00:00Z", env={"TZ": "UTC"}) == (0, ["Stretches: 0"])

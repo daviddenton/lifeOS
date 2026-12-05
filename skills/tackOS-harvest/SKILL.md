@@ -46,7 +46,11 @@ Write as a **paraphrase**. Code, logs, stack traces and credentials stay out ent
 
 - Copy each thread forward word for word, with its `(since YYYY-MM-DD)` date. A thread without a date takes the date of the entry it is in.
 - Take a thread off the list only when the day's work settled it, or the owner closed or dropped it. Then add `Closed: <its words> (since <its date>)` to Decisions, followed by how it ended.
-- Add each new question or blocker with the day's date. When the day's next step replaces an earlier entry's next step that was neither done nor dropped, add the earlier step as a thread with that entry's date.
+- Add a thread, with the day's date, only when it is one of these:
+  - a question or step the owner raised, or agreed to leave for later ("later", "park it", "ticket it");
+  - a blocker: the work stopped, and it waits for an answer, a person or an outside event;
+  - an earlier next step that the owner agreed to, when the day's next step replaces it and it was neither done nor dropped. Give it that entry's date.
+- Do not add a question, offer or remark from an agent that the owner did not answer or act on: silence means no. Do not add work that a ticket or map already tracks.
 - Put one thread in each bullet. Split a bullet that holds two threads, and give both parts its date.
 
 Done when every pending day with work has its file, each with the window's end as `through`, and no other file changed.

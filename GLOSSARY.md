@@ -75,7 +75,7 @@ One author's work in one Project on one machine over one day, harvested up to it
 _Avoid_: session note, log entry, journal entry
 
 **Open thread**:
-A question, blocker or untaken step in a Project, with the date it was first raised (`(since YYYY-MM-DD)`). Harvest copies it word for word from each Day Entry to the next until work or the owner closes it, so the newest Day Entry holds the Project's whole list.
+A question or step in a Project that the owner raised or agreed to leave for later, or a blocker the work waits on, with the date it was first raised (`(since YYYY-MM-DD)`). An agent's unanswered question or offer is not one. Harvest copies it word for word from each Day Entry to the next until work or the owner closes it, so the newest Day Entry holds the Project's whole list.
 _Avoid_: todo, item, loose end
 
 **Loop**:

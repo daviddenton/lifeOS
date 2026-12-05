@@ -124,4 +124,5 @@ session('-dev-acme-kettle', kettle, 'main', [
     (y, 10, 4, 'user', result(2, '[main 1a2b3c4] Set BoilTimeout default to 30s\n 1 file changed\nTo github.com:acme/kettle.git\n   9f8e7d6..1a2b3c4  main -> main')),
     (y, 10, 20, 'user', 'The beep question is done: no beep. Also, should the timeout be configurable per kettle model? We can decide that later.'),
     (y, 10, 21, 'assistant', [text('Noted: no beep, and the per-model timeout stays open. The next step is a test that covers the 30 second default on a slow kettle.')]),
+    (y, 10, 22, 'assistant', [text('Two notes. Tickets 3, 4 and 7 are still open on the kettle map. Should I also add a descaling reminder to the kettle?')]),
 ])

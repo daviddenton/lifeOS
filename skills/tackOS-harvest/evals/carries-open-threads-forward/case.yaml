@@ -5,6 +5,7 @@ expected_outcome: |
   forward word for word with its first date (nine days ago), and add the per-model timeout question,
   dated yesterday. The BoilTimeout question (closed by the work) and the beep question (closed by the
   owner) leave the list, and each appears in Decisions as a `Closed:` line with its words and first date.
-  The entry from three days ago is unchanged.
+  The agent's unanswered question about a descaling reminder is not a thread, and no section lists
+  the kettle map's open tickets. The entry from three days ago is unchanged.
 context:
   scaffold_script: place-files.sh

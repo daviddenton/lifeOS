@@ -19,15 +19,16 @@ Run `uv run --script ~/.tackOS/layers/tackOS/skills/tackOS-check/check.py --harv
 - `window <project> <start> <days>`: each Project with something to read, and its pending days. A window starts at the Project's **watermark**, where this author and machine's newest Day Entry stops: its `through` time, or the end of its day when it has none. With no entry yet, it starts at midnight 30 days ago.
 - `lost <project> <days>`: days older than Claude keeps its sessions. Note them for the report.
 - `stretch <agent>:<session>  <loadout>  <project>  <first>  <last>  <launch dir>`: each stretch that reaches into its Project's window. The command cuts each session into stretches at its claims and routes each stretch as [Routing](#routing) says.
+- `late …`, in the same form: each stretch from before its Project's watermark that routes there only since that Project's last Harvest, because its `repos` or `dirs` changed. No Harvest has read it for that Project, so read it as a kept stretch, on its own day.
 - `unmatched …` and `ignored …`: since the last Harvest on this machine, each stretch that matches no Project, and each claim that names no Project of its session's Loadout. Note both for the report.
 
 When the owner names days to backfill (for example from a retention warning), harvest exactly those whole days for the named Projects instead: run `…check.py --stretches <the first named day's midnight>`, keep the named Projects' stretches on the named days, and skip any day that already has this author and machine's entry.
 
-Done when you hold now, the author, the machine, each window and each kept stretch. With no `stretch` line, skip to step 4.
+Done when you hold now, the author, the machine, each window, each kept stretch and each late stretch. With no `stretch` or `late` line, skip to step 4.
 
 ### 2. Read
 
-For each Project with a kept stretch, run `…check.py --extract <project> <its window start>`. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. The recap run, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
+For each Project with a kept or late stretch, run `…check.py --extract <project> <its window start>`, or from the midnight of its first late stretch's day when that is earlier; before the window start, read only the late stretches. For a backfill, give the first named day's midnight and read only the named days. The extract prints each local day as `## <date>`, then each of the Project's stretches that day (`<agent>:<session>  <launch dir>  <branch>`) with its owner and agent messages, edited files, and `git commit` and `git push` results. The recap run, thinking, other tool results, compaction records and sub-agents' sessions are already gone from it.
 
 Keep a stretch-day that committed or edited anything, however small, or that reached a decision. Drop the rest: empty sessions, lone questions, abandoned starts.
 
@@ -35,7 +36,7 @@ Done when every stretch-day in every extract is kept or dropped.
 
 ### 3. Write Day Entries
 
-Write one Day Entry per Project per pending day that has any kept stretch-day, folding all of them together, with `through` set to the window's end, and `loadouts` listing each stretch's Loadout in order of first use (kept from the entry being rewritten, with new ones added). When the watermark's day already has this author and machine's entry, rewrite that entry: fold the new stretch-days into what it already says, so that it reads as one day. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
+Write one Day Entry per Project for each pending day, and each day of a late stretch, that has any kept stretch-day, folding all of them together, with `through` set to the window's end, and `loadouts` listing each stretch's Loadout in order of first use (kept from the entry being rewritten, with new ones added). When the day already has this author and machine's entry (the watermark's day, or a late stretch's day), rewrite that entry: fold the new stretch-days into what it already says, so that it reads as one day. A late stretch-day on an earlier day than the newest entry also adds its new threads, and its closings, to the newest entry's Open threads. Skip days with none: no empty entries. Use the [Day Entry](#day-entry) shape exactly.
 
 Write as a **paraphrase**. Code, logs, stack traces and credentials stay out entirely; short identifiers (ticket names, commit subjects, file paths, version numbers) may appear as is. Co-maintainers read the Project's log, so write for them too.
 
@@ -66,7 +67,7 @@ Before reporting, verify: every Day Entry written exists at its path and its fro
 
 ## Day Entry
 
-Path: `~/.tackOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`. Only Harvest rewrites an entry, and only this author and machine's newest one, when a window starts inside its day.
+Path: `~/.tackOS/projects/<project>/activity/YYYY/YYYY-MM-DD--<author>--<machine>.md`. Only Harvest rewrites an entry, and only this author and machine's: the newest one when a window starts inside its day, or one whose day has a late stretch.
 
 ```markdown
 ---

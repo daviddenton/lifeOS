@@ -355,9 +355,39 @@ def test_harvest_plan_gives_each_projects_window_its_stretches_and_what_is_unmat
         "stretch claude:s1  default  other  2026-10-02T09:00  2026-10-02T09:04  ~/work/demo/api",
         "unmatched claude:s2  default  2026-10-01T15:00  2026-10-01T15:05  ~/scratch",
         "ignored claude:s1  2026-10-02T09:04  nowhere  no such Project",
-        "Harvest plan: 3 windows, 2 stretches, 1 unmatched, 1 ignored claim",
+        "Harvest plan: 3 windows, 2 stretches, 0 late, 1 unmatched, 1 ignored claim",
     ])
 
+
+def test_harvest_plan_lists_as_late_each_stretch_that_routes_to_a_project_only_since_its_last_harvest(machine: Machine) -> None:
+    demo = machine.life / "projects" / "demo"
+    machine.git(demo, "commit", "-q", "--amend", "--no-edit", "--date", "2026-09-01T00:00:00Z")
+    machine.write(".tackOS/projects/demo/project.md", "---\nproject: demo\nrepos:\n  - github.com/acme/app\ndirs:\n  - ~/work/demo\n  - ~/lab\n---\n")
+    machine.git(demo, "commit", "-q", "-am", "add the lab", "--date", "2026-10-01T20:00:00Z")
+    machine.write(".tackOS/projects/demo/activity/2026/2026-10-01--ann--box.md", "---\ndate: 2026-10-01\nthrough: 2026-10-01T18:00\nsessions: [claude:kept]\n---\n")
+    work, lab = machine.home / "work" / "demo", machine.home / "lab"
+    work.mkdir(parents=True)
+    lab.mkdir()
+    sessions = {
+        "kept": (work, "2026-10-01T09:00", [(0, True, "Fix it."), (30, False, "Fixed.")]),
+        "dropped": (work, "2026-10-01T11:00", [(0, True, "Hello?"), (5, False, "Hi.")]),
+        "missed": (lab, "2026-10-01T14:00", [(0, True, "Try the lab."), (10, False, "Tried.")]),
+        "claimed": (lab, "2026-10-01T15:00", [(0, True, "Back to the demo."), (1, False, "tackOS: working on demo\nOk.")]),
+        "spanning": (lab, "2026-10-01T17:00", [(0, True, "Start."), (960, False, "Done.")]),
+        "new": (lab, "2026-10-02T08:00", [(0, True, "More."), (10, False, "Ok.")]),
+    }
+    for session, (launch, start, turns) in sessions.items():
+        talk(machine, session, launch, datetime.fromisoformat(start + ":00+00:00"), turns)
+    assert machine.run("--harvest-plan", "2026-10-02T10:00", env={"TZ": "UTC"}) == (0, [
+        "now 2026-10-02T10:00",
+        "author ann",
+        "machine box",
+        "window demo 2026-10-01T18:00 2026-10-01..2026-10-02",
+        "stretch claude:new  default  demo  2026-10-02T08:00  2026-10-02T08:10  ~/lab",
+        "late claude:missed  default  demo  2026-10-01T14:00  2026-10-01T14:10  ~/lab",
+        "late claude:spanning  default  demo  2026-10-01T17:00  2026-10-02T09:00  ~/lab",
+        "Harvest plan: 1 window, 1 stretch, 2 late, 0 unmatched, 0 ignored claims",
+    ])
 
 def test_extract_prints_what_harvest_reads_from_a_projects_stretches(machine: Machine) -> None:
     launch = machine.home / "work" / "demo" / "api"

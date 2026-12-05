@@ -190,7 +190,11 @@ def short(value: Any, limit: int = 60) -> str:
 
 
 def frontmatter(path: Path) -> tuple[dict[str, Any] | None, str]:
-    match = FRONT.match(path.read_text(encoding="utf-8"))
+    return frontmatter_of(path.read_text(encoding="utf-8"))
+
+
+def frontmatter_of(text: str) -> tuple[dict[str, Any] | None, str]:
+    match = FRONT.match(text)
     if not match:
         return None, "no frontmatter"
     try:
@@ -666,6 +670,10 @@ def projects_any_loadout_lists() -> set[str]:
     return {entry.name for name in loadout_names() for file in [read_loadout_file(name)[0]] if file for entry in file.projects}
 
 
+def project_from(folder: Path, data: dict[str, Any]) -> Project:
+    return Project(folder.name, folder, frozenset(normalise_repo(str(r)) for r in data.get("repos") or []), tuple(str(d) for d in data.get("dirs") or []))
+
+
 def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
     root = PROJECTS
     folders = sorted(child for child in root.iterdir() if child.is_dir()) if root.is_dir() else []
@@ -684,8 +692,7 @@ def read_projects(loadout: Loadout) -> tuple[list[Project], list[Finding]]:
             *([] if data.get("project") else [fail(f"{tilde(file)}: no project", "add it")]),
             *([] if repos or dirs else [fail(f"{tilde(file)}: needs repos or dirs", "add one")]),
         ]
-        project = Project(folder.name, folder, frozenset(normalise_repo(str(r)) for r in repos), tuple(str(d) for d in dirs))
-        return project, unlisted + problems
+        return project_from(folder, data), unlisted + problems
 
     results = [read(folder) for folder in folders]
     projects = [project for project, _ in results if project]
@@ -780,6 +787,7 @@ class Stretch:
     loadout: str
     first: int
     end: int
+    claimed: bool = False
 
     @property
     def messages(self) -> tuple[Message, ...]:
@@ -2019,7 +2027,7 @@ def find_stretches(since: datetime, projects: list[Project]) -> tuple[list[Stret
         routed = route_in(loadout)(session.launch) if session.launch else None
         cuts = claim_cuts(session.messages, set(names_of(loadout)))
         ends = [begins for begins, _ in cuts[1:]] + [len(session.messages)]
-        return [Stretch(session, claim or (routed.name if routed else "unmatched"), loadout, begins, end)
+        return [Stretch(session, claim or (routed.name if routed else "unmatched"), loadout, begins, end, claim is not None)
                 for (begins, claim), end in zip(cuts, ends) if end > begins]
 
     existing = {project.name for project in projects}
@@ -2086,6 +2094,45 @@ def day_range(first: date, last: date) -> str:
     return f"{first}" if first == last else f"{first}..{last}"
 
 
+def defined_at(project: Project, at: datetime) -> Project:
+    """The Project as its project.md was committed at that time. Without a commit that old, or without history (a folder Project), it is as it is now."""
+    top = git(project.path, "rev-parse", "--show-toplevel")
+    if top.returncode != 0 or Path(top.stdout.strip()) != project.path.resolve():
+        return project
+    versions = (line.split() for line in git(project.path, "log", "--format=%H %aI", "--", "project.md").stdout.splitlines())
+    commit = next((sha for sha, when in versions if instant(when) <= at), None)
+    data = frontmatter_of(git(project.path, "show", f"{commit}:project.md").stdout)[0] if commit else None
+    return project_from(project.path, data) if data else project
+
+
+def harvested_sessions(project: Project, author: str, machine: str) -> frozenset[str]:
+    """Every session this author and machine's Day Entries of the Project name."""
+    return frozenset(str(session) for path in project.path.glob(f"activity/*/*--{author}--{machine}.md")
+                     for session in (frontmatter(path)[0] or {}).get("sessions") or [])
+
+
+def late_stretches(stretches: list[Stretch], projects: list[Project], marks: dict[str, datetime | None], author: str, machine: str) -> list[Stretch]:
+    """Stretches before a Project's watermark that its launch dir routes there only since then, so no Harvest read them for it.
+    A stretch the Project's definition at its watermark already routed there was read and dropped, or folded in."""
+    by_name = {project.name: project for project in projects}
+
+    @cache
+    def then(name: str) -> Callable[[str], Project | None]:
+        mark = marks[name]
+        return router([defined_at(by_name[name], mark)] if mark else [])
+
+    @cache
+    def listed(name: str) -> frozenset[str]:
+        return harvested_sessions(by_name[name], author, machine)
+
+    def late(stretch: Stretch) -> bool:
+        mark = marks.get(stretch.project)
+        return (mark is not None and not stretch.claimed and stretch.session.launch is not None and stretch.messages[0].at < mark
+                and f"{stretch.session.agent}:{stretch.session.id}" not in listed(stretch.project)
+                and then(stretch.project)(stretch.session.launch) is None)
+    return [stretch for stretch in stretches if late(stretch)]
+
+
 def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
     """Harvest's step 1: the time it reads up to, who and where it writes as, each Project's window, and the stretches it keeps.
     Unmatched stretches and ignored claims belong to no window, so only those since the last Harvest on this machine are new."""
@@ -2095,8 +2142,9 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
     marks = {project.name: watermark(project, loadout.author, loadout.machine) for project in projects}
     windows = {name: start for name, start in ((name, mark or fallback) for name, mark in marks.items()) if start < now}
     last_harvest = max((mark for mark in marks.values() if mark), default=fallback)
-    stretches, ignored = find_stretches(min(windows.values()), projects) if windows else ([], [])
-    kept = [stretch for stretch in stretches if stretch.project in windows and stretch.messages[-1].at >= windows[stretch.project]]
+    stretches, ignored = find_stretches(fallback, projects) if windows else ([], [])
+    late = late_stretches(stretches, projects, marks, loadout.author, loadout.machine)
+    kept = [stretch for stretch in stretches if stretch.project in windows and stretch.messages[-1].at >= windows[stretch.project] and stretch not in late]
     unmatched = [stretch for stretch in stretches if stretch.project == "unmatched" and stretch.messages[-1].at >= last_harvest]
     ignored = [claim for claim in ignored if claim[1].at >= last_harvest]
 
@@ -2109,9 +2157,10 @@ def harvest_plan_report(loadout: Loadout, now_text: str | None) -> int:
         f"now {minute(now)}", f"author {loadout.author}", f"machine {loadout.machine}",
         *(line for name, start in windows.items() for line in window_lines(name, start)),
         *(f"stretch {stretch_line(stretch)}" for stretch in kept),
+        *(f"late {stretch_line(stretch)}" for stretch in late),
         *(f"unmatched {stretch_line(stretch, project=False)}" for stretch in unmatched),
         *map(ignored_line, ignored),
-        f"Harvest plan: {plural(len(windows), 'window')}, {plural(len(kept), 'stretch', 'stretches')}, {len(unmatched)} unmatched, "
+        f"Harvest plan: {plural(len(windows), 'window')}, {plural(len(kept), 'stretch', 'stretches')}, {len(late)} late, {len(unmatched)} unmatched, "
         f"{plural(len(ignored), 'ignored claim')}",
     ]
     for line in lines:

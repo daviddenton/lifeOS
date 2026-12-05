@@ -720,6 +720,13 @@ def test_loadout_at_names_the_loadout_active_at_a_time(machine: Machine, at: str
     assert machine.run("--loadout-at", at) == (0, [expected])
 
 
+def test_loadout_at_reads_a_time_with_no_offset_as_local_time(machine: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    machine.write(".tackOS/loadouts/switches.log", SWITCHES)
+    monkeypatch.setenv("TZ", "Europe/Paris")
+    assert machine.run("--loadout-at", "2026-11-30T13:30:00") == (0, ["dev"])
+    assert machine.run("--loadout-at", "2026-11-30T14:30:00") == (0, ["manager"])
+
+
 def test_loadout_at_without_a_switch_log_names_the_active_loadout(machine: Machine) -> None:
     assert machine.run("--loadout-at", "2026-11-30T12:00:00Z") == (0, ["default"])
 

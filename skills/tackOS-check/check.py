@@ -1628,7 +1628,8 @@ def switch_line(name: str) -> str:
 
 
 def instant(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    """A time with no offset is the machine's local time."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone()
 
 
 def loadout_name_at(moment: datetime) -> str:
